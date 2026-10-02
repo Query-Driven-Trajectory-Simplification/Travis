@@ -13,6 +13,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@base-ui/react": "^1.8.0",
     "cn": "^0.4.0",
     "maplibre-gl": "^6.11.2",
     "next": "16.3.7",
