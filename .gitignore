@@ -50,3 +50,4 @@ data/Geolife/*
 data/build/
 public/*.mbtiles
 public/*.geojson
+public/tiles/*
