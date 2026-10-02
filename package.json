@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "data:build": "bun run src/scripts/build-geojson.ts && tippecanoe -o public/tiles/tracks.pmtiles -l tracks -P -Z0 -z14 --drop-densest-as-needed --force -q data/build/geolife.geojsonl",
+    "tiles:image": "docker build -t tippecanoe -f docker/tippecanoe.Dockerfile docker",
+    "mlsimp:build": "docker run --rm -v .:/data tippecanoe sh src/scripts/mlsimp-tiles.sh",
     "predev": "bun run src/scripts/maplibre-worker.mjs",
     "prebuild": "bun run src/scripts/maplibre-worker.mjs",
     "dev": "next dev",

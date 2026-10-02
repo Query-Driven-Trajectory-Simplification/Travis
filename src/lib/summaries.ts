@@ -1,13 +1,14 @@
-import { readFile } from "node:fs/promises";
-import { SUMMARY_FILE } from "./build-files";
-import type { TrajRow } from "./plt";
+import { readFile } from "fs/promises";
+import { mlsimpSummaryFile } from "./build-files";
+import { fileName, tableDataset, type MlsimpRow, type MlsimpView } from "./mlsimp";
 
-export const SORT_KEYS = ["id", "points", "seconds"] as const;
+export const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
 export type SummaryQuery = {
-  sel: string | null;
+  view: MlsimpView;
+  sel: number | null;
   page: number;
   pageSize: number;
   q: string;
@@ -15,59 +16,113 @@ export type SummaryQuery = {
   dir: SortDir;
 };
 
+// A table row: the trajectory in the chosen file, and how many points its original has
+export type SummaryRow = MlsimpRow & { originalPoints: number };
+
 export type SummaryPage = SummaryQuery & {
-  rows: TrajRow[];
+  // The selected trajectory, shown above the list whatever the sort, page or search
+  pinned: SummaryRow | null;
+  rows: SummaryRow[];
   total: number;
   totalPages: number;
 };
 
-let cache: TrajRow[] | null = null;
+const cache = new Map<string, MlsimpRow[]>();
 
-// Loads the precomputed summaries once and keeps them in memory
-async function loadAllSummaries(): Promise<TrajRow[]> {
-  if (cache) return cache;
+// Loads one file's precomputed summaries once and keeps them in memory
+async function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
+  const cached = cache.get(name);
+  if (cached) return cached;
+  const file = mlsimpSummaryFile(name);
   try {
-    cache = JSON.parse(await readFile(SUMMARY_FILE, "utf8")) as TrajRow[];
-    return cache;
+    const rows = JSON.parse(await readFile(file, "utf8")) as MlsimpRow[];
+    cache.set(name, rows);
+    return rows;
   } catch (error) {
-    throw new Error(`Could not read ${SUMMARY_FILE}. Run \`bun run data:build\` first.`, {
+    throw new Error(`Could not read ${file}. Run \`bun run mlsimp:build\` first.`, {
       cause: error,
     });
   }
 }
 
-const compare: Record<SortKey, (a: TrajRow, b: TrajRow) => number> = {
-  id: (a, b) => a.user - b.user || a.trip - b.trip,
+// Share of the original's points that the simplification kept (1 for the original)
+export const keptShare = (row: SummaryRow) => row.points / row.originalPoints;
+
+const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
+  id: (a, b) => a.id - b.id,
   points: (a, b) => a.points - b.points,
+  kept: (a, b) => keptShare(a) - keptShare(b),
   seconds: (a, b) => a.seconds - b.seconds,
 };
 
-export async function getSummary(id: string): Promise<TrajRow | null> {
-  return (await loadAllSummaries()).find((row) => row.id === id) ?? null;
+// The table's file (see tableDataset)
+const tableFile = (view: MlsimpView) => fileName(tableDataset(view), view.rate);
+
+// The table file's rows, each with its original's point count
+async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
+  const [rows, originals] = await Promise.all([
+    loadAllSummaries(tableFile(view)),
+    loadAllSummaries("original"),
+  ]);
+  return rows.map((row) => ({ ...row, originalPoints: originals[row.id].points }));
+}
+
+export async function getSummary(view: MlsimpView, id: number): Promise<MlsimpRow | null> {
+  return (await loadAllSummaries(tableFile(view)))[id] ?? null;
 }
 
 export async function getSummaryPage(query: SummaryQuery): Promise<SummaryPage> {
-  const all = await loadAllSummaries();
-  const { pageSize, q, sort, dir } = query;
+  const all = await loadRows(query.view);
+  const { sel, pageSize, q, sort, dir } = query;
+  const pinned = sel === null ? null : (all[sel] ?? null);
 
-  // Prefix match, so "12-" finds all of user 12's trajectories
-  const needle = q.trim().toLowerCase();
-  const matches = needle ? all.filter((row) => row.id.startsWith(needle)) : [...all];
+  // Prefix match, so "12" finds 12, 120–129 and 1200–1299. The pinned row is left out,
+  // so it doesn't show twice.
+  const needle = q.trim();
+  const matches = all.filter(
+    (row) => row !== pinned && (!needle || String(row.id).startsWith(needle)),
+  );
 
   // Ties fall back to id order so the result is stable
   const sign = dir === "asc" ? 1 : -1;
   matches.sort((a, b) => sign * compare[sort](a, b) || compare.id(a, b));
 
-  const total = matches.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  // The count includes the pinned row when it matches the search, so selecting a
+  // trajectory doesn't change "of 2000"
+  const pinnedMatches = pinned !== null && (!needle || String(pinned.id).startsWith(needle));
+  const total = matches.length + (pinnedMatches ? 1 : 0);
+  const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   const page = Math.min(Math.max(1, query.page), totalPages);
   const start = (page - 1) * pageSize;
 
   return {
     ...query,
     page,
+    pinned,
     rows: matches.slice(start, start + pageSize),
     total,
     totalPages,
   };
+}
+
+// Turns raw URL parameters into a valid query; anything unusable falls back to a default
+export function parseSummaryParams(params: {
+  page?: string;
+  q?: string;
+  sort?: string;
+  dir?: string;
+}): Omit<SummaryQuery, "view" | "sel" | "pageSize"> {
+  return {
+    // getSummaryPage clamps the range; this only guards against non-numbers
+    page: Math.floor(Number(params.page)) || 1,
+    q: params.q ?? "",
+    sort: SORT_KEYS.includes(params.sort as SortKey) ? (params.sort as SortKey) : "id",
+    dir: params.dir === "desc" ? "desc" : "asc",
+  };
+}
+
+// ?sel=12 -> 12; anything that isn't a whole number means no selection
+export function parseSel(sel: string | undefined): number | null {
+  if (sel === undefined || !/^\d+$/.test(sel)) return null;
+  return Number(sel);
 }

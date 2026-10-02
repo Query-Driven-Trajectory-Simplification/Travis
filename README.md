@@ -20,6 +20,42 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Building the data
+
+The app compares MLSimp-simplified trajectories (`data/MLSimp/*.pickle`) with their originals. The map tiles are made with [tippecanoe](https://github.com/felt/tippecanoe), which doesn't run natively on Windows, so the whole build runs in Docker.
+
+Prerequisites:
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
+- The MLSimp pickles in `data/MLSimp`
+- The GeoLife dataset extracted to `data/Geolife/Data` (to rebuild the originals)
+
+Build the Docker image (once per machine, and again when `docker/tippecanoe.Dockerfile` changes):
+
+```bash
+bun run tiles:image
+```
+
+Then build everything (about 6 minutes):
+
+```bash
+bun run mlsimp:build
+```
+
+This runs `src/scripts/mlsimp-tiles.sh`, which:
+
+1. Runs `src/scripts/mlsimp-to-geojson.py` to convert each pickle (lists of `[lon, lat, unix_time]` points) and rebuild the originals, writing to `data/build/mlsimp/`:
+   - `<name>.geojsonl`: input for tippecanoe
+   - `<name>.summaries.json`: one row per trajectory, for the table
+   - `<name>.tracks.json`: every trajectory's points with times, for playback
+2. Tiles each file to `public/tiles/mlsimp/<name>.pmtiles`, with lines in layer `tracks` and every point in layer `points`. Tippecanoe's own line simplification is turned off for the MLSimp files, so the lines appear exactly as MLSimp simplified them. The tiles are only moved into `public/` once every file built, so an interrupted run never leaves a broken file behind.
+
+Trajectory `id` *i* (its position in the pickle) is the same trajectory in every file. Lines have the properties `id`, `points`, `start` and `end` (unix time); points have `id`, `index`, `points` and `time`.
+
+### The originals
+
+`original.*` holds the unsimplified trajectories (~1000 points each), rebuilt from the raw GeoLife files: the original of trajectory *i* is the run of raw points from its first to its last simplified point, which MLSimp always keeps. The pickles' timestamps are 1–2 hours behind the raw GeoLife UTC times (Danish local time), so the matching tries both offsets. The original's points are only drawn from zoom 11, except each trajectory's start and end.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

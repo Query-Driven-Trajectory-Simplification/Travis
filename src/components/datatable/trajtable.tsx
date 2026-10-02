@@ -7,18 +7,43 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { LngLat } from "@/lib/plt";
-import type { SortDir, SortKey, SummaryPage } from "@/lib/summaries";
-import { cn, formatDuration } from "@/lib/utils";
+import {
+  formatRate,
+  setViewParams,
+  tableDataset,
+  type LngLat,
+  type MlsimpView,
+} from "@/lib/mlsimp";
+import {
+  keptShare,
+  type SortDir,
+  type SortKey,
+  type SummaryPage,
+  type SummaryRow,
+} from "@/lib/summaries";
+import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
 const formatLngLat = ([lon, lat]: LngLat) => `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
 
-type ViewState = Pick<SummaryPage, "sel" | "page" | "q" | "sort" | "dir">;
+// Which file the rows come from; the map may show more than one (see tableDataset)
+function tableLabel(view: MlsimpView) {
+  const dataset = tableDataset(view);
+  if (dataset === "original") return "original trajectories";
+  const both = view.show === "both" ? " (gau is on the map too)" : "";
+  return `trajectories, MLSimp ${dataset} at ${formatRate(view.rate)}${both}`;
+}
 
-// Builds a query string for the table state, leaving out defaults
-function hrefFor({ sel, page, q, sort, dir }: ViewState): string {
+const formatShare = (share: number) =>
+  `${formatNumber(share * 100, 1)}%`;
+
+type ViewState = Pick<SummaryPage, "view" | "sel" | "page" | "q" | "sort" | "dir">;
+
+// Builds a query string for the table state, leaving out defaults. Keeps the slider's
+// variant and rate, so the table stays on the file the map shows.
+function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
   const params = new URLSearchParams();
-  if (sel) params.set("sel", sel);
+  setViewParams(params, view);
+  if (sel !== null) params.set("sel", String(sel));
   if (q) params.set("q", q);
   if (sort !== "id") params.set("sort", sort);
   if (dir !== "asc") params.set("dir", dir);
@@ -43,7 +68,7 @@ function pageItems(page: number, totalPages: number, radius = 2): (number | null
 
 function Pagination({ state, totalPages }: { state: ViewState; totalPages: number }) {
   return (
-    <nav aria-label="Sider" className="flex flex-wrap items-center gap-1">
+    <nav aria-label="Pages" className="flex flex-wrap items-center gap-1">
       {pageItems(state.page, totalPages).map((p, i) =>
         p === null ? (
           <span key={`gap-${i}`} className="px-2 text-sm text-muted-foreground">
@@ -62,7 +87,7 @@ function Pagination({ state, totalPages }: { state: ViewState; totalPages: numbe
                 : "hover:bg-muted"
             )}
           >
-            {p.toLocaleString()}
+            {formatNumber(p)}
           </Link>
         )
       )}
@@ -105,6 +130,13 @@ function SortHead({
   );
 }
 
+// The search form submits as a plain GET, so the view goes along as hidden fields
+function hiddenViewParams({ view }: ViewState) {
+  const params = new URLSearchParams();
+  setViewParams(params, view);
+  return params.entries();
+}
+
 function SearchForm({ state }: { state: ViewState }) {
   return (
     <form className="flex items-center gap-2" role="search">
@@ -112,15 +144,18 @@ function SearchForm({ state }: { state: ViewState }) {
         type="search"
         name="q"
         defaultValue={state.q}
-        placeholder="Søg ID, fx 12-3"
-        aria-label="Søg efter trajektorie-ID"
+        placeholder="Search ID, e.g. 12"
+        aria-label="Search by trajectory ID"
         className="h-9 w-48 rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
       {state.sort !== "id" && <input type="hidden" name="sort" value={state.sort} />}
       {state.dir !== "asc" && <input type="hidden" name="dir" value={state.dir} />}
-      {state.sel && <input type="hidden" name="sel" value={state.sel} />}
+      {state.sel !== null && <input type="hidden" name="sel" value={state.sel} />}
+      {[...hiddenViewParams(state)].map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
-        Søg
+        Search
       </button>
       {state.q && (
         <Link
@@ -128,15 +163,54 @@ function SearchForm({ state }: { state: ViewState }) {
           scroll={false}
           className="text-sm text-muted-foreground hover:underline"
         >
-          Ryd
+          Clear
         </Link>
       )}
     </form>
   );
 }
 
-export function TrajTable({ rows, page, pageSize, total, totalPages, q, sort, dir, sel }: SummaryPage) {
-  const state: ViewState = { sel, page, q, sort, dir };
+// The ID link stretches over the whole row, so any click on the row selects it.
+// The pinned (selected) row sits above the list and deselects when clicked.
+function SummaryRow({
+  row,
+  state,
+  pinned = false,
+}: {
+  row: SummaryRow;
+  state: ViewState;
+  pinned?: boolean;
+}) {
+  return (
+    <TableRow
+      data-state={pinned ? "selected" : undefined}
+      className={cn("relative", pinned && "border-b-2 border-b-primary/40")}
+    >
+      <TableCell className="font-medium">
+        <Link
+          href={hrefFor({ ...state, sel: pinned ? null : row.id })}
+          scroll={false}
+          className="after:absolute after:inset-0"
+        >
+          #{row.id}
+        </Link>
+      </TableCell>
+      <TableCell className="tabular-nums">{formatNumber(row.points)}</TableCell>
+      <TableCell className="tabular-nums">
+        {formatShare(keptShare(row))}
+        <span className="ml-1 text-xs text-muted-foreground">
+          of {formatNumber(row.originalPoints)}
+        </span>
+      </TableCell>
+      <TableCell className="tabular-nums">{formatLngLat(row.start)}</TableCell>
+      <TableCell className="tabular-nums">{formatLngLat(row.end)}</TableCell>
+      <TableCell className="tabular-nums">{formatDuration(row.seconds)}</TableCell>
+    </TableRow>
+  );
+}
+
+export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, sort, dir, sel, view }: SummaryPage) {
+  const state: ViewState = { view, sel, page, q, sort, dir };
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
 
@@ -146,8 +220,8 @@ export function TrajTable({ rows, page, pageSize, total, totalPages, q, sort, di
         <div>
           <h2 className="text-lg font-semibold">Trajectories</h2>
           <p className="text-sm text-muted-foreground">
-            Showing {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}{" "}
-            Trajectories from Geolife
+            Showing {formatNumber(from)}–{formatNumber(to)} of {formatNumber(total)}{" "}
+            {tableLabel(view)}
             {q && <> Matches &quot;{q}&quot;</>}
           </p>
         </div>
@@ -159,6 +233,7 @@ export function TrajTable({ rows, page, pageSize, total, totalPages, q, sort, di
           <TableRow>
             <SortHead label="ID" column="id" state={state} />
             <SortHead label="Points" column="points" state={state} />
+            <SortHead label="Kept" column="kept" state={state} />
             <TableHead>Start</TableHead>
             <TableHead>End</TableHead>
             <SortHead label="Duration" column="seconds" state={state} />
@@ -166,32 +241,14 @@ export function TrajTable({ rows, page, pageSize, total, totalPages, q, sort, di
         </TableHeader>
 
         <TableBody>
+          {pinned && <SummaryRow row={pinned} state={state} pinned />}
           {rows.map((row) => (
-            // The ID link stretches over the whole row, so any click on the row selects it
-            <TableRow
-              key={row.id}
-              data-state={row.id === sel ? "selected" : undefined}
-              className="relative"
-            >
-              <TableCell className="font-medium">
-                <Link
-                  href={hrefFor({ ...state, sel: row.id === sel ? null : row.id })}
-                  scroll={false}
-                  className="after:absolute after:inset-0"
-                >
-                  {row.id}
-                </Link>
-              </TableCell>
-              <TableCell className="tabular-nums">{row.points.toLocaleString()}</TableCell>
-              <TableCell className="tabular-nums">{formatLngLat(row.start)}</TableCell>
-              <TableCell className="tabular-nums">{formatLngLat(row.end)}</TableCell>
-              <TableCell className="tabular-nums">{formatDuration(row.seconds)}</TableCell>
-            </TableRow>
+            <SummaryRow key={row.id} row={row} state={state} />
           ))}
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                Ingen trajektorer matcher &quot;{q}&quot;
+              <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                No trajectories match &quot;{q}&quot;
               </TableCell>
             </TableRow>
           )}
@@ -200,7 +257,7 @@ export function TrajTable({ rows, page, pageSize, total, totalPages, q, sort, di
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
         <span className="text-sm text-muted-foreground">
-          Side {page.toLocaleString()} of {totalPages.toLocaleString()}
+          Page {formatNumber(page)} of {formatNumber(totalPages)}
         </span>
         <Pagination state={state} totalPages={totalPages} />
       </div>
