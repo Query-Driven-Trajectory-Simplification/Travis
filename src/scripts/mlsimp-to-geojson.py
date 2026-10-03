@@ -1,9 +1,9 @@
-"""Convert the MLSimp .pickle files in data/MLSimp to GeoJSONL, one file per pickle,
+"""Convert the MLSimp .pickle files in public/data/MLSimp to GeoJSONL, one file per pickle,
 plus original.geojsonl with the unsimplified trajectories rebuilt from raw GeoLife.
 
 Each pickle is a list of trajectories, each a list of [lon, lat, unix_time] points.
 Trajectory i is the same trajectory in every file (including the original).
-Output goes to data/build/mlsimp/<name>.geojsonl for tippecanoe to tile, with the
+Output goes to public/data/build/mlsimp/<name>.geojsonl for tippecanoe to tile, with the
 lines in layer "tracks" and every point in layer "points", plus <name>.summaries.json
 with one row per trajectory for the table and <name>.tracks.json with every trajectory's
 [lon, lat, unix_time] points for playback.
@@ -15,9 +15,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-SRC_DIR = Path("data/MLSimp")
-GEOLIFE_DIR = Path("data/Geolife/Data")
-OUT_DIR = Path("data/build/mlsimp")
+SRC_DIR = Path("public/data/MLSimp")
+GEOLIFE_DIR = Path("public/data/Geolife/Data")
+OUT_DIR = Path("public/data/build/mlsimp")
 
 # The pickles' unix times are the raw GeoLife (UTC) times shifted back by the
 # Danish UTC offset, which is 1 or 2 hours depending on daylight saving time
@@ -154,6 +154,8 @@ def main():
     files = sorted(SRC_DIR.glob("*.pickle"))
     if not files:
         raise SystemExit(f"no .pickle files in {SRC_DIR}")
+    if not any(GEOLIFE_DIR.glob("*/Trajectory/*.plt")):
+        raise SystemExit(f"no GeoLife .plt files in {GEOLIFE_DIR} (needed to rebuild the originals)")
 
     for file in files:
         trajectories = load(file)

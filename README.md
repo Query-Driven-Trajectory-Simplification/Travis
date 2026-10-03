@@ -22,13 +22,13 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Building the data
 
-The app compares MLSimp-simplified trajectories (`data/MLSimp/*.pickle`) with their originals. The map tiles are made with [tippecanoe](https://github.com/felt/tippecanoe), which doesn't run natively on Windows, so the whole build runs in Docker.
+The app compares MLSimp-simplified trajectories (`public/data/MLSimp/*.pickle`) with their originals. The map tiles are made with [tippecanoe](https://github.com/felt/tippecanoe), which doesn't run natively on Windows, so the whole build runs in Docker.
 
 Prerequisites:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
-- The MLSimp pickles in `data/MLSimp`
-- The GeoLife dataset extracted to `data/Geolife/Data` (to rebuild the originals)
+- The MLSimp pickles in `public/data/MLSimp`
+- The GeoLife dataset extracted to `public/data/Geolife/Data` (to rebuild the originals)
 
 Build the Docker image (once per machine, and again when `docker/tippecanoe.Dockerfile` changes):
 
@@ -44,7 +44,7 @@ bun run mlsimp:build
 
 This runs `src/scripts/mlsimp-tiles.sh`, which:
 
-1. Runs `src/scripts/mlsimp-to-geojson.py` to convert each pickle (lists of `[lon, lat, unix_time]` points) and rebuild the originals, writing to `data/build/mlsimp/`:
+1. Runs `src/scripts/mlsimp-to-geojson.py` to convert each pickle (lists of `[lon, lat, unix_time]` points) and rebuild the originals, writing to `public/data/build/mlsimp/`:
    - `<name>.geojsonl`: input for tippecanoe
    - `<name>.summaries.json`: one row per trajectory, for the table
    - `<name>.tracks.json`: every trajectory's points with times, for playback

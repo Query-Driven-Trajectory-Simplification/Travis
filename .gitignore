@@ -44,9 +44,10 @@ next-env.d.ts
 
 
 
-# Additionals
-data/Geolife/*
-data/build/
+# Public data
+public/data/Geolife/*
+public/data/build
+# public/data/MLSimp/* // removes all MLSimp data, needs MLSimp to run for collection.
 public/*.mbtiles
 public/*.geojson
 public/tiles/*

@@ -4,7 +4,7 @@ set -e
 
 python3 src/scripts/mlsimp-to-geojson.py
 
-for f in data/build/mlsimp/*.geojsonl; do
+for f in public/data/build/mlsimp/*.geojsonl; do
   if [ "$(basename "$f")" = original.geojsonl ]; then
     # ~2M points: let tippecanoe thin the lines when zoomed out, but keep them exact at max zoom
     simplify="--simplify-only-low-zooms"
@@ -18,4 +18,4 @@ done
 
 # Only replace the served tiles once every file built
 mkdir -p public/tiles/mlsimp
-mv data/build/mlsimp/*.pmtiles public/tiles/mlsimp/
+mv public/data/build/mlsimp/*.pmtiles public/tiles/mlsimp/
