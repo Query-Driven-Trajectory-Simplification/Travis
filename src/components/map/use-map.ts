@@ -41,9 +41,11 @@ export function useMap(onSelect: (id: number) => void) {
       .getHeader()
       .then((header) => {
         if (removed) return;
+        const lonPad = (header.maxLon - header.minLon) * 0.1;
+        const latPad = (header.maxLat - header.minLat) * 0.1;
         map.setMaxBounds([
-          [header.minLon, header.minLat],
-          [header.maxLon, header.maxLat],
+          [header.minLon - lonPad, header.minLat - latPad],
+          [header.maxLon + lonPad, header.maxLat + latPad],
         ]);
       })
       .catch((error) => {
