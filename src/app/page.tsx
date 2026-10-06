@@ -4,6 +4,7 @@ import { TrajTable } from "@/components/datatable/trajtable";
 import { parseView } from "@/lib/mlsimp";
 import { getSummary, getSummaryPage, parseSel, parseSummaryParams } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
+import { SqlConsole } from "@/components/sqlconsole";
 
 // How many rows per page in the table
 const PAGE_SIZE = 20;
@@ -46,6 +47,7 @@ export default async function Home({
       <div className="p-4 lg:overflow-y-auto">
         <LayerControls view={view} />
         <TrajTable {...summary} />
+        <SqlConsole />
       </div>
     </main>
   );
