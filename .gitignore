@@ -47,7 +47,13 @@ next-env.d.ts
 # Public data
 public/data/Geolife/*
 public/data/build
+public/data/*.parquet
 # public/data/MLSimp/* // removes all MLSimp data, needs MLSimp to run for collection.
 public/*.mbtiles
 public/*.geojson
 public/tiles/*
+
+
+
+# Mac specific files
+.DS_Store
