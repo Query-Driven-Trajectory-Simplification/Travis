@@ -21,6 +21,7 @@ export default async function Home({
     sel?: string;
     v?: string;
     cr?: string;
+    og?: string;
     bg?: string;
   }>;
 }) {
