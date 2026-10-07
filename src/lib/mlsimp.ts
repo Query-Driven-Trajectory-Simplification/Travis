@@ -4,7 +4,7 @@ export type LngLat = [lon: number, lat: number];
 
 // MLSimp simplified trajectories (bun run mlsimp:build), one file per variant and
 // compression rate. Trajectory id i is the same trajectory in every file.
-export const MLSIMP_VARIANTS = ["data", "gau"] as const;
+export const MLSIMP_VARIANTS = ["data"] as const;
 export type MlsimpVariant = (typeof MLSIMP_VARIANTS)[number];
 export const MLSIMP_RATES = [0.0025, 0.003, 0.0035, 0.004, 0.0045, 0.01, 0.02];
 
@@ -14,19 +14,14 @@ export type MlsimpRate = number | "original";
 export const RATE_STEPS: MlsimpRate[] = [...MLSIMP_RATES, "original"];
 
 // Which variants the map draws at a compression rate
-export const VARIANT_CHOICES = ["data", "gau", "both", "none"] as const;
+export const VARIANT_CHOICES = ["data", "none"] as const;
 export type VariantChoice = (typeof VARIANT_CHOICES)[number];
 export const shownVariants = (show: VariantChoice): MlsimpVariant[] =>
-  show === "both" ? ["data", "gau"] : show === "none" ? [] : [show];
+  show === "none" ? [] : [show];
 
-// Turns one variant on or off, keeping the other as it is
-export function toggleVariant(show: VariantChoice, variant: MlsimpVariant): VariantChoice {
-  const shown = shownVariants(show);
-  const next = shown.includes(variant)
-    ? shown.filter((v) => v !== variant)
-    : [...shown, variant];
-  return next.length === 2 ? "both" : (next[0] ?? "none");
-}
+// Turns a variant on or off
+export const toggleVariant = (show: VariantChoice, variant: MlsimpVariant): VariantChoice =>
+  shownVariants(show).includes(variant) ? "none" : variant;
 
 // A set of files the map can draw: one per variant, plus the original
 export type Dataset = MlsimpVariant | "original";
@@ -75,7 +70,7 @@ export type MlsimpRow = {
   seconds: number;
 };
 
-// URL parameters (?v=both&cr=0.004, or cr=original; bg=0 hides the background map);
+// URL parameters (?v=none&cr=0.004, or cr=original; bg=0 hides the background map);
 // anything unknown falls back to the default
 export function parseView(params: { v?: string; cr?: string; bg?: string }): MlsimpView {
   const show = VARIANT_CHOICES.find((v) => v === params.v) ?? DEFAULT_VIEW.show;
