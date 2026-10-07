@@ -29,7 +29,7 @@ const formatLngLat = ([lon, lat]: LngLat) => `${lat.toFixed(3)}, ${lon.toFixed(3
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
   if (dataset === "original") return "original trajectories";
-  return `trajectories, MLSimp ${dataset} at ${formatRate(view.rate)}`;
+  return `trajectories, MLSimp at ${formatRate(view.rate)}`;
 }
 
 const formatShare = (share: number) =>
@@ -129,13 +129,6 @@ function SortHead({
   );
 }
 
-// The search form submits as a plain GET, so the view goes along as hidden fields
-function hiddenViewParams({ view }: ViewState) {
-  const params = new URLSearchParams();
-  setViewParams(params, view);
-  return params.entries();
-}
-
 function SearchForm({ state }: { state: ViewState }) {
   return (
     <form className="flex items-center gap-2" role="search">
@@ -147,12 +140,10 @@ function SearchForm({ state }: { state: ViewState }) {
         aria-label="Search by trajectory ID"
         className="h-9 w-48 rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       />
-      {state.sort !== "id" && <input type="hidden" name="sort" value={state.sort} />}
-      {state.dir !== "asc" && <input type="hidden" name="dir" value={state.dir} />}
-      {state.sel !== null && <input type="hidden" name="sel" value={state.sel} />}
-      {[...hiddenViewParams(state)].map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {/* Submits as a plain GET, so the rest of the state goes along as hidden fields */}
+      {[...new URLSearchParams(hrefFor({ ...state, q: "", page: 1 }).slice(1))].map(
+        ([name, value]) => <input key={name} type="hidden" name={name} value={value} />,
+      )}
       <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
         Search
       </button>

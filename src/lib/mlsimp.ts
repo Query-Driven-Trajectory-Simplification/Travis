@@ -2,10 +2,8 @@ import { formatNumber } from "./utils";
 
 export type LngLat = [lon: number, lat: number];
 
-// MLSimp simplified trajectories (bun run mlsimp:build), one file per variant and
-// compression rate. Trajectory id i is the same trajectory in every file.
-export const MLSIMP_VARIANTS = ["data"] as const;
-export type MlsimpVariant = (typeof MLSIMP_VARIANTS)[number];
+// MLSimp simplified trajectories (bun run mlsimp:build), one file per compression rate.
+// Trajectory id i is the same trajectory in every file.
 export const MLSIMP_RATES = [0.0025, 0.003, 0.0035, 0.004, 0.0045, 0.01, 0.02];
 
 // The slider's steps: every compression rate, then the original 1000-point trajectories
@@ -13,35 +11,26 @@ export const MLSIMP_RATES = [0.0025, 0.003, 0.0035, 0.004, 0.0045, 0.01, 0.02];
 export type MlsimpRate = number | "original";
 export const RATE_STEPS: MlsimpRate[] = [...MLSIMP_RATES, "original"];
 
-// Which variants the map draws at a compression rate
-export const VARIANT_CHOICES = ["data", "none"] as const;
-export type VariantChoice = (typeof VARIANT_CHOICES)[number];
-export const shownVariants = (show: VariantChoice): MlsimpVariant[] =>
-  show === "none" ? [] : [show];
+// A set of files the map can draw: the MLSimp simplification, or the original
+export type Dataset = "data" | "original";
 
-// Turns a variant on or off
-export const toggleVariant = (show: VariantChoice, variant: MlsimpVariant): VariantChoice =>
-  shownVariants(show).includes(variant) ? "none" : variant;
-
-// A set of files the map can draw: one per variant, plus the original
-export type Dataset = MlsimpVariant | "original";
-
-// What the map shows: which variants at which rate, and whether the background map is
-// drawn under it
-export type MlsimpView = { show: VariantChoice; rate: MlsimpRate; basemap: boolean };
+// What the map shows: whether the simplification is drawn, at which rate, and whether
+// the background map is drawn under it
+export type MlsimpView = { show: boolean; rate: MlsimpRate; basemap: boolean };
 
 export const DEFAULT_VIEW: MlsimpView = {
-  show: "data",
+  show: true,
   rate: MLSIMP_RATES[0],
   basemap: true,
 };
 
-// The datasets on the map: the original on the Original step, else the chosen variants
+// The datasets on the map: the original on the Original step, else the simplification
+// if shown
 export const shownDatasets = ({ show, rate }: MlsimpView): Dataset[] =>
-  rate === "original" ? ["original"] : shownVariants(show);
+  rate === "original" ? ["original"] : show ? ["data"] : [];
 
-// The table lists one file: the first shown variant, or the original when none is
-// shown or on the Original step
+// The table lists one file: the simplification, or the original when it's hidden or
+// on the Original step
 export const tableDataset = (view: MlsimpView): Dataset =>
   shownDatasets(view)[0] ?? "original";
 
@@ -70,20 +59,19 @@ export type MlsimpRow = {
   seconds: number;
 };
 
-// URL parameters (?v=none&cr=0.004, or cr=original; bg=0 hides the background map);
+// URL parameters (?v=0&cr=0.004, or cr=original; bg=0 hides the background map);
 // anything unknown falls back to the default
 export function parseView(params: { v?: string; cr?: string; bg?: string }): MlsimpView {
-  const show = VARIANT_CHOICES.find((v) => v === params.v) ?? DEFAULT_VIEW.show;
   const rate =
     params.cr === "original"
       ? "original"
       : (MLSIMP_RATES.find((r) => String(r) === params.cr) ?? DEFAULT_VIEW.rate);
-  return { show, rate, basemap: params.bg !== "0" };
+  return { show: params.v !== "0", rate, basemap: params.bg !== "0" };
 }
 
 // Writes the view into URL parameters, leaving out defaults
 export function setViewParams(params: URLSearchParams, { show, rate, basemap }: MlsimpView) {
-  if (show !== DEFAULT_VIEW.show) params.set("v", show);
+  if (!show) params.set("v", "0");
   else params.delete("v");
   if (rate !== DEFAULT_VIEW.rate) params.set("cr", String(rate));
   else params.delete("cr");

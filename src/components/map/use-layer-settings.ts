@@ -1,11 +1,11 @@
 import type { FilterSpecification, Map, VectorTileSource } from "maplibre-gl";
 import { useEffect, type RefObject } from "react";
-import { MLSIMP_VARIANTS, shownDatasets, tilesUrl, type MlsimpView } from "@/lib/mlsimp";
+import { shownDatasets, tilesUrl, type MlsimpView } from "@/lib/mlsimp";
 import { DATASETS } from "./layers";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
-// Draws the chosen variants at the chosen rate (or the original on the Original step),
+// Draws the simplification at the chosen rate (or the original on the Original step),
 // and only the selected trajectory when there is one. A selected trajectory also gets
 // its original drawn faintly underneath, on every step.
 export function useApplyLayerSettings(
@@ -15,19 +15,16 @@ export function useApplyLayerSettings(
   selectedId: number | null,
 ) {
   const { rate } = view;
-  const isOriginal = rate === "original";
   const shown = shownDatasets(view).join(",");
 
-  // Each variant's source reads its file at the chosen rate. On the Original step they
-  // keep their last file, since they're hidden anyway.
+  // The simplification's source reads its file at the chosen rate. On the Original step
+  // it keeps its last file, since it's hidden anyway.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded || rate === "original") return;
-    for (const variant of MLSIMP_VARIANTS) {
-      const source = map.getSource<VectorTileSource>(variant);
-      const url = tilesUrl(variant, rate);
-      if (source && source.url !== url) source.setUrl(url);
-    }
+    const source = map.getSource<VectorTileSource>("data");
+    const url = tilesUrl("data", rate);
+    if (source && source.url !== url) source.setUrl(url);
   }, [mapRef, loaded, rate]);
 
   useEffect(() => {
@@ -44,7 +41,7 @@ export function useApplyLayerSettings(
       map.setLayoutProperty(`${dataset}-points`, "visibility", visibility(main));
       map.setPaintProperty(`${dataset}-line`, "line-opacity", faint ? 0.35 : 0.8);
     }
-  }, [mapRef, loaded, shown, isOriginal, selectedId]);
+  }, [mapRef, loaded, shown, selectedId]);
 
   // Ids line up across every file, so the filters survive the slider and the selector
   useEffect(() => {

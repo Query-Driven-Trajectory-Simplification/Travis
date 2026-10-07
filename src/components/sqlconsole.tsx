@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getDb } from "@/lib/duckdb";
 import { Textarea } from "@/components/ui/textarea";
-import { Table } from "./ui/table";
+import { Table } from "@/components/ui/table";
 
 const MAX_ROWS = 1000; // vi viser højst så mange rækker, uanset query
 
