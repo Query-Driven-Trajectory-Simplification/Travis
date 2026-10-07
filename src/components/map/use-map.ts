@@ -29,9 +29,10 @@ export function useMap(onSelect: (id: number) => void) {
 
     const map = new Map({
       container: containerRef.current,
-      style: "https://tiles.openfreemap.org/styles/fiord",
+      style: "https://styles.maptoolkit.org/dark.json",
       center: MAP_CENTER,
       zoom: 10,
+      attributionControl: false,
     });
     mapRef.current = map;
 
