@@ -3,9 +3,10 @@ import { LayerControls } from "@/components/map/layer-controls";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar"
 import { parseView } from "@/lib/mlsimp";
-import { getSummary, getSummaryPage, parseSel, parseSummaryParams } from "@/lib/summaries";
+import { getStats, getSummary, getSummaryPage, parseSel, parseSummaryParams } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
 import { SqlConsole } from "@/components/sqlconsole";
+import { Stats } from "@/components/stats";
 
 // How many rows per page in the table
 const PAGE_SIZE = 20;
@@ -32,6 +33,7 @@ export default async function Home({
   const selected = sel === null ? null : await getSummary(view, sel);
   const selectedTracks = selected ? await getSelectedTracks(view, selected.id) : null;
 
+  const stats = await getStats(view);
   const summary = await getSummaryPage({
     view,
     sel: selected?.id ?? null,
@@ -61,6 +63,9 @@ export default async function Home({
         <div className="p-4 lg:overflow-y-auto">
           <section id="layers">
             <LayerControls view={view} />
+          </section>
+          <section id="stats">
+            <Stats stats={stats} rate={view.rate} />
           </section>
           <section id="trajectories">
             <TrajTable {...summary} />
