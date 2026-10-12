@@ -13,7 +13,7 @@ import {
 } from "./constants";
 
 // Drawn bottom to top: the original underneath, so the simplified lines sit on it
-export const DATASETS: Dataset[] = ["original", "data", "gau"];
+export const DATASETS: Dataset[] = ["original", "data"];
 
 const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   "interpolate",

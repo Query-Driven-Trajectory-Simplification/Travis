@@ -14,9 +14,8 @@ export const onlyId = (id: string | number): FilterSpecification => [
 ];
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95]; // Beijing
-// One colour per variant, so data and gau can be told apart when drawn together
+// One colour per dataset, so the variant and the original can be told apart
 export const DATASET_COLORS: Record<Dataset, string> = {
   data: "#38bdf8",
-  gau: "#98FB98",
   original: "#e4e4e7",
 };

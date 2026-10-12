@@ -29,8 +29,7 @@ const formatLngLat = ([lon, lat]: LngLat) => `${lat.toFixed(3)}, ${lon.toFixed(3
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
   if (dataset === "original") return "original trajectories";
-  const both = view.show === "both" ? " (gau is on the map too)" : "";
-  return `trajectories, MLSimp ${dataset} at ${formatRate(view.rate)}${both}`;
+  return `trajectories, MLSimp ${dataset} at ${formatRate(view.rate)}`;
 }
 
 const formatShare = (share: number) =>
