@@ -5,9 +5,9 @@ import { DATASETS } from "./layers";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
-// Draws the simplification at the chosen rate (or the original on the Original step),
+// Draws the simplification at the chosen rate (and the original when it's turned on),
 // and only the selected trajectory when there is one. A selected trajectory also gets
-// its original drawn faintly underneath, on every step.
+// its original drawn faintly underneath when the original is off.
 export function useApplyLayerSettings(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
@@ -17,11 +17,10 @@ export function useApplyLayerSettings(
   const { rate } = view;
   const shown = shownDatasets(view).join(",");
 
-  // The simplification's source reads its file at the chosen rate. On the Original step
-  // it keeps its last file, since it's hidden anyway.
+  // The simplification's source reads its file at the chosen rate
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !loaded || rate === "original") return;
+    if (!map || !loaded) return;
     const source = map.getSource<VectorTileSource>("data");
     const url = tilesUrl("data", rate);
     if (source && source.url !== url) source.setUrl(url);
@@ -33,7 +32,7 @@ export function useApplyLayerSettings(
     const datasets = shown.split(",");
     for (const dataset of DATASETS) {
       const main = datasets.includes(dataset);
-      // The faint original behind a selected trajectory on an MLSimp step
+      // The faint original behind a selected trajectory when the original is off
       const faint = dataset === "original" && !main && selectedId !== null;
       const lineVisible = visibility(main || faint);
       map.setLayoutProperty(`${dataset}-line`, "visibility", lineVisible);
