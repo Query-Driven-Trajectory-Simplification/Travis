@@ -31,7 +31,7 @@ export async function getSelectedTracks(
   view: MlsimpView,
   id: number,
 ): Promise<SelectedTracks | null> {
-  // The original is shown faintly on every step once a trajectory is selected
+  // The original is shown (faintly, when it's off) once a trajectory is selected
   const datasets: Dataset[] = [
     "original",
     ...shownDatasets(view).filter((dataset) => dataset !== "original"),

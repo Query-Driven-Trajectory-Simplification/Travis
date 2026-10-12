@@ -1,6 +1,13 @@
 import { readFile } from "fs/promises";
 import { mlsimpSummaryFile } from "./build-files";
-import { fileName, tableDataset, type MlsimpRow, type MlsimpView } from "./mlsimp";
+import {
+  fileName,
+  shownDatasets,
+  tableDataset,
+  type Dataset,
+  type MlsimpRow,
+  type MlsimpView,
+} from "./mlsimp";
 
 export const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -65,6 +72,29 @@ async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
     loadAllSummaries("original"),
   ]);
   return rows.map((row) => ({ ...row, originalPoints: originals[row.id].points }));
+}
+
+// Totals for one file on the map, against the original's point count
+export type DatasetStats = {
+  dataset: Dataset;
+  trajectories: number;
+  points: number;
+  originalPoints: number;
+};
+
+const sumPoints = (rows: MlsimpRow[]) => rows.reduce((sum, row) => sum + row.points, 0);
+
+// One entry per dataset on the map (the original when nothing is shown). Whole files,
+// so searching the table doesn't change them
+export async function getStats(view: MlsimpView): Promise<DatasetStats[]> {
+  const datasets = shownDatasets(view);
+  const originalPoints = sumPoints(await loadAllSummaries("original"));
+  return Promise.all(
+    (datasets.length > 0 ? datasets : (["original"] as const)).map(async (dataset) => {
+      const rows = await loadAllSummaries(fileName(dataset, view.rate));
+      return { dataset, trajectories: rows.length, points: sumPoints(rows), originalPoints };
+    }),
+  );
 }
 
 export async function getSummary(view: MlsimpView, id: number): Promise<MlsimpRow | null> {
