@@ -1,11 +1,11 @@
 import type { FilterSpecification, Map, VectorTileSource } from "maplibre-gl";
 import { useEffect, type RefObject } from "react";
-import { MLSIMP_VARIANTS, shownDatasets, tilesUrl, type MlsimpView } from "@/lib/mlsimp";
+import { shownDatasets, tilesUrl, type MlsimpView } from "@/lib/mlsimp";
 import { DATASETS } from "./layers";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
-// Draws the chosen variants at the chosen rate (and the original when it's turned on),
+// Draws the simplification at the chosen rate (and the original when it's turned on),
 // and only the selected trajectory when there is one. A selected trajectory also gets
 // its original drawn faintly underneath when the original is off.
 export function useApplyLayerSettings(
@@ -17,15 +17,13 @@ export function useApplyLayerSettings(
   const { rate } = view;
   const shown = shownDatasets(view).join(",");
 
-  // Each variant's source reads its file at the chosen rate
+  // The simplification's source reads its file at the chosen rate
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    for (const variant of MLSIMP_VARIANTS) {
-      const source = map.getSource<VectorTileSource>(variant);
-      const url = tilesUrl(variant, rate);
-      if (source && source.url !== url) source.setUrl(url);
-    }
+    const source = map.getSource<VectorTileSource>("data");
+    const url = tilesUrl("data", rate);
+    if (source && source.url !== url) source.setUrl(url);
   }, [mapRef, loaded, rate]);
 
   useEffect(() => {

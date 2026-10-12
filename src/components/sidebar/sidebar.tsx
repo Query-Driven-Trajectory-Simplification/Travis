@@ -73,19 +73,6 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-const BOTTOM_ITEMS: NavItem[] = [
-  {
-    id: "settings",
-    label: "Settings",
-    icon: (
-      <svg {...iconProps}>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
-      </svg>
-    ),
-  },
-];
-
 // Caslon-style "T": the crossbar ends flare down and outward into wings,
 // and the stem sits on a bracketed foot serif. Symmetric around x = 16.
 const Logo = () => (
@@ -155,11 +142,6 @@ export const Sidebar = () => {
         ))}
       </nav>
 
-      <div className="flex flex-col items-center gap-1 border-t border-sidebar-border pt-3">
-        {BOTTOM_ITEMS.map((item) => (
-          <NavLink key={item.id} item={item} active={active === item.id} onSelect={setActive} />
-        ))}
-      </div>
     </aside>
   );
 };

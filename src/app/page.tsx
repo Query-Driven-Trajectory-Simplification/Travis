@@ -28,7 +28,7 @@ export default async function Home({
 }) {
   const params = await searchParams;
 
-  // Variant and compression rate (the slider) pick which file the map and table show
+  // The compression rate (the slider) picks which file the map and table show
   const view = parseView(params);
   const sel = parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);

@@ -28,7 +28,7 @@ import { cn, formatDuration, formatNumber } from "@/lib/utils";
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
   if (dataset === "original") return "original trajectories";
-  return `trajectories, MLSimp ${dataset} at ${formatRate(view.rate)}`;
+  return `trajectories, MLSimp at ${formatRate(view.rate)}`;
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -39,7 +39,7 @@ const formatShare = (share: number) =>
 type ViewState = Pick<SummaryPage, "view" | "sel" | "page" | "q" | "sort" | "dir">;
 
 // Builds a query string for the table state, leaving out defaults. Keeps the slider's
-// variant and rate, so the table stays on the file the map shows.
+// view, so the table stays on the file the map shows.
 function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
   const params = new URLSearchParams();
   setViewParams(params, view);
@@ -177,13 +177,6 @@ function SortHead({
   );
 }
 
-// The search form submits as a plain GET, so the view goes along as hidden fields
-function hiddenViewParams({ view }: ViewState) {
-  const params = new URLSearchParams();
-  setViewParams(params, view);
-  return params.entries();
-}
-
 function SearchForm({ state }: { state: ViewState }) {
   return (
     <form className="flex w-full items-center gap-2 sm:w-auto" role="search">
@@ -208,12 +201,10 @@ function SearchForm({ state }: { state: ViewState }) {
           className="h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
         />
       </div>
-      {state.sort !== "id" && <input type="hidden" name="sort" value={state.sort} />}
-      {state.dir !== "asc" && <input type="hidden" name="dir" value={state.dir} />}
-      {state.sel !== null && <input type="hidden" name="sel" value={state.sel} />}
-      {[...hiddenViewParams(state)].map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {/* Submits as a plain GET, so the rest of the state goes along as hidden fields */}
+      {[...new URLSearchParams(hrefFor({ ...state, q: "", page: 1 }).slice(1))].map(
+        ([name, value]) => <input key={name} type="hidden" name={name} value={value} />,
+      )}
       <button
         type="submit"
         className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"

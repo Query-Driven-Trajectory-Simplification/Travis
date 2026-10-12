@@ -1,5 +1,4 @@
-import { readFile } from "fs/promises";
-import { mlsimpSummaryFile } from "./build-files";
+import { loadBuildJson } from "./build-files";
 import {
   fileName,
   shownDatasets,
@@ -34,23 +33,7 @@ export type SummaryPage = SummaryQuery & {
   totalPages: number;
 };
 
-const cache = new Map<string, MlsimpRow[]>();
-
-// Loads one file's precomputed summaries once and keeps them in memory
-async function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
-  const cached = cache.get(name);
-  if (cached) return cached;
-  const file = mlsimpSummaryFile(name);
-  try {
-    const rows = JSON.parse(await readFile(file, "utf8")) as MlsimpRow[];
-    cache.set(name, rows);
-    return rows;
-  } catch (error) {
-    throw new Error(`Could not read ${file}. Run \`bun run mlsimp:build\` first.`, {
-      cause: error,
-    });
-  }
-}
+const loadAllSummaries = (name: string) => loadBuildJson<MlsimpRow[]>(name, "summaries");
 
 // Share of the original's points that the simplification kept (1 for the original)
 export const keptShare = (row: SummaryRow) => row.points / row.originalPoints;
@@ -109,9 +92,8 @@ export async function getSummaryPage(query: SummaryQuery): Promise<SummaryPage> 
   // Prefix match, so "12" finds 12, 120–129 and 1200–1299. The pinned row is left out,
   // so it doesn't show twice.
   const needle = q.trim();
-  const matches = all.filter(
-    (row) => row !== pinned && (!needle || String(row.id).startsWith(needle)),
-  );
+  const matchesSearch = (row: SummaryRow) => String(row.id).startsWith(needle);
+  const matches = all.filter((row) => row !== pinned && matchesSearch(row));
 
   // Ties fall back to id order so the result is stable
   const sign = dir === "asc" ? 1 : -1;
@@ -119,8 +101,7 @@ export async function getSummaryPage(query: SummaryQuery): Promise<SummaryPage> 
 
   // The count includes the pinned row when it matches the search, so selecting a
   // trajectory doesn't change "of 2000"
-  const pinnedMatches = pinned !== null && (!needle || String(pinned.id).startsWith(needle));
-  const total = matches.length + (pinnedMatches ? 1 : 0);
+  const total = matches.length + (pinned && matchesSearch(pinned) ? 1 : 0);
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   const page = Math.min(Math.max(1, query.page), totalPages);
   const start = (page - 1) * pageSize;

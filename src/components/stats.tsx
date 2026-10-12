@@ -55,14 +55,13 @@ function DatasetRow({ stats, isOriginal }: { stats: DatasetStats; isOriginal: bo
 }
 
 export function Stats({ stats, rate }: { stats: DatasetStats[]; rate: MlsimpRate }) {
-  const isOriginal = rate === "original";
   return (
     <div className="mb-4 flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
       <h2 className="text-lg font-semibold">
         Stats <span className="font-normal text-muted-foreground">· {formatRate(rate)}</span>
       </h2>
       {stats.map((s) => (
-        <DatasetRow key={s.dataset} stats={s} isOriginal={isOriginal || s.dataset === "original"} />
+        <DatasetRow key={s.dataset} stats={s} isOriginal={s.dataset === "original"} />
       ))}
     </div>
   );
