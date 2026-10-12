@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import {
+  MLSIMP_RATES,
   MLSIMP_VARIANTS,
-  RATE_STEPS,
   fileName,
   formatRate,
   shownDatasets,
@@ -37,6 +37,7 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
   if (
     urlView.show !== prevUrlView.show ||
     urlView.rate !== prevUrlView.rate ||
+    urlView.original !== prevUrlView.original ||
     urlView.basemap !== prevUrlView.basemap
   ) {
     setPrevUrlView(urlView);
@@ -49,32 +50,21 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
     setUrlView(next);
   };
 
-  const { show, rate, basemap } = view;
-  const isOriginal = rate === "original";
-  const files = shownDatasets(view).map((dataset) => `${fileName(dataset, rate)}.pmtiles`);
+  const { show, rate, original, basemap } = view;
+  const files = shownDatasets(view).map(
+    (dataset) => `${fileName(dataset, rate)}.pmtiles`,
+  );
 
   return (
     <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="flex items-center gap-2 font-medium">
-          {isOriginal ? (
-            <span
-              className="h-0.5 w-4 rounded-full"
-              style={{ backgroundColor: DATASET_COLORS.original }}
-            />
-          ) : (
-            <VariantDots choice={show} />
-          )}
-          {isOriginal ? "Original" : "MLSimp"}
+          <VariantDots choice={show} />
+          MLSimp
         </span>
 
-        {/* Each variant turns on and off on its own. They only exist at a compression
-            rate, so the Original step greys them out (and remembers the choice). */}
-        <div
-          role="group"
-          aria-label="Variants"
-          className={cn("flex gap-1", isOriginal && "opacity-50")}
-        >
+        {/* Each variant turns on and off on its own */}
+        <div role="group" aria-label="Variants" className="flex gap-1">
           {MLSIMP_VARIANTS.map((variant) => {
             const on = shownVariants(show).includes(variant);
             return (
@@ -82,7 +72,6 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
                 key={variant}
                 type="button"
                 aria-pressed={on}
-                disabled={isOriginal}
                 onClick={() => change({ show: toggleVariant(show, variant) })}
                 className={cn(
                   "flex items-center gap-1.5 rounded-md border px-3 py-0.5",
@@ -108,27 +97,38 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
       </div>
       <Slider
         min={0}
-        max={RATE_STEPS.length - 1}
+        max={MLSIMP_RATES.length - 1}
         step={1}
-        value={[RATE_STEPS.indexOf(rate)]}
+        value={[MLSIMP_RATES.indexOf(rate)]}
         onValueChange={(value) => {
           const index = Array.isArray(value) ? value[0] : value;
-          if (RATE_STEPS[index] !== rate) change({ rate: RATE_STEPS[index] });
+          if (MLSIMP_RATES[index] !== rate) change({ rate: MLSIMP_RATES[index] });
         }}
       />
       <span className="truncate font-mono text-xs text-muted-foreground">
-        {files.length > 0 ? files.join(" + ") : "No variants shown"}
+        {files.length > 0 ? files.join(" + ") : "Nothing shown"}
       </span>
 
-      <label className="flex cursor-pointer items-center gap-2 border-t pt-3">
-        <input
-          type="checkbox"
-          checked={basemap}
-          onChange={(event) => change({ basemap: event.target.checked })}
-          className="size-4 accent-primary"
-        />
-        Show background map
-      </label>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 border-t pt-3">
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={basemap}
+            onChange={(event) => change({ basemap: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          Show background map
+        </label>
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={original}
+            onChange={(event) => change({ original: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          Show original data
+        </label>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import MapView from "@/components/map/map";
 import { LayerControls } from "@/components/map/layer-controls";
 import { TrajTable } from "@/components/datatable/trajtable";
+import { Sidebar } from "@/components/sidebar/sidebar"
 import { parseView } from "@/lib/mlsimp";
 import { getSummary, getSummaryPage, parseSel, parseSummaryParams } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
@@ -20,6 +21,7 @@ export default async function Home({
     sel?: string;
     v?: string;
     cr?: string;
+    og?: string;
     bg?: string;
   }>;
 }) {
@@ -39,16 +41,36 @@ export default async function Home({
   });
 
   return (
-    // Side by side on wide screens (each half scrolls on its own), stacked on narrow ones
-    <main className="flex flex-col lg:grid lg:h-screen lg:grid-cols-2">
-      <div className="h-[60vh] lg:h-screen">
-        <MapView view={view} selected={selected} selectedTracks={selectedTracks} />
-      </div>
-      <div className="p-4 lg:overflow-y-auto">
-        <LayerControls view={view} />
-        <TrajTable {...summary} />
-        <SqlConsole />
-      </div>
-    </main>
+    // Fixed icon rail on the left; everything else is offset by its width
+    <>
+      <Sidebar />
+      {/* Side by side on wide screens (each half scrolls on its own), stacked on narrow ones */}
+      <main className="flex flex-col pl-16 lg:grid lg:h-screen lg:grid-cols-2">
+        {/* Map in a card, padded to line up with the cards in the right column */}
+        <div id="map" className="h-[60vh] p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0">
+          <div className="relative h-full rounded-2xl bg-card shadow-sm">
+            <MapView view={view} selected={selected} selectedTracks={selectedTracks} />
+            {/* Rounded corners are painted on top rather than clipped: when the map is idle, macOS
+                hands its WebGL canvas straight to the system compositor, which skips CSS clipping.
+                The spread shadow fills the corners outside the curve with the page background,
+                and the inset ring is the card outline */}
+            <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+              <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
+            </div>
+          </div>
+        </div>
+        <div className="p-4 lg:overflow-y-auto">
+          <section id="layers">
+            <LayerControls view={view} />
+          </section>
+          <section id="trajectories">
+            <TrajTable {...summary} />
+          </section>
+          <section id="sql">
+            <SqlConsole />
+          </section>
+        </div>
+      </main>
+    </>
   );
 }
