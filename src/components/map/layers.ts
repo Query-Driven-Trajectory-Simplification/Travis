@@ -87,7 +87,7 @@ export function addTrackLayers(map: Map) {
   for (const dataset of DATASETS) addDatasetLayers(map, dataset);
 
   // Start and end of the selected trajectory. Every version shares its first and last
-  // point, so the original's are used, whichever variants are shown.
+  // point, so the original's are used, whichever datasets are shown.
   map.addLayer({
     id: "endpoints",
     type: "circle",

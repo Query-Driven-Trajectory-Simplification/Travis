@@ -14,7 +14,7 @@ export const onlyId = (id: string | number): FilterSpecification => [
 ];
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95]; // Beijing
-// One colour per dataset, so the variant and the original can be told apart
+// One colour per dataset, so the simplification and the original can be told apart
 export const DATASET_COLORS: Record<Dataset, string> = {
   data: "#38bdf8",
   original: "#e4e4e7",
