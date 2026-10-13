@@ -1,11 +1,12 @@
 "use client";
 
-import type { GeoJSONSource, Map } from "maplibre-gl";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import type { GeoJSONSource } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import type { SelectedTracks, TrackPoint } from "@/lib/tracks";
 import { formatDuration } from "@/lib/utils";
 import { DATASET_COLORS } from "./constants";
+import { useMapContext } from "./map-context";
 
 // However long the trajectory, playing it from start to end takes this long
 const PLAYBACK_MS = 20_000;
@@ -31,15 +32,8 @@ function positionAt(track: TrackPoint[], time: number): [number, number] {
   return [lon1 + (lon2 - lon1) * f, lat1 + (lat2 - lat1) * f];
 }
 
-export function Playback({
-  mapRef,
-  loaded,
-  tracks,
-}: {
-  mapRef: RefObject<Map | null>;
-  loaded: boolean;
-  tracks: SelectedTracks;
-}) {
+export function Playback({ tracks }: { tracks: SelectedTracks }) {
+  const { mapRef, loaded } = useMapContext();
   // Every version shares the first and last point, so the original's set the timeline
   const timeline = tracks[0].points;
   const start = timeline[0][2];
@@ -106,7 +100,7 @@ export function Playback({
   };
 
   return (
-    <div className="absolute right-3 bottom-8 left-3 flex items-center gap-3 rounded-lg border bg-card/95 px-3 py-2 text-sm text-card-foreground shadow-md">
+    <div className="flex items-center gap-3">
       <button
         type="button"
         onClick={togglePlaying}
