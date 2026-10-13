@@ -104,13 +104,16 @@ function formatCell(value: unknown, type: string): string {
   if (typeof value === "number" && /^(Timestamp|Date)/.test(type)) {
     return new Date(value).toISOString().replace("T", " ").replace(".000Z", "");
   }
-  if (typeof value === "number" && !Number.isInteger(value)) return value.toFixed(6);
+  if (typeof value === "number" && !Number.isInteger(value))
+    return value.toFixed(6);
   return String(value);
 }
 
 export function SqlConsole() {
   const [sql, setSql] = useState(EXAMPLES[0].sql);
-  const [status, setStatus] = useState<"loading" | "ready" | "running">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "running">(
+    "loading",
+  );
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -119,7 +122,9 @@ export function SqlConsole() {
     getDb()
       .then(() => setStatus("ready"))
       .catch((e) => {
-        setError(`Kunne ikke starte DuckDB: ${e instanceof Error ? e.message : String(e)}`);
+        setError(
+          `Kunne ikke starte DuckDB: ${e instanceof Error ? e.message : String(e)}`,
+        );
         setStatus("ready");
       });
   }, []);
@@ -141,7 +146,10 @@ export function SqlConsole() {
         let truncated = false;
         for await (const batch of reader) {
           if (columns.length === 0) {
-            columns = batch.schema.fields.map((f) => ({ name: f.name, type: String(f.type) }));
+            columns = batch.schema.fields.map((f) => ({
+              name: f.name,
+              type: String(f.type),
+            }));
           }
           for (const row of batch.toArray()) {
             if (rows.length >= MAX_ROWS) {
@@ -202,11 +210,16 @@ export function SqlConsole() {
           disabled={status !== "ready"}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
-          {status === "loading" ? "Starter DuckDB…" : status === "running" ? "Kører…" : "Kør"}
+          {status === "loading"
+            ? "Starter DuckDB…"
+            : status === "running"
+              ? "Kører…"
+              : "Kør"}
         </button>
         <span className="text-xs text-muted-foreground">
-          Ctrl+Enter kører. Tabellen hedder <code className="font-mono">geolife</code> (user_id,
-          traj_id, ts, lat, lon, alt_ft).
+          Ctrl+Enter kører. Tabellen hedder{" "}
+          <code className="font-mono">geolife</code> (user_id, traj_id, ts, lat,
+          lon, alt_ft).
         </span>
       </div>
 
@@ -230,7 +243,10 @@ export function SqlConsole() {
                 <thead className="sticky top-0 bg-muted">
                   <tr>
                     {result.columns.map((c) => (
-                      <th key={c.name} className="whitespace-nowrap px-3 py-2 font-semibold">
+                      <th
+                        key={c.name}
+                        className="whitespace-nowrap px-3 py-2 font-semibold"
+                      >
                         {c.name}
                       </th>
                     ))}
@@ -240,7 +256,10 @@ export function SqlConsole() {
                   {result.rows.map((row, i) => (
                     <tr key={i} className="border-t">
                       {result.columns.map((c) => (
-                        <td key={c.name} className="whitespace-nowrap px-3 py-1.5">
+                        <td
+                          key={c.name}
+                          className="whitespace-nowrap px-3 py-1.5"
+                        >
                           {formatCell(row[c.name], c.type)}
                         </td>
                       ))}

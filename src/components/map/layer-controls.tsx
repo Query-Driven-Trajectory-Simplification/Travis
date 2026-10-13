@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { Slider } from "@/components/ui/slider";
-import { MLSIMP_RATES, fileName, formatRate, shownDatasets, type MlsimpView } from "@/lib/mlsimp";
+import {
+  MLSIMP_RATES,
+  fileName,
+  formatRate,
+  shownDatasets,
+  type MlsimpView,
+} from "@/lib/mlsimp";
 import { DATASET_COLORS } from "./constants";
 import { useSetView } from "./use-selection";
 
@@ -37,7 +43,10 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
     <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
       <span className="flex items-center gap-2 font-medium">
         {show && (
-          <span className="size-2 rounded-full" style={{ backgroundColor: DATASET_COLORS.data }} />
+          <span
+            className="size-2 rounded-full"
+            style={{ backgroundColor: DATASET_COLORS.data }}
+          />
         )}
         MLSimp
       </span>
@@ -53,7 +62,8 @@ export function LayerControls({ view: urlView }: { view: MlsimpView }) {
         value={[MLSIMP_RATES.indexOf(rate)]}
         onValueChange={(value) => {
           const index = Array.isArray(value) ? value[0] : value;
-          if (MLSIMP_RATES[index] !== rate) change({ rate: MLSIMP_RATES[index] });
+          if (MLSIMP_RATES[index] !== rate)
+            change({ rate: MLSIMP_RATES[index] });
         }}
       />
       <span className="truncate font-mono text-xs text-muted-foreground">

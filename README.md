@@ -37,8 +37,8 @@ This runs `src/scripts/mlsimp-tiles.sh`, which:
    - `<name>.tracks.json`: every trajectory's points with times, for playback
 2. Tiles each file to `public/tiles/mlsimp/<name>.pmtiles`, with lines in layer `tracks` and every point in layer `points`. Tippecanoe's own line simplification is turned off for the MLSimp files, so the lines appear exactly as MLSimp simplified them. The tiles are only moved into `public/` once every file built, so an interrupted run never leaves a broken file behind.
 
-Trajectory `id` *i* (its position in the pickle) is the same trajectory in every file. Lines have the properties `id`, `points`, `start` and `end` (unix time); points have `id`, `index`, `points` and `time`.
+Trajectory `id` _i_ (its position in the pickle) is the same trajectory in every file. Lines have the properties `id`, `points`, `start` and `end` (unix time); points have `id`, `index`, `points` and `time`.
 
 ### The originals
 
-`original.*` holds the unsimplified trajectories (~1000 points each), rebuilt from the raw GeoLife files: the original of trajectory *i* is the run of raw points from its first to its last simplified point, which MLSimp always keeps. The pickles' timestamps are 1–2 hours behind the raw GeoLife UTC times (Danish local time), so the matching tries both offsets. The original's points are only drawn from zoom 11, except each trajectory's start and end.
+`original.*` holds the unsimplified trajectories (~1000 points each), rebuilt from the raw GeoLife files: the original of trajectory _i_ is the run of raw points from its first to its last simplified point, which MLSimp always keeps. The pickles' timestamps are 1–2 hours behind the raw GeoLife UTC times (Danish local time), so the matching tries both offsets. The original's points are only drawn from zoom 11, except each trajectory's start and end.

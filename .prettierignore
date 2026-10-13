@@ -1,0 +1,11 @@
+.next
+node_modules
+out
+build
+coverage
+bun.lock
+next-env.d.ts
+tsconfig.tsbuildinfo
+public
+docker
+src/components/ui

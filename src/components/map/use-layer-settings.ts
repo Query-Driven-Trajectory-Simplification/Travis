@@ -37,8 +37,16 @@ export function useApplyLayerSettings(
       const lineVisible = visibility(main || faint);
       map.setLayoutProperty(`${dataset}-line`, "visibility", lineVisible);
       map.setLayoutProperty(`${dataset}-hover`, "visibility", lineVisible);
-      map.setLayoutProperty(`${dataset}-points`, "visibility", visibility(main));
-      map.setPaintProperty(`${dataset}-line`, "line-opacity", faint ? 0.35 : 0.8);
+      map.setLayoutProperty(
+        `${dataset}-points`,
+        "visibility",
+        visibility(main),
+      );
+      map.setPaintProperty(
+        `${dataset}-line`,
+        "line-opacity",
+        faint ? 0.35 : 0.8,
+      );
     }
   }, [mapRef, loaded, shown, selectedId]);
 
@@ -46,7 +54,11 @@ export function useApplyLayerSettings(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    const onlyThis: FilterSpecification = ["==", ["get", "id"], selectedId ?? -1];
+    const onlyThis: FilterSpecification = [
+      "==",
+      ["get", "id"],
+      selectedId ?? -1,
+    ];
     for (const dataset of DATASETS) {
       for (const layer of [`${dataset}-line`, `${dataset}-points`]) {
         map.setFilter(layer, selectedId === null ? null : onlyThis);

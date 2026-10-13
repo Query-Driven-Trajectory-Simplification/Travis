@@ -23,7 +23,6 @@ import {
 } from "@/lib/summaries";
 import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
-
 // Which file the rows come from; the map may show more than one (see tableDataset)
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
@@ -31,12 +30,15 @@ function tableLabel(view: MlsimpView) {
   return `trajectories, MLSimp at ${formatRate(view.rate)}`;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
-const formatShare = (share: number) =>
-  `${formatNumber(share * 100, 1)}%`;
+const formatShare = (share: number) => `${formatNumber(share * 100, 1)}%`;
 
-type ViewState = Pick<SummaryPage, "view" | "sel" | "page" | "q" | "sort" | "dir">;
+type ViewState = Pick<
+  SummaryPage,
+  "view" | "sel" | "page" | "q" | "sort" | "dir"
+>;
 
 // Builds a query string for the table state, leaving out defaults. Keeps the slider's
 // view, so the table stays on the file the map shows.
@@ -54,7 +56,11 @@ function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
 
 // Page numbers to show: always first and last, plus a window around the current page.
 // `null` marks a gap (rendered as "…")
-function pageItems(page: number, totalPages: number, radius = 2): (number | null)[] {
+function pageItems(
+  page: number,
+  totalPages: number,
+  radius = 2,
+): (number | null)[] {
   const items: (number | null)[] = [];
   for (let p = 1; p <= totalPages; p++) {
     if (p === 1 || p === totalPages || Math.abs(p - page) <= radius) {
@@ -69,10 +75,20 @@ function pageItems(page: number, totalPages: number, radius = 2): (number | null
 const pageLink =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm tabular-nums transition-colors";
 
-function Pagination({ state, totalPages }: { state: ViewState; totalPages: number }) {
+function Pagination({
+  state,
+  totalPages,
+}: {
+  state: ViewState;
+  totalPages: number;
+}) {
   const prev = state.page > 1 ? state.page - 1 : null;
   const next = state.page < totalPages ? state.page + 1 : null;
-  const step = (target: number | null, label: string, children: React.ReactNode) =>
+  const step = (
+    target: number | null,
+    label: string,
+    children: React.ReactNode,
+  ) =>
     target === null ? (
       <span aria-disabled className={cn(pageLink, "text-muted-foreground/50")}>
         {children}
@@ -106,12 +122,12 @@ function Pagination({ state, totalPages }: { state: ViewState; totalPages: numbe
               pageLink,
               p === state.page
                 ? "bg-primary font-medium text-primary-foreground"
-                : "hover:bg-muted"
+                : "hover:bg-muted",
             )}
           >
             {formatNumber(p)}
           </Link>
-        )
+        ),
       )}
       {step(next, "Next page", <Chevron dir="right" />)}
     </nav>
@@ -120,8 +136,19 @@ function Pagination({ state, totalPages }: { state: ViewState; totalPages: numbe
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden className="size-4" fill="none" stroke="currentColor" strokeWidth={1.75}>
-      <path d={dir === "left" ? "M10 3.5 5.5 8l4.5 4.5" : "M6 3.5 10.5 8 6 12.5"} strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+    >
+      <path
+        d={dir === "left" ? "M10 3.5 5.5 8l4.5 4.5" : "M6 3.5 10.5 8 6 12.5"}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -151,7 +178,9 @@ function SortHead({
 
   return (
     <TableHead
-      aria-sort={active ? (state.dir === "asc" ? "ascending" : "descending") : "none"}
+      aria-sort={
+        active ? (state.dir === "asc" ? "ascending" : "descending") : "none"
+      }
       className={cn("h-9 px-3", align === "right" && "text-right")}
     >
       <Link
@@ -160,14 +189,14 @@ function SortHead({
         className={cn(
           "group inline-flex items-center gap-1 text-xs font-medium tracking-wide uppercase transition-colors hover:text-foreground",
           active ? "text-foreground" : "text-muted-foreground",
-          align === "right" && "flex-row-reverse"
+          align === "right" && "flex-row-reverse",
         )}
       >
         {label}
         <span
           className={cn(
             "w-3 text-[0.6rem]",
-            active ? "text-foreground" : "opacity-0 group-hover:opacity-50"
+            active ? "text-foreground" : "opacity-0 group-hover:opacity-50",
           )}
         >
           {arrow}
@@ -202,9 +231,11 @@ function SearchForm({ state }: { state: ViewState }) {
         />
       </div>
       {/* Submits as a plain GET, so the rest of the state goes along as hidden fields */}
-      {[...new URLSearchParams(hrefFor({ ...state, q: "", page: 1 }).slice(1))].map(
-        ([name, value]) => <input key={name} type="hidden" name={name} value={value} />,
-      )}
+      {[
+        ...new URLSearchParams(hrefFor({ ...state, q: "", page: 1 }).slice(1)),
+      ].map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <button
         type="submit"
         className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
@@ -241,7 +272,8 @@ function SummaryRow({
       data-state={pinned ? "selected" : undefined}
       className={cn(
         "relative",
-        pinned && "border-b-2 border-b-primary/40 shadow-[inset_3px_0_0_var(--primary)]"
+        pinned &&
+          "border-b-2 border-b-primary/40 shadow-[inset_3px_0_0_var(--primary)]",
       )}
     >
       <TableCell className="px-3 font-medium">
@@ -260,22 +292,46 @@ function SummaryRow({
           </span>
         )}
       </TableCell>
-      <TableCell className="px-3 text-right tabular-nums">{formatNumber(row.points)}</TableCell>
+      <TableCell className="px-3 text-right tabular-nums">
+        {formatNumber(row.points)}
+      </TableCell>
       <TableCell className="px-3 text-right tabular-nums">
         <div className="inline-flex items-center gap-2">
-          <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
-            <span className="block h-full rounded-full bg-primary/70" style={{ width: `${Math.min(share, 1) * 100}%` }} />
+          <span
+            className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted sm:block"
+            aria-hidden
+          >
+            <span
+              className="block h-full rounded-full bg-primary/70"
+              style={{ width: `${Math.min(share, 1) * 100}%` }}
+            />
           </span>
           <span className="w-12">{formatShare(share)}</span>
         </div>
-        <div className="text-xs text-muted-foreground">of {formatNumber(row.originalPoints)}</div>
+        <div className="text-xs text-muted-foreground">
+          of {formatNumber(row.originalPoints)}
+        </div>
       </TableCell>
-      <TableCell className="px-3 text-right tabular-nums">{formatDuration(row.seconds)}</TableCell>
+      <TableCell className="px-3 text-right tabular-nums">
+        {formatDuration(row.seconds)}
+      </TableCell>
     </TableRow>
   );
 }
 
-export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, sort, dir, sel, view }: SummaryPage) {
+export function TrajTable({
+  pinned,
+  rows,
+  page,
+  pageSize,
+  total,
+  totalPages,
+  q,
+  sort,
+  dir,
+  sel,
+  view,
+}: SummaryPage) {
   const state: ViewState = { view, sel, page, q, sort, dir };
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
@@ -305,7 +361,10 @@ export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, 
               <span className="font-medium text-foreground tabular-nums">
                 {formatNumber(from)}–{formatNumber(to)}
               </span>{" "}
-              of <span className="font-medium text-foreground tabular-nums">{formatNumber(total)}</span>
+              of{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {formatNumber(total)}
+              </span>
             </>
           )}
           {q && <> matching &quot;{q}&quot;</>}
@@ -317,9 +376,24 @@ export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, 
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
               <SortHead label="ID" column="id" state={state} />
-              <SortHead label="Points" column="points" state={state} align="right" />
-              <SortHead label="Kept" column="kept" state={state} align="right" />
-              <SortHead label="Duration" column="seconds" state={state} align="right" />
+              <SortHead
+                label="Points"
+                column="points"
+                state={state}
+                align="right"
+              />
+              <SortHead
+                label="Kept"
+                column="kept"
+                state={state}
+                align="right"
+              />
+              <SortHead
+                label="Duration"
+                column="seconds"
+                state={state}
+                align="right"
+              />
             </TableRow>
           </TableHeader>
 
@@ -333,7 +407,11 @@ export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, 
                 <TableCell colSpan={4} className="py-12 text-center">
                   <p className="font-medium">No trajectories found</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {q ? <>Nothing matches &quot;{q}&quot;. Try another ID.</> : "This file has no rows."}
+                    {q ? (
+                      <>Nothing matches &quot;{q}&quot;. Try another ID.</>
+                    ) : (
+                      "This file has no rows."
+                    )}
                   </p>
                 </TableCell>
               </TableRow>
@@ -345,8 +423,11 @@ export function TrajTable({ pinned, rows, page, pageSize, total, totalPages, q, 
       {totalPages > 1 && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground">
-            Page <span className="font-medium text-foreground tabular-nums">{formatNumber(page)}</span> of{" "}
-            <span className="tabular-nums">{formatNumber(totalPages)}</span>
+            Page{" "}
+            <span className="font-medium text-foreground tabular-nums">
+              {formatNumber(page)}
+            </span>{" "}
+            of <span className="tabular-nums">{formatNumber(totalPages)}</span>
           </span>
           <Pagination state={state} totalPages={totalPages} />
         </div>

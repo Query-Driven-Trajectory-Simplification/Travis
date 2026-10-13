@@ -76,7 +76,13 @@ const NAV_ITEMS: NavItem[] = [
 // Caslon-style "T": the crossbar ends flare down and outward into wings,
 // and the stem sits on a bracketed foot serif. Symmetric around x = 16.
 const Logo = () => (
-  <svg width="36" height="36" viewBox="0 0 32 32" fill="none" aria-label="Travis">
+  <svg
+    width="36"
+    height="36"
+    viewBox="0 0 32 32"
+    fill="none"
+    aria-label="Travis"
+  >
     <rect width="32" height="32" rx="8" className="fill-sidebar-primary" />
     <path
       fill="white"
@@ -132,16 +138,24 @@ export const Sidebar = () => {
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col items-center border-r border-sidebar-border bg-sidebar py-4">
-      <a href="#map" onClick={() => setActive("map")} className="mb-6 flex items-center justify-center">
+      <a
+        href="#map"
+        onClick={() => setActive("map")}
+        className="mb-6 flex items-center justify-center"
+      >
         <Logo />
       </a>
 
       <nav className="flex flex-1 flex-col items-center gap-1">
         {NAV_ITEMS.map((item) => (
-          <NavLink key={item.id} item={item} active={active === item.id} onSelect={setActive} />
+          <NavLink
+            key={item.id}
+            item={item}
+            active={active === item.id}
+            onSelect={setActive}
+          />
         ))}
       </nav>
-
     </aside>
   );
 };
