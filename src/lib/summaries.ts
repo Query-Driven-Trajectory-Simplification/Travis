@@ -33,7 +33,8 @@ export type SummaryPage = SummaryQuery & {
   totalPages: number;
 };
 
-const loadAllSummaries = (name: string) => loadBuildJson<MlsimpRow[]>(name, "summaries");
+const loadAllSummaries = (name: string) =>
+  loadBuildJson<MlsimpRow[]>(name, "summaries");
 
 // Share of the original's points that the simplification kept (1 for the original)
 export const keptShare = (row: SummaryRow) => row.points / row.originalPoints;
@@ -54,7 +55,10 @@ async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
     loadAllSummaries(tableFile(view)),
     loadAllSummaries("original"),
   ]);
-  return rows.map((row) => ({ ...row, originalPoints: originals[row.id].points }));
+  return rows.map((row) => ({
+    ...row,
+    originalPoints: originals[row.id].points,
+  }));
 }
 
 // Totals for one file on the map, against the original's point count
@@ -65,7 +69,8 @@ export type DatasetStats = {
   originalPoints: number;
 };
 
-const sumPoints = (rows: MlsimpRow[]) => rows.reduce((sum, row) => sum + row.points, 0);
+const sumPoints = (rows: MlsimpRow[]) =>
+  rows.reduce((sum, row) => sum + row.points, 0);
 
 // One entry per dataset on the map (the original when nothing is shown). Whole files,
 // so searching the table doesn't change them
@@ -73,18 +78,30 @@ export async function getStats(view: MlsimpView): Promise<DatasetStats[]> {
   const datasets = shownDatasets(view);
   const originalPoints = sumPoints(await loadAllSummaries("original"));
   return Promise.all(
-    (datasets.length > 0 ? datasets : (["original"] as const)).map(async (dataset) => {
-      const rows = await loadAllSummaries(fileName(dataset, view.rate));
-      return { dataset, trajectories: rows.length, points: sumPoints(rows), originalPoints };
-    }),
+    (datasets.length > 0 ? datasets : (["original"] as const)).map(
+      async (dataset) => {
+        const rows = await loadAllSummaries(fileName(dataset, view.rate));
+        return {
+          dataset,
+          trajectories: rows.length,
+          points: sumPoints(rows),
+          originalPoints,
+        };
+      },
+    ),
   );
 }
 
-export async function getSummary(view: MlsimpView, id: number): Promise<MlsimpRow | null> {
+export async function getSummary(
+  view: MlsimpView,
+  id: number,
+): Promise<MlsimpRow | null> {
   return (await loadAllSummaries(tableFile(view)))[id] ?? null;
 }
 
-export async function getSummaryPage(query: SummaryQuery): Promise<SummaryPage> {
+export async function getSummaryPage(
+  query: SummaryQuery,
+): Promise<SummaryPage> {
   const all = await loadRows(query.view);
   const { sel, pageSize, q, sort, dir } = query;
   const pinned = sel === null ? null : (all[sel] ?? null);
@@ -127,7 +144,9 @@ export function parseSummaryParams(params: {
     // getSummaryPage clamps the range; this only guards against non-numbers
     page: Math.floor(Number(params.page)) || 1,
     q: params.q ?? "",
-    sort: SORT_KEYS.includes(params.sort as SortKey) ? (params.sort as SortKey) : "id",
+    sort: SORT_KEYS.includes(params.sort as SortKey)
+      ? (params.sort as SortKey)
+      : "id",
     dir: params.dir === "desc" ? "desc" : "asc",
   };
 }

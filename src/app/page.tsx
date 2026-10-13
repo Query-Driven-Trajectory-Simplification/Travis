@@ -1,9 +1,15 @@
 import MapView from "@/components/map/map";
 import { LayerControls } from "@/components/map/layer-controls";
 import { TrajTable } from "@/components/datatable/trajtable";
-import { Sidebar } from "@/components/sidebar/sidebar"
+import { Sidebar } from "@/components/sidebar/sidebar";
 import { parseView } from "@/lib/mlsimp";
-import { getStats, getSummary, getSummaryPage, parseSel, parseSummaryParams } from "@/lib/summaries";
+import {
+  getStats,
+  getSummary,
+  getSummaryPage,
+  parseSel,
+  parseSummaryParams,
+} from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
 import { SqlConsole } from "@/components/sqlconsole";
 import { Stats } from "@/components/stats";
@@ -32,7 +38,9 @@ export default async function Home({
   const view = parseView(params);
   const sel = parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);
-  const selectedTracks = selected ? await getSelectedTracks(view, selected.id) : null;
+  const selectedTracks = selected
+    ? await getSelectedTracks(view, selected.id)
+    : null;
 
   const stats = await getStats(view);
   const summary = await getSummaryPage({
@@ -51,7 +59,11 @@ export default async function Home({
         {/* Map in a card, padded to line up with the cards in the right column */}
         <div id="map" className="h-[60vh] p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0">
           <div className="relative h-full rounded-2xl bg-card shadow-sm">
-            <MapView view={view} selected={selected} selectedTracks={selectedTracks} />
+            <MapView
+              view={view}
+              selected={selected}
+              selectedTracks={selectedTracks}
+            />
             {/* Rounded corners are painted on top rather than clipped: when the map is idle, macOS
                 hands its WebGL canvas straight to the system compositor, which skips CSS clipping.
                 The spread shadow fills the corners outside the curve with the page background,

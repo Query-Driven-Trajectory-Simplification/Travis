@@ -1,5 +1,10 @@
 import { loadBuildJson } from "./build-files";
-import { fileName, shownDatasets, type Dataset, type MlsimpView } from "./mlsimp";
+import {
+  fileName,
+  shownDatasets,
+  type Dataset,
+  type MlsimpView,
+} from "./mlsimp";
 
 // One point: [lon, lat, unix_time]
 export type TrackPoint = [lon: number, lat: number, time: number];
@@ -20,7 +25,12 @@ export async function getSelectedTracks(
   const tracks = await Promise.all(
     datasets.map(async (dataset) => ({
       dataset,
-      points: (await loadBuildJson<TrackPoint[][]>(fileName(dataset, view.rate), "tracks"))[id],
+      points: (
+        await loadBuildJson<TrackPoint[][]>(
+          fileName(dataset, view.rate),
+          "tracks",
+        )
+      )[id],
     })),
   );
   return tracks.every((track) => track.points) ? tracks : null;

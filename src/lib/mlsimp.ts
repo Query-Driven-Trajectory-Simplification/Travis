@@ -39,7 +39,8 @@ export const tableDataset = (view: MlsimpView): Dataset =>
   shownDatasets(view)[0] ?? "original";
 
 // 0.0025 -> "0.25%"
-export const formatRate = (rate: MlsimpRate) => `${formatNumber(rate * 100, 2)}%`;
+export const formatRate = (rate: MlsimpRate) =>
+  `${formatNumber(rate * 100, 2)}%`;
 
 // File name without extension; the build writes <name>.pmtiles, <name>.summaries.json
 // and <name>.tracks.json
@@ -66,8 +67,14 @@ export function parseView(params: {
   og?: string;
   bg?: string;
 }): MlsimpView {
-  const rate = MLSIMP_RATES.find((r) => String(r) === params.cr) ?? DEFAULT_VIEW.rate;
-  return { show: params.v !== "0", rate, original: params.og === "1", basemap: params.bg !== "0" };
+  const rate =
+    MLSIMP_RATES.find((r) => String(r) === params.cr) ?? DEFAULT_VIEW.rate;
+  return {
+    show: params.v !== "0",
+    rate,
+    original: params.og === "1",
+    basemap: params.bg !== "0",
+  };
 }
 
 // Writes the view into URL parameters, leaving out defaults

@@ -35,7 +35,8 @@ export function bindTrackInteractions(
     if (id === hoveredId) return;
     hoveredId = id;
     if (HOVER_HIGHLIGHT) {
-      for (const layer of HOVER_LAYERS) map.setFilter(layer, id === null ? NONE : onlyId(id));
+      for (const layer of HOVER_LAYERS)
+        map.setFilter(layer, id === null ? NONE : onlyId(id));
     }
     map.getCanvas().style.cursor = id === null ? "" : "pointer";
     if (id === null) popup.remove();

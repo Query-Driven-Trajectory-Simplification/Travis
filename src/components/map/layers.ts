@@ -44,7 +44,17 @@ function addDatasetLayers(map: Map, dataset: Dataset) {
     layout: { "line-join": "round", "line-cap": "round" },
     paint: {
       "line-color": DATASET_COLORS[dataset],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.2, 16, 2.5],
+      "line-width": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.6,
+        12,
+        1.2,
+        16,
+        2.5,
+      ],
       "line-opacity": 0.8,
     },
   });
@@ -72,7 +82,15 @@ function addDatasetLayers(map: Map, dataset: Dataset) {
       "circle-color": DATASET_COLORS[dataset],
       "circle-radius": POINT_RADIUS,
       "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 0, 14, 1],
+      "circle-stroke-width": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        10,
+        0,
+        14,
+        1,
+      ],
     },
   });
 }

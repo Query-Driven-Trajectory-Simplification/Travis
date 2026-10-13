@@ -8,11 +8,13 @@ let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
 async function init(): Promise<duckdb.AsyncDuckDB> {
   const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
   const workerUrl = URL.createObjectURL(
-    new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" })
+    new Blob([`importScripts("${bundle.mainWorker}");`], {
+      type: "text/javascript",
+    }),
   );
   const db = new duckdb.AsyncDuckDB(
     new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING),
-    new Worker(workerUrl)
+    new Worker(workerUrl),
   );
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
   URL.revokeObjectURL(workerUrl);
@@ -20,7 +22,9 @@ async function init(): Promise<duckdb.AsyncDuckDB> {
   // Gør Parquet-filen tilgængelig som tabellen "geolife"
   const url = new URL(PARQUET_PATH, window.location.origin).href;
   const conn = await db.connect();
-  await conn.query(`CREATE OR REPLACE VIEW geolife AS SELECT * FROM read_parquet('${url}')`);
+  await conn.query(
+    `CREATE OR REPLACE VIEW geolife AS SELECT * FROM read_parquet('${url}')`,
+  );
   await conn.close();
   return db;
 }
