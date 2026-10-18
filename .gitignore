@@ -52,8 +52,12 @@ public/data/*.parquet
 public/*.mbtiles
 public/*.geojson
 public/tiles/*
+public/data/parquet/*
 # copied from node_modules by src/scripts/maplibre-worker.mjs
 public/maplibre
 
 # Mac specific files
 .DS_Store
+
+
+.tmp/*

@@ -7,14 +7,26 @@ const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
 // Draws the simplification at the chosen rate (and the original when it's turned on),
 // and only the selected trajectory when there is one. A selected trajectory also gets
-// its original drawn faintly underneath when the original is off.
+// its original drawn faintly under the simplification when the original is off.
 export function useApplyLayerSettings(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
   view: MlsimpView,
   selectedId: number | null,
 ) {
-  const { rate } = view;
+  const { rate, raw } = view;
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    map.setLayoutProperty("raw-line", "visibility", visibility(raw));
+    // With a selection, the raw file is drawn from the parquet instead (use-raw-pieces).
+    // REVERT: raw-pieces: was `["==", ["get", "id"], rawId ?? -1]`, with `rawId` passed in
+    map.setFilter(
+      "raw-line",
+      selectedId === null ? null : ["==", ["get", "id"], -1],
+    );
+  }, [mapRef, loaded, raw, selectedId]);
   const shown = shownDatasets(view).join(",");
 
   // The simplification's source reads its file at the chosen rate
@@ -32,16 +44,15 @@ export function useApplyLayerSettings(
     const datasets = shown.split(",");
     for (const dataset of DATASETS) {
       const main = datasets.includes(dataset);
-      // The faint original behind a selected trajectory when the original is off
-      const faint = dataset === "original" && !main && selectedId !== null;
+      // The faint original behind a selected simplification when the original is off
+      const faint =
+        dataset === "original" &&
+        !main &&
+        selectedId !== null &&
+        datasets.includes("data");
       const lineVisible = visibility(main || faint);
       map.setLayoutProperty(`${dataset}-line`, "visibility", lineVisible);
       map.setLayoutProperty(`${dataset}-hover`, "visibility", lineVisible);
-      map.setLayoutProperty(
-        `${dataset}-points`,
-        "visibility",
-        visibility(main),
-      );
       map.setPaintProperty(
         `${dataset}-line`,
         "line-opacity",
@@ -60,18 +71,7 @@ export function useApplyLayerSettings(
       selectedId ?? -1,
     ];
     for (const dataset of DATASETS) {
-      for (const layer of [`${dataset}-line`, `${dataset}-points`]) {
-        map.setFilter(layer, selectedId === null ? null : onlyThis);
-      }
+      map.setFilter(`${dataset}-line`, selectedId === null ? null : onlyThis);
     }
-    map.setFilter("endpoints", [
-      "all",
-      onlyThis,
-      [
-        "any",
-        ["==", ["get", "index"], 0],
-        ["==", ["get", "index"], ["-", ["get", "points"], 1]],
-      ],
-    ]);
   }, [mapRef, loaded, selectedId]);
 }

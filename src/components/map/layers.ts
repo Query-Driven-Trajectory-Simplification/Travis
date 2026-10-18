@@ -1,14 +1,11 @@
-import type {
-  DataDrivenPropertyValueSpecification,
-  FilterSpecification,
-  Map,
-} from "maplibre-gl";
-import { DEFAULT_VIEW, tilesUrl, type Dataset } from "@/lib/mlsimp";
+import type { DataDrivenPropertyValueSpecification, Map } from "maplibre-gl";
+import { RAW_TILES, tilesUrl, type Dataset } from "@/lib/mlsimp";
 import {
   DATASET_COLORS,
   END_COLOR,
   HOVER_COLOR,
   NONE,
+  RAW_COLOR,
   START_COLOR,
 } from "./constants";
 
@@ -26,14 +23,14 @@ const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   16,
   4,
 ];
-const NO_TRAJECTORY: FilterSpecification = ["==", ["get", "id"], -1];
 
-// Per dataset: a source with its lines, a hover highlight and its points. Which ones
-// are visible, and the file each source reads, is set in use-layer-settings.
+// Per dataset: a source with its lines and a hover highlight. Which ones
+// are visible, and the file each source reads, is set in use-layer-settings (until then
+// both read the original).
 function addDatasetLayers(map: Map, dataset: Dataset) {
   map.addSource(dataset, {
     type: "vector",
-    url: tilesUrl(dataset, DEFAULT_VIEW.rate),
+    url: tilesUrl(dataset, null),
   });
 
   map.addLayer({
@@ -71,15 +68,55 @@ function addDatasetLayers(map: Map, dataset: Dataset) {
       "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 16, 5],
     },
   });
+}
 
-  // The trajectory's points: tiny when zoomed out, clear dots up close
+export function addTrackLayers(map: Map) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === "symbol") {
+      map.setLayoutProperty(layer.id, "visibility", "none");
+    }
+  }
+
+  // Raw GeoLife underneath everything; hidden until turned on (use-layer-settings)
+  map.addSource("raw", { type: "vector", url: RAW_TILES });
   map.addLayer({
-    id: `${dataset}-points`,
-    type: "circle",
-    source: dataset,
-    "source-layer": "points",
+    id: "raw-line",
+    type: "line",
+    source: "raw",
+    "source-layer": "tracks",
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
     paint: {
-      "circle-color": DATASET_COLORS[dataset],
+      "line-color": RAW_COLOR,
+      "line-width": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.6,
+        12,
+        1.2,
+        16,
+        2.5,
+      ],
+      "line-opacity": 0.6,
+    },
+  });
+
+  for (const dataset of DATASETS) addDatasetLayers(map, dataset);
+
+  // The selected trajectory's points, straight from the parquet (see use-selected-track):
+  // tiny when zoomed out, clear dots up close, plus its start and end on top
+  map.addSource("selected", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "selected-points",
+    type: "circle",
+    source: "selected",
+    filter: ["!", ["has", "endpoint"]],
+    paint: {
+      "circle-color": ["get", "color"],
       "circle-radius": POINT_RADIUS,
       "circle-stroke-color": "#0f172a",
       "circle-stroke-width": [
@@ -93,35 +130,22 @@ function addDatasetLayers(map: Map, dataset: Dataset) {
       ],
     },
   });
-}
-
-export function addTrackLayers(map: Map) {
-  for (const layer of map.getStyle().layers) {
-    if (layer.type === "symbol") {
-      map.setLayoutProperty(layer.id, "visibility", "none");
-    }
-  }
-
-  for (const dataset of DATASETS) addDatasetLayers(map, dataset);
-
-  // Start and end of the selected trajectory. Every version shares its first and last
-  // point, so the original's are used, whichever datasets are shown.
   map.addLayer({
     id: "endpoints",
     type: "circle",
-    source: "original",
-    "source-layer": "points",
-    filter: NO_TRAJECTORY,
+    source: "selected",
+    filter: ["has", "endpoint"],
     paint: {
       "circle-color": [
         "case",
-        ["==", ["get", "index"], 0],
+        ["==", ["get", "endpoint"], "start"],
         START_COLOR,
         END_COLOR,
       ],
       "circle-radius": 7,
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 2,
+      // Raw GeoLife's start and end get an outline in its colour
+      "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
+      "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
     },
   });
 

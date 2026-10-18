@@ -27,7 +27,7 @@ import { cn, formatDuration, formatNumber } from "@/lib/utils";
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
   if (dataset === "original") return "original trajectories";
-  return `trajectories, MLSimp at ${formatRate(view.rate)}`;
+  return `trajectories, compressed to ${formatRate(view.rate)}`;
 }
 
 const capitalize = (text: string) =>
