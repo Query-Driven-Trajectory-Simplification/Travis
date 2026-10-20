@@ -20,3 +20,6 @@ export const DATASET_COLORS: Record<Dataset, string> = {
   original: "#e4e4e7",
 };
 export const RAW_COLOR = "#f59e0b";
+// The backend's heatmap, from its lightest cells to its heaviest, and its box queries
+export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
+export const BOX_COLOR = "#a3e635";

@@ -33,6 +33,10 @@ export default async function Home({
     og?: string;
     raw?: string;
     bg?: string;
+    hm?: string;
+    hmw?: string;
+    bq?: string;
+    bqs?: string;
   }>;
 }) {
   const params = await searchParams;

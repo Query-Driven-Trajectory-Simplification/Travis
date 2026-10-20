@@ -7,6 +7,8 @@ import {
   NONE,
   RAW_COLOR,
   START_COLOR,
+  BOX_COLOR,
+  HEATMAP_COLORS,
 } from "./constants";
 
 // Drawn bottom to top: the original underneath, so the simplified lines sit on it
@@ -102,7 +104,61 @@ export function addTrackLayers(map: Map) {
     },
   });
 
+  // The backend's heatmap under the trajectories; hidden until turned on and filled
+  // when first shown (use-backend-print)
+  map.addSource("heatmap", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "heatmap-fill",
+    type: "fill",
+    source: "heatmap",
+    layout: { visibility: "none" },
+    paint: {
+      "fill-color": [
+        "interpolate",
+        ["linear"],
+        ["get", "level"],
+        ...HEATMAP_COLORS.flatMap((color, i) => [
+          i / (HEATMAP_COLORS.length - 1),
+          color,
+        ]),
+      ],
+      "fill-opacity": 0.55,
+    },
+  });
+  // The hovered cell's outline (use-backend-print)
+  map.addLayer({
+    id: "heatmap-hover",
+    type: "line",
+    source: "heatmap",
+    filter: ["==", ["get", "key"], ""],
+    layout: { visibility: "none" },
+    paint: { "line-color": HOVER_COLOR, "line-width": 1.5 },
+  });
+
   for (const dataset of DATASETS) addDatasetLayers(map, dataset);
+
+  // The backend's box queries over the trajectories, likewise
+  map.addSource("boxes", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "boxes-fill",
+    type: "fill",
+    source: "boxes",
+    layout: { visibility: "none" },
+    paint: { "fill-color": BOX_COLOR, "fill-opacity": 0.06 },
+  });
+  map.addLayer({
+    id: "boxes-line",
+    type: "line",
+    source: "boxes",
+    layout: { visibility: "none" },
+    paint: { "line-color": BOX_COLOR, "line-width": 1.2, "line-opacity": 0.8 },
+  });
 
   // The selected trajectory's points, straight from the parquet (see use-selected-track):
   // tiny when zoomed out, clear dots up close, plus its start and end on top

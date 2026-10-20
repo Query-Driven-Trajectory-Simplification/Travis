@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Slider } from "@/components/ui/slider";
+import {
+  fetchBoxSeeds,
+  fetchHeatmap,
+  formatDay,
+  heatmapWeeks,
+  type HeatmapWeek,
+} from "@/lib/backend-print";
 import {
   DATASET,
   fileName,
@@ -9,7 +16,12 @@ import {
   shownDatasets,
   type MlsimpView,
 } from "@/lib/mlsimp";
-import { DATASET_COLORS, RAW_COLOR } from "./constants";
+import {
+  BOX_COLOR,
+  DATASET_COLORS,
+  HEATMAP_COLORS,
+  RAW_COLOR,
+} from "./constants";
 import { useSetView } from "./use-selection";
 import { OTHER_PIECE_COLOR } from "./use-raw-pieces";
 
@@ -31,7 +43,11 @@ export function LayerControls({
     urlView.rate !== prevUrlView.rate ||
     urlView.original !== prevUrlView.original ||
     urlView.raw !== prevUrlView.raw ||
-    urlView.basemap !== prevUrlView.basemap
+    urlView.basemap !== prevUrlView.basemap ||
+    urlView.heatmap !== prevUrlView.heatmap ||
+    urlView.heatmapWeek !== prevUrlView.heatmapWeek ||
+    urlView.boxes !== prevUrlView.boxes ||
+    urlView.boxSeed !== prevUrlView.boxSeed
   ) {
     setPrevUrlView(urlView);
     setView(urlView);
@@ -43,7 +59,42 @@ export function LayerControls({
     setUrlView(next);
   };
 
-  const { show, rate, original, raw, basemap } = view;
+  const {
+    show,
+    rate,
+    original,
+    raw,
+    basemap,
+    heatmap,
+    heatmapWeek,
+    boxes,
+    boxSeed,
+  } = view;
+
+  // The heatmap's weeks and the box queries' seeds, from their files once shown
+  const [weeks, setWeeks] = useState<HeatmapWeek[] | null>(null);
+  const [seeds, setSeeds] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (!heatmap) return;
+    fetchHeatmap()
+      .then((cells) => setWeeks(heatmapWeeks(cells)))
+      .catch(() => {}); // the map logs it
+  }, [heatmap]);
+  useEffect(() => {
+    if (!boxes) return;
+    fetchBoxSeeds()
+      .then((file) => setSeeds(file.map(({ seed }) => seed)))
+      .catch(() => {});
+  }, [boxes]);
+
+  const weekPosition =
+    weeks && heatmapWeek !== null
+      ? Math.max(
+          0,
+          weeks.findIndex(({ index }) => index === heatmapWeek),
+        )
+      : 0;
+  const shownWeek = weeks?.[weekPosition];
   const files = shownDatasets(view).map(
     (dataset) => `${fileName(dataset, rate)}.pmtiles`,
   );
@@ -127,6 +178,89 @@ export function LayerControls({
           />
           Show raw GeoLife (before backend filtering)
         </label>
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={heatmap}
+            onChange={(event) => change({ heatmap: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          <span
+            className="h-2 w-4 rounded-full"
+            style={{
+              background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
+            }}
+          />
+          Show heatmap (backend)
+        </label>
+        {heatmap && weeks && weeks.length > 0 && shownWeek && (
+          <div className="flex basis-full flex-col gap-2 pl-6">
+            <div className="flex items-baseline justify-between gap-4">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={heatmapWeek === null}
+                  onChange={(event) =>
+                    change({
+                      heatmapWeek: event.target.checked
+                        ? null
+                        : shownWeek.index,
+                    })
+                  }
+                  className="size-4 accent-primary"
+                />
+                All weeks
+              </label>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {heatmapWeek === null
+                  ? `${weeks.length} weeks summed`
+                  : `${formatDay(shownWeek.start)} – ${formatDay(shownWeek.end)} (${weekPosition + 1} of ${weeks.length})`}
+              </span>
+            </div>
+            {heatmapWeek !== null && (
+              <Slider
+                min={0}
+                max={weeks.length - 1}
+                step={1}
+                value={[weekPosition]}
+                onValueChange={(value) => {
+                  const position = Array.isArray(value) ? value[0] : value;
+                  const index = weeks[position].index;
+                  if (index !== heatmapWeek) change({ heatmapWeek: index });
+                }}
+              />
+            )}
+          </div>
+        )}
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={boxes}
+            onChange={(event) => change({ boxes: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          <span className="size-2 border" style={{ borderColor: BOX_COLOR }} />
+          Show box queries (backend)
+        </label>
+        {boxes && seeds && seeds.length > 0 && (
+          <div className="flex basis-full flex-wrap items-center gap-1 pl-6">
+            <span className="mr-1 text-muted-foreground">Seed</span>
+            {[null, ...seeds].map((seed) => (
+              <button
+                key={seed ?? "all"}
+                type="button"
+                onClick={() => change({ boxSeed: seed })}
+                className={`rounded-md border px-2 py-0.5 tabular-nums ${
+                  boxSeed === seed
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "hover:bg-muted"
+                }`}
+              >
+                {seed ?? "All"}
+              </button>
+            ))}
+          </div>
+        )}
         {/* REVERT: raw-pieces (see raw-pieces-note.md) */}
         {raw && (
           <span className="flex basis-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
