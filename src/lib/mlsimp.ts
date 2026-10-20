@@ -2,54 +2,72 @@ import { formatNumber } from "./utils";
 
 export type LngLat = [lon: number, lat: number];
 
-// MLSimp simplified trajectories (bun run mlsimp:build), one file per compression rate.
+// The folder the app shows: public/data/parquet/<DATASET>/ holds original.parquet plus
+// one <rate>.parquet per compression rate (e.g. 0.0025.parquet), and
+// `bun run parquet:build <DATASET>` tiles them to public/tiles/<DATASET>/.
 // Trajectory id i is the same trajectory in every file.
-export const MLSIMP_RATES = [0.0025, 0.003, 0.0035, 0.004, 0.0045, 0.01, 0.02];
-export type MlsimpRate = number;
+export const DATASET = "geolife";
 
-// A set of files the map can draw: the MLSimp simplification, or the original
-// 1000-point trajectories (rebuilt from raw GeoLife by bun run mlsimp:build)
+// A compression rate: its file name without .parquet, e.g. "0.0025". null when the
+// folder only has the original.
+export type MlsimpRate = string | null;
+
+// Raw GeoLife before the backend's filtering, for comparison (bun run geolife:raw).
+// Drawn under everything, and not part of the table or selection: its ids are .plt
+// files, not the backend's trajectories.
+export const RAW_TILES = "pmtiles:///tiles/geolife_raw/original.pmtiles";
+
+// A set of files the map can draw: the compressed file at the chosen rate, or the original
 export type Dataset = "data" | "original";
 
 // What the map shows: whether the simplification is drawn, at which rate, whether the
-// original is drawn alongside it, and whether the background map is drawn under it
+// original and the raw GeoLife are drawn alongside it, whether the background map
+// is drawn under it, and whether the backend's heatmap (one week, or all when null) and
+// box queries (one seed, or all when null) are drawn (see backend-print.ts)
 export type MlsimpView = {
   show: boolean;
   rate: MlsimpRate;
   original: boolean;
+  raw: boolean;
   basemap: boolean;
-};
-
-export const DEFAULT_VIEW: MlsimpView = {
-  show: true,
-  rate: MLSIMP_RATES[0],
-  original: false,
-  basemap: true,
+  heatmap: boolean;
+  heatmapWeek: number | null;
+  boxes: boolean;
+  boxSeed: number | null;
 };
 
 // The datasets on the map: the simplification if shown, plus the original when it's
-// turned on
-export const shownDatasets = ({ show, original }: MlsimpView): Dataset[] => [
-  ...(show ? (["data"] as const) : []),
-  ...(original ? (["original"] as const) : []),
-];
+// turned on. Without a compressed file there's only the original, on unless turned off.
+export const shownDatasets = ({
+  show,
+  rate,
+  original,
+}: MlsimpView): Dataset[] =>
+  rate === null
+    ? original
+      ? ["original"]
+      : []
+    : [
+        ...(show ? (["data"] as const) : []),
+        ...(original ? (["original"] as const) : []),
+      ];
 
 // The table lists one file: the simplification, or the original when it's hidden
 export const tableDataset = (view: MlsimpView): Dataset =>
   shownDatasets(view)[0] ?? "original";
 
-// 0.0025 -> "0.25%"
+// "0.0025" -> "0.25%"
 export const formatRate = (rate: MlsimpRate) =>
-  `${formatNumber(rate * 100, 2)}%`;
+  rate === null ? "original only" : `${formatNumber(Number(rate) * 100, 2)}%`;
 
-// File name without extension; the build writes <name>.pmtiles, <name>.summaries.json
-// and <name>.tracks.json
+// File name without extension: <name>.parquet and <name>.pmtiles. Without a rate the
+// compressed dataset falls back to the original (it's never shown then, see shownDatasets).
 export const fileName = (dataset: Dataset, rate: MlsimpRate) =>
-  dataset === "original" ? "original" : `distri_${dataset}_cr_${rate}`;
+  dataset === "original" || rate === null ? "original" : rate;
 export const tilesUrl = (dataset: Dataset, rate: MlsimpRate) =>
-  `pmtiles:///tiles/mlsimp/${fileName(dataset, rate)}.pmtiles`;
+  `pmtiles:///tiles/${DATASET}/${fileName(dataset, rate)}.pmtiles`;
 
-// One row per trajectory in <name>.summaries.json
+// One row per trajectory (see summaries.ts)
 export type MlsimpRow = {
   id: number;
   points: number;
@@ -59,35 +77,78 @@ export type MlsimpRow = {
   seconds: number;
 };
 
-// URL parameters (?v=0&cr=0.004; og=1 adds the original; bg=0 hides the background
-// map); anything unknown falls back to the default
-export function parseView(params: {
-  v?: string;
-  cr?: string;
-  og?: string;
-  bg?: string;
-}): MlsimpView {
-  const rate =
-    MLSIMP_RATES.find((r) => String(r) === params.cr) ?? DEFAULT_VIEW.rate;
+// URL parameters (?v=0&cr=0.004; og=1 adds the original, or og=0 hides it when there are
+// no compressed files; raw=1 adds the raw GeoLife; bg=0 hides the background map; hm=1 and bq=1 add the
+// backend's heatmap and box queries, hmw=<week index> and bqs=<seed> narrow them to
+// one week or seed); anything unknown falls back to the default. `rates` are the folder's rates
+// (see listRates), smallest first.
+export function parseView(
+  params: {
+    v?: string;
+    cr?: string;
+    og?: string;
+    raw?: string;
+    bg?: string;
+    hm?: string;
+    hmw?: string;
+    bq?: string;
+    bqs?: string;
+  },
+  rates: string[],
+): MlsimpView {
+  const rate = rates.find((r) => r === params.cr) ?? rates[0] ?? null;
   return {
     show: params.v !== "0",
     rate,
-    original: params.og === "1",
+    original: rate === null ? params.og !== "0" : params.og === "1",
+    raw: params.raw === "1",
     basemap: params.bg !== "0",
+    heatmap: params.hm === "1",
+    heatmapWeek: parseIndex(params.hmw),
+    boxes: params.bq === "1",
+    boxSeed: parseIndex(params.bqs),
   };
 }
+
+// A whole number from the URL, or null when it's missing or anything else
+const parseIndex = (param: string | undefined) =>
+  param !== undefined && /^\d+$/.test(param) ? Number(param) : null;
 
 // Writes the view into URL parameters, leaving out defaults
 export function setViewParams(
   params: URLSearchParams,
-  { show, rate, original, basemap }: MlsimpView,
+  {
+    show,
+    rate,
+    original,
+    raw,
+    basemap,
+    heatmap,
+    heatmapWeek,
+    boxes,
+    boxSeed,
+  }: MlsimpView,
 ) {
   if (!show) params.set("v", "0");
   else params.delete("v");
-  if (rate !== DEFAULT_VIEW.rate) params.set("cr", String(rate));
+  if (rate !== null) params.set("cr", rate);
   else params.delete("cr");
-  if (original) params.set("og", "1");
+  // Without compressed files the original is on by default, so only "off" is written
+  if (rate === null) {
+    if (original) params.delete("og");
+    else params.set("og", "0");
+  } else if (original) params.set("og", "1");
   else params.delete("og");
+  if (raw) params.set("raw", "1");
+  else params.delete("raw");
   if (!basemap) params.set("bg", "0");
   else params.delete("bg");
+  if (heatmap) params.set("hm", "1");
+  else params.delete("hm");
+  if (heatmapWeek !== null) params.set("hmw", String(heatmapWeek));
+  else params.delete("hmw");
+  if (boxes) params.set("bq", "1");
+  else params.delete("bq");
+  if (boxSeed !== null) params.set("bqs", String(boxSeed));
+  else params.delete("bqs");
 }
