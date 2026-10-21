@@ -17,7 +17,7 @@ export function SelectionPanel({
   const select = useSelection();
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 mb-4  py-3 text-sm text-card-foreground">
       <div className="flex items-center justify-between gap-3">
         <span>
           Selected: <span className="font-semibold">#{selected.id}</span>

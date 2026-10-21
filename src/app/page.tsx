@@ -74,9 +74,9 @@ export default async function Home({
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
               </div>
             </div>
-            {selected && (
+            {/* {selected && (
               <SelectionPanel selected={selected} tracks={selectedTracks} />
-            )}
+            )} */}
           </div>
           <div className="p-4 lg:overflow-y-auto">
             {selected && (
