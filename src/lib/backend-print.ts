@@ -1,7 +1,15 @@
-// What the backend prints to public/data/backend print/: the heatmap it samples query
-// boxes from (one cell per area and week), and the box queries themselves, per seed.
-// Each file is fetched once and shared by the map and the controls.
+// What the backend prints to public/data/backend print/<folder>/, for its training and
+// its test set: the heatmap it samples query boxes from (one cell per area and week), and
+// the range queries themselves, per seed. Each file is fetched once and shared by the map
+// and the controls.
 const BACKEND_PRINT = "/data/backend print";
+
+export type PrintSet = "training" | "test";
+export const PRINT_SETS: PrintSet[] = ["training", "test"];
+const PRINT_FOLDERS: Record<PrintSet, string> = {
+  training: "database",
+  test: "queries",
+};
 
 type Box = {
   min_lat: number;
@@ -19,38 +27,56 @@ export type HeatmapCell = Box & {
   weight: number;
 };
 
-export type BoxQuery = Box & { trajectory_id: number; results: number };
+export type BoxQuery = Box & {
+  trajectory_id: number;
+  // When it was asked, in Unix seconds: the middle of its time window
+  t: number;
+  results: number;
+};
 
 export type BoxSeed = { seed: number; queries: BoxQuery[] };
 
 // A week of the heatmap: its index in the file, and its start and end in Unix seconds
 export type HeatmapWeek = { index: number; start: number; end: number };
 
-function cached<T>(load: () => Promise<T>) {
-  let promise: Promise<T> | null = null;
-  return () => {
-    promise ??= load().catch((error) => {
-      // Try again next time, e.g. once the file is in place
-      promise = null;
-      throw error;
-    });
+// One fetch per set
+function cached<T>(load: (set: PrintSet) => Promise<T>) {
+  const promises = new Map<PrintSet, Promise<T>>();
+  return (set: PrintSet) => {
+    let promise = promises.get(set);
+    if (!promise) {
+      promise = load(set).catch((error) => {
+        // Try again next time, e.g. once the file is in place
+        promises.delete(set);
+        throw error;
+      });
+      promises.set(set, promise);
+    }
     return promise;
   };
 }
 
-async function fetchJson<T>(file: string): Promise<T> {
-  const response = await fetch(`${BACKEND_PRINT}/${file}`);
-  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+async function fetchJson<T>(set: PrintSet, file: string): Promise<T> {
+  const path = `${PRINT_FOLDERS[set]}/${file}`;
+  const response = await fetch(`${BACKEND_PRINT}/${path}`);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response.json();
 }
 
 export const fetchHeatmap = cached(
-  async () => (await fetchJson<{ cells: HeatmapCell[] }>("heatmap.json")).cells,
+  async (set) =>
+    (await fetchJson<{ cells: HeatmapCell[] }>(set, "heatmap.json")).cells,
 );
 
-export const fetchBoxSeeds = cached(
-  async () => (await fetchJson<{ seeds: BoxSeed[] }>("box_queries.json")).seeds,
-);
+// range_queries.json holds one seed's queries ({ seed, queries }), or several as
+// { seeds: [{ seed, queries }] }
+export const fetchBoxSeeds = cached(async (set) => {
+  const file = await fetchJson<{ seeds: BoxSeed[] } | BoxSeed>(
+    set,
+    "range_queries.json",
+  );
+  return "seeds" in file ? file.seeds : [file];
+});
 
 // The weeks that have any cells, earliest first
 export function heatmapWeeks(cells: HeatmapCell[]): HeatmapWeek[] {
@@ -62,6 +88,28 @@ export function heatmapWeeks(cells: HeatmapCell[]): HeatmapWeek[] {
   }
   return [...weeks.values()].sort((a, b) => a.index - b.index);
 }
+
+// The heatmap's weeks are equally long and counted from one start, so any one of them
+// gives every week's dates: `weekAt` finds a week by its index, and `weekOf` finds which
+// week a moment falls in
+function weekGrid([first]: HeatmapWeek[]) {
+  const length = first.end - first.start;
+  const origin = first.start - first.index * length;
+  return {
+    weekAt: (index: number): HeatmapWeek => ({
+      index,
+      start: origin + index * length,
+      end: origin + (index + 1) * length,
+    }),
+    weekOf: (seconds: number) => Math.floor((seconds - origin) / length),
+  };
+}
+
+export const weekAt = (weeks: HeatmapWeek[], index: number) =>
+  weeks.length > 0 ? weekGrid(weeks).weekAt(index) : null;
+
+const weekOfFor = (weeks: HeatmapWeek[]) =>
+  weeks.length > 0 ? weekGrid(weeks).weekOf : () => -1;
 
 const rectangle = ({ min_lat, max_lat, min_lon, max_lon }: Box) => ({
   type: "Polygon" as const,
@@ -128,7 +176,13 @@ export function heatmapGeoJSON(
   return { data: { type: "FeatureCollection", features }, max };
 }
 
-export function boxesGeoJSON(seeds: BoxSeed[]): GeoJSON.FeatureCollection {
+// Each query tagged with its seed and the heatmap week it was asked in, for the map's
+// filters (see useBackendPrint)
+export function boxesGeoJSON(
+  seeds: BoxSeed[],
+  weeks: HeatmapWeek[],
+): GeoJSON.FeatureCollection {
+  const weekOf = weekOfFor(weeks);
   return {
     type: "FeatureCollection",
     features: seeds.flatMap(({ seed, queries }) =>
@@ -137,12 +191,29 @@ export function boxesGeoJSON(seeds: BoxSeed[]): GeoJSON.FeatureCollection {
         geometry: rectangle(query),
         properties: {
           seed,
+          week: weekOf(query.t),
           trajectory_id: query.trajectory_id,
           results: query.results,
         },
       })),
     ),
   };
+}
+
+// How many queries were asked in a week (or at all, when null)
+export function countQueries(
+  seeds: BoxSeed[],
+  weeks: HeatmapWeek[],
+  week: number | null,
+) {
+  const weekOf = weekOfFor(weeks);
+  let count = 0;
+  for (const { queries } of seeds) {
+    for (const { t } of queries) {
+      if (week === null || weekOf(t) === week) count++;
+    }
+  }
+  return count;
 }
 
 // "2007-04-20"

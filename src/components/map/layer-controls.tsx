@@ -3,10 +3,14 @@
 import { useEffect, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import {
+  countQueries,
   fetchBoxSeeds,
   fetchHeatmap,
   formatDay,
   heatmapWeeks,
+  PRINT_SETS,
+  weekAt,
+  type BoxSeed,
   type HeatmapWeek,
 } from "@/lib/backend-print";
 import {
@@ -45,9 +49,9 @@ export function LayerControls({
     urlView.raw !== prevUrlView.raw ||
     urlView.basemap !== prevUrlView.basemap ||
     urlView.heatmap !== prevUrlView.heatmap ||
-    urlView.heatmapWeek !== prevUrlView.heatmapWeek ||
     urlView.boxes !== prevUrlView.boxes ||
-    urlView.boxSeed !== prevUrlView.boxSeed
+    urlView.printSet !== prevUrlView.printSet ||
+    urlView.week !== prevUrlView.week
   ) {
     setPrevUrlView(urlView);
     setView(urlView);
@@ -59,42 +63,44 @@ export function LayerControls({
     setUrlView(next);
   };
 
-  const {
-    show,
-    rate,
-    original,
-    raw,
-    basemap,
-    heatmap,
-    heatmapWeek,
-    boxes,
-    boxSeed,
-  } = view;
+  const { show, rate, original, raw, basemap, heatmap, boxes, printSet, week } =
+    view;
 
-  // The heatmap's weeks and the box queries' seeds, from their files once shown
+  // The chosen set's weeks (from its heatmap, which places the queries in weeks too) and
+  // range queries, from their files once shown
+  const printShown = heatmap || boxes;
   const [weeks, setWeeks] = useState<HeatmapWeek[] | null>(null);
-  const [seeds, setSeeds] = useState<number[] | null>(null);
+  const [seeds, setSeeds] = useState<BoxSeed[] | null>(null);
   useEffect(() => {
-    if (!heatmap) return;
-    fetchHeatmap()
-      .then((cells) => setWeeks(heatmapWeeks(cells)))
+    if (!printShown) return;
+    let current = true;
+    fetchHeatmap(printSet)
+      .then((cells) => current && setWeeks(heatmapWeeks(cells)))
       .catch(() => {}); // the map logs it
-  }, [heatmap]);
+    return () => {
+      current = false;
+    };
+  }, [printShown, printSet]);
   useEffect(() => {
     if (!boxes) return;
-    fetchBoxSeeds()
-      .then((file) => setSeeds(file.map(({ seed }) => seed)))
+    let current = true;
+    fetchBoxSeeds(printSet)
+      .then((file) => current && setSeeds(file))
       .catch(() => {});
-  }, [boxes]);
+    return () => {
+      current = false;
+    };
+  }, [boxes, printSet]);
 
-  const weekPosition =
-    weeks && heatmapWeek !== null
-      ? Math.max(
-          0,
-          weeks.findIndex(({ index }) => index === heatmapWeek),
-        )
-      : 0;
-  const shownWeek = weeks?.[weekPosition];
+  // The slider's place: the chosen week, or the next one with cells when it has none
+  // (e.g. after switching sets)
+  let weekPosition = 0;
+  if (weeks && week !== null) {
+    const next = weeks.findIndex(({ index }) => index >= week);
+    weekPosition = next === -1 ? weeks.length - 1 : next;
+  }
+  const shownWeek = weeks && (week === null ? weeks[0] : weekAt(weeks, week));
+  const weekHasCells = weeks?.[weekPosition]?.index === week;
   const files = shownDatasets(view).map(
     (dataset) => `${fileName(dataset, rate)}.pmtiles`,
   );
@@ -193,45 +199,6 @@ export function LayerControls({
           />
           Show heatmap (backend)
         </label>
-        {heatmap && weeks && weeks.length > 0 && shownWeek && (
-          <div className="flex basis-full flex-col gap-2 pl-6">
-            <div className="flex items-baseline justify-between gap-4">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={heatmapWeek === null}
-                  onChange={(event) =>
-                    change({
-                      heatmapWeek: event.target.checked
-                        ? null
-                        : shownWeek.index,
-                    })
-                  }
-                  className="size-4 accent-primary"
-                />
-                All weeks
-              </label>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {heatmapWeek === null
-                  ? `${weeks.length} weeks summed`
-                  : `${formatDay(shownWeek.start)} – ${formatDay(shownWeek.end)} (${weekPosition + 1} of ${weeks.length})`}
-              </span>
-            </div>
-            {heatmapWeek !== null && (
-              <Slider
-                min={0}
-                max={weeks.length - 1}
-                step={1}
-                value={[weekPosition]}
-                onValueChange={(value) => {
-                  const position = Array.isArray(value) ? value[0] : value;
-                  const index = weeks[position].index;
-                  if (index !== heatmapWeek) change({ heatmapWeek: index });
-                }}
-              />
-            )}
-          </div>
-        )}
         <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
@@ -240,25 +207,86 @@ export function LayerControls({
             className="size-4 accent-primary"
           />
           <span className="size-2 border" style={{ borderColor: BOX_COLOR }} />
-          Show box queries (backend)
+          Show range queries (backend)
         </label>
-        {boxes && seeds && seeds.length > 0 && (
-          <div className="flex basis-full flex-wrap items-center gap-1 pl-6">
-            <span className="mr-1 text-muted-foreground">Seed</span>
-            {[null, ...seeds].map((seed) => (
-              <button
-                key={seed ?? "all"}
-                type="button"
-                onClick={() => change({ boxSeed: seed })}
-                className={`rounded-md border px-2 py-0.5 tabular-nums ${
-                  boxSeed === seed
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:bg-muted"
-                }`}
-              >
-                {seed ?? "All"}
-              </button>
-            ))}
+
+        {/* Shared by the heatmap and the range queries */}
+        {printShown && (
+          <div className="flex basis-full flex-col gap-3 rounded-md border px-3 py-2.5">
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Set</span>
+              <div className="flex gap-1">
+                {PRINT_SETS.map((set) => (
+                  <button
+                    key={set}
+                    type="button"
+                    onClick={() => change({ printSet: set })}
+                    className={`rounded-md border px-2 py-0.5 capitalize ${
+                      printSet === set
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "hover:bg-muted"
+                    }`}
+                  >
+                    {set}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {weeks && weeks.length > 0 && shownWeek && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-4">
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={week === null}
+                      onChange={(event) =>
+                        change({
+                          week: event.target.checked ? null : shownWeek.index,
+                        })
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    All weeks
+                  </label>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {week === null
+                      ? `${weeks.length} weeks`
+                      : `${formatDay(shownWeek.start)} – ${formatDay(shownWeek.end)}`}
+                  </span>
+                </div>
+                {week !== null && (
+                  <>
+                    <Slider
+                      min={0}
+                      max={weeks.length - 1}
+                      step={1}
+                      value={[weekPosition]}
+                      onValueChange={(value) => {
+                        const position = Array.isArray(value)
+                          ? value[0]
+                          : value;
+                        const index = weeks[position].index;
+                        if (index !== week) change({ week: index });
+                      }}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {weekHasCells
+                        ? `Week ${weekPosition + 1} of ${weeks.length} with heatmap cells`
+                        : `No heatmap cells this week in the ${printSet} set`}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+
+            {boxes && seeds && weeks && (
+              <span className="border-t pt-2.5 text-xs text-muted-foreground">
+                {countQueries(seeds, weeks, week)} of{" "}
+                {countQueries(seeds, weeks, null)} range queries shown
+                {week !== null && " (asked this week)"}
+              </span>
+            )}
           </div>
         )}
         {/* REVERT: raw-pieces (see raw-pieces-note.md) */}

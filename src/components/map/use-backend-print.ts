@@ -1,4 +1,9 @@
-import type { GeoJSONSource, Map, MapLayerMouseEvent } from "maplibre-gl";
+import type {
+  FilterSpecification,
+  GeoJSONSource,
+  Map,
+  MapLayerMouseEvent,
+} from "maplibre-gl";
 import { useEffect, useState, type RefObject } from "react";
 import {
   boxesGeoJSON,
@@ -6,19 +11,24 @@ import {
   fetchHeatmap,
   heatmapGeoJSON,
   heatmapWeeks,
+  weekAt,
   type HeatmapCellProps,
   type HeatmapWeek,
+  type PrintSet,
 } from "@/lib/backend-print";
 import type { MlsimpView } from "@/lib/mlsimp";
+import { HEATMAP_HOVER_HIGHLIGHT } from "./constants";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
 const HEATMAP_LAYERS = ["heatmap-fill", "heatmap-hover"];
 const BOX_LAYERS = ["boxes-fill", "boxes-line"];
 
-// What the heatmap's legend shows: the top of its colour scale, and the week drawn (null
-// for all of them summed) out of how many
+// What the heatmap's legend shows: which set, the top of its colour scale, and the week
+// drawn (null for all of them summed), its place among the weeks with cells (-1 when it
+// has none) and how many those are
 export type HeatmapLegend = {
+  set: PrintSet;
   max: number;
   week: HeatmapWeek | null;
   position: number;
@@ -28,12 +38,13 @@ export type HeatmapLegend = {
 // The heatmap cell under the cursor, and where the cursor is in the map's container
 export type HoveredCell = { x: number; y: number; cell: HeatmapCellProps };
 
-// Draws the backend's heatmap (one week, or all summed) and box queries (one seed, or
-// all) when they're turned on, fetching each file the first time it's shown
+// Draws the backend's heatmap and range queries from the chosen set when they're turned
+// on, both for one week (or all, the heatmap summed), fetching each file the first time
+// it's shown
 export function useBackendPrint(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
-  { heatmap, heatmapWeek, boxes, boxSeed }: MlsimpView,
+  { heatmap, boxes, printSet, week }: MlsimpView,
 ) {
   const [legend, setLegend] = useState<HeatmapLegend | null>(null);
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
@@ -46,18 +57,18 @@ export function useBackendPrint(
     }
     if (!heatmap) return;
     let current = true;
-    fetchHeatmap()
+    fetchHeatmap(printSet)
       .then((cells) => {
         // Skips a week the slider has already moved past
         if (!current) return;
-        const { data, max } = heatmapGeoJSON(cells, heatmapWeek);
+        const { data, max } = heatmapGeoJSON(cells, week);
         map.getSource<GeoJSONSource>("heatmap")?.setData(data);
         const weeks = heatmapWeeks(cells);
-        const position = weeks.findIndex(({ index }) => index === heatmapWeek);
         setLegend({
+          set: printSet,
           max,
-          week: weeks[position] ?? null,
-          position,
+          week: week === null ? null : weekAt(weeks, week),
+          position: weeks.findIndex(({ index }) => index === week),
           weekCount: weeks.length,
         });
       })
@@ -65,15 +76,18 @@ export function useBackendPrint(
     return () => {
       current = false;
     };
-  }, [mapRef, loaded, heatmap, heatmapWeek]);
+  }, [mapRef, loaded, heatmap, printSet, week]);
 
-  // Hovering a cell outlines it and shows its values (see HeatmapHover). Layer events
-  // only fire while the heatmap is drawn.
+  // Hovering a cell shows its values (see HeatmapHover), and outlines it when
+  // HEATMAP_HOVER_HIGHLIGHT is on. Layer events only fire while the heatmap is drawn.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    const highlight = (key: string) =>
-      map.setFilter("heatmap-hover", ["==", ["get", "key"], key]);
+    const highlight = (key: string) => {
+      if (HEATMAP_HOVER_HIGHLIGHT) {
+        map.setFilter("heatmap-hover", ["==", ["get", "key"], key]);
+      }
+    };
     const onMove = (event: MapLayerMouseEvent) => {
       const cell = event.features?.[0]?.properties as
         HeatmapCellProps | undefined;
@@ -100,23 +114,30 @@ export function useBackendPrint(
       map.setLayoutProperty(id, "visibility", visibility(boxes));
     }
     if (!boxes) return;
-    fetchBoxSeeds()
-      .then((seeds) =>
-        map.getSource<GeoJSONSource>("boxes")?.setData(boxesGeoJSON(seeds)),
-      )
-      .catch((error) => console.error("Couldn't load the box queries", error));
-  }, [mapRef, loaded, boxes]);
+    let current = true;
+    // The heatmap's weeks place each query in a week
+    Promise.all([fetchBoxSeeds(printSet), fetchHeatmap(printSet)])
+      .then(([seeds, cells]) => {
+        if (!current) return;
+        map
+          .getSource<GeoJSONSource>("boxes")
+          ?.setData(boxesGeoJSON(seeds, heatmapWeeks(cells)));
+      })
+      .catch((error) =>
+        console.error("Couldn't load the range queries", error),
+      );
+    return () => {
+      current = false;
+    };
+  }, [mapRef, loaded, boxes, printSet]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    for (const id of BOX_LAYERS) {
-      map.setFilter(
-        id,
-        boxSeed === null ? null : ["==", ["get", "seed"], boxSeed],
-      );
-    }
-  }, [mapRef, loaded, boxSeed]);
+    const filter: FilterSpecification | null =
+      week === null ? null : ["==", ["get", "week"], week];
+    for (const id of BOX_LAYERS) map.setFilter(id, filter);
+  }, [mapRef, loaded, week]);
 
   return {
     legend: heatmap ? legend : null,

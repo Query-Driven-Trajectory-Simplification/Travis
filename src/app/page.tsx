@@ -34,9 +34,9 @@ export default async function Home({
     raw?: string;
     bg?: string;
     hm?: string;
-    hmw?: string;
     bq?: string;
-    bqs?: string;
+    ps?: string;
+    wk?: string;
   }>;
 }) {
   const params = await searchParams;

@@ -3,6 +3,7 @@ import type { Dataset } from "@/lib/mlsimp";
 
 export const HOVER_COLOR = "#ffffff";
 export const HOVER_HIGHLIGHT = false; // set to true to highlight the hovered trajectory
+export const HEATMAP_HOVER_HIGHLIGHT = false; // set to true to outline the hovered heatmap cell
 export const START_COLOR = "#22c55e";
 export const END_COLOR = "#ef4444";
 

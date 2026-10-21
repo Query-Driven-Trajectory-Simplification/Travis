@@ -28,7 +28,7 @@ const coordinate = (from: number, to: number) =>
 // What the heatmap's colours mean: a log scale from 1 trajectory to the heaviest cell
 // shown, with √max halfway (see heatmapLevel)
 export function HeatmapLegendCard({
-  legend: { max, week, position, weekCount },
+  legend: { set, max, week, position, weekCount },
   hoveredWeight,
 }: {
   legend: HeatmapLegend;
@@ -38,7 +38,9 @@ export function HeatmapLegendCard({
   return (
     <div className={`absolute top-3 right-3 flex w-64 flex-col gap-2 ${CARD}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">Heatmap</span>
+        <span className="font-medium">
+          Heatmap <span className="text-muted-foreground">· {set}</span>
+        </span>
         <span className="font-mono text-xs text-muted-foreground tabular-nums">
           {week
             ? `${formatDay(week.start)} – ${formatDay(week.end)}`
@@ -46,9 +48,11 @@ export function HeatmapLegendCard({
         </span>
       </div>
       <span className="text-xs text-muted-foreground">
-        {week
-          ? `Week ${position + 1} of ${weekCount}`
-          : `${weekCount} weeks summed`}
+        {week === null
+          ? `${weekCount} weeks summed`
+          : position === -1
+            ? "No cells this week"
+            : `Week ${position + 1} of ${weekCount}`}
         {" · trajectories per cell"}
       </span>
 

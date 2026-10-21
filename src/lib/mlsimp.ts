@@ -1,3 +1,4 @@
+import type { PrintSet } from "./backend-print";
 import { formatNumber } from "./utils";
 
 export type LngLat = [lon: number, lat: number];
@@ -22,8 +23,8 @@ export type Dataset = "data" | "original";
 
 // What the map shows: whether the simplification is drawn, at which rate, whether the
 // original and the raw GeoLife are drawn alongside it, whether the background map
-// is drawn under it, and whether the backend's heatmap (one week, or all when null) and
-// box queries (one seed, or all when null) are drawn (see backend-print.ts)
+// is drawn under it, and whether the backend's heatmap and range queries are drawn, from
+// which of its sets and for which week (all when null) (see backend-print.ts)
 export type MlsimpView = {
   show: boolean;
   rate: MlsimpRate;
@@ -31,9 +32,9 @@ export type MlsimpView = {
   raw: boolean;
   basemap: boolean;
   heatmap: boolean;
-  heatmapWeek: number | null;
   boxes: boolean;
-  boxSeed: number | null;
+  printSet: PrintSet;
+  week: number | null;
 };
 
 // The datasets on the map: the simplification if shown, plus the original when it's
@@ -79,8 +80,8 @@ export type MlsimpRow = {
 
 // URL parameters (?v=0&cr=0.004; og=1 adds the original, or og=0 hides it when there are
 // no compressed files; raw=1 adds the raw GeoLife; bg=0 hides the background map; hm=1 and bq=1 add the
-// backend's heatmap and box queries, hmw=<week index> and bqs=<seed> narrow them to
-// one week or seed); anything unknown falls back to the default. `rates` are the folder's rates
+// backend's heatmap and range queries, ps=test shows the backend's test set rather than
+// its training set, and wk=<week index> narrows both to one week); anything unknown falls back to the default. `rates` are the folder's rates
 // (see listRates), smallest first.
 export function parseView(
   params: {
@@ -90,9 +91,9 @@ export function parseView(
     raw?: string;
     bg?: string;
     hm?: string;
-    hmw?: string;
     bq?: string;
-    bqs?: string;
+    ps?: string;
+    wk?: string;
   },
   rates: string[],
 ): MlsimpView {
@@ -104,9 +105,9 @@ export function parseView(
     raw: params.raw === "1",
     basemap: params.bg !== "0",
     heatmap: params.hm === "1",
-    heatmapWeek: parseIndex(params.hmw),
     boxes: params.bq === "1",
-    boxSeed: parseIndex(params.bqs),
+    printSet: params.ps === "test" ? "test" : "training",
+    week: parseIndex(params.wk),
   };
 }
 
@@ -124,9 +125,9 @@ export function setViewParams(
     raw,
     basemap,
     heatmap,
-    heatmapWeek,
     boxes,
-    boxSeed,
+    printSet,
+    week,
   }: MlsimpView,
 ) {
   if (!show) params.set("v", "0");
@@ -145,10 +146,10 @@ export function setViewParams(
   else params.delete("bg");
   if (heatmap) params.set("hm", "1");
   else params.delete("hm");
-  if (heatmapWeek !== null) params.set("hmw", String(heatmapWeek));
-  else params.delete("hmw");
   if (boxes) params.set("bq", "1");
   else params.delete("bq");
-  if (boxSeed !== null) params.set("bqs", String(boxSeed));
-  else params.delete("bqs");
+  if (printSet === "test") params.set("ps", "test");
+  else params.delete("ps");
+  if (week !== null) params.set("wk", String(week));
+  else params.delete("wk");
 }
