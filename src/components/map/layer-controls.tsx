@@ -63,7 +63,6 @@ export function LayerControls({
   const { show, rate, original, raw, basemap, heatmap, boxes, printSet, week } =
     view;
 
-
   const printShown = heatmap || boxes;
   const [weeks, setWeeks] = useState<HeatmapWeek[] | null>(null);
   const [seeds, setSeeds] = useState<BoxSeed[] | null>(null);
@@ -72,7 +71,7 @@ export function LayerControls({
     let current = true;
     fetchHeatmap(printSet)
       .then((cells) => current && setWeeks(heatmapWeeks(cells)))
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       current = false;
     };
@@ -82,7 +81,7 @@ export function LayerControls({
     let current = true;
     fetchBoxSeeds(printSet)
       .then((file) => current && setSeeds(file))
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       current = false;
     };
@@ -217,10 +216,11 @@ export function LayerControls({
                     key={set}
                     type="button"
                     onClick={() => change({ printSet: set })}
-                    className={`rounded-md border px-2 py-0.5 capitalize ${printSet === set
+                    className={`rounded-md border px-2 py-0.5 capitalize ${
+                      printSet === set
                         ? "border-primary bg-primary text-primary-foreground"
                         : "hover:bg-muted"
-                      }`}
+                    }`}
                   >
                     {set}
                   </button>
