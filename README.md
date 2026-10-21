@@ -7,23 +7,42 @@ bun dev
 
 Open http://localhost:3000.
 
-## Building the data
+## Data
 
-The app compares MLSimp-simplified trajectories (`public/data/MLSimp/*.pickle`) with their originals. The map tiles are made with [tippecanoe](https://github.com/felt/tippecanoe), which doesn't run natively on Windows, so the whole build runs in Docker.
+The app compares compressed trajectories with their originals. It reads one folder, `public/data/parquet/<DATASET>/` (`DATASET` in `src/lib/mlsimp.ts`, currently `geolife`):
 
-Prerequisites:
+- `original.parquet`: the uncompressed trajectories
+- `<rate>.parquet`, one per compression rate, named by the rate, e.g. `0.0025.parquet`. These fill the slider. Without any, the app shows only the original.
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
-- The MLSimp pickles in `public/data/MLSimp`
-- The GeoLife dataset extracted to `public/data/Geolife/Data` (to rebuild the originals)
+Every file has the columns `trajectory_id`, `t` (unix time), `lat` and `lon`, and the same trajectory ids, numbered 0, 1, 2, … without gaps. The server reads the table, stats and playback straight from these files with DuckDB. The map needs tiles built from them.
 
-Build the Docker image (once per machine, and again when `docker/tippecanoe.Dockerfile` changes):
+The map tiles are made with [tippecanoe](https://github.com/felt/tippecanoe), which doesn't run natively on Windows, so the build runs in Docker ([Docker Desktop](https://www.docker.com/products/docker-desktop/) must be running). Build the image once per machine, and again when `docker/tippecanoe.Dockerfile` changes:
 
 ```bash
 bun run tiles:image
 ```
 
-Then build everything (about 6 minutes):
+Then tile the folder (run it again whenever its files change):
+
+```bash
+bun run parquet:build geolife
+```
+
+This writes `public/tiles/geolife/<name>.pmtiles` for every `.parquet` file, with one line per trajectory in layer `tracks` (properties `id`, `points`, `start`, `end`). Nothing is dropped: tippecanoe only thins `original`'s lines when zoomed out, and at zoom 14 every line has every point as a vertex. Compressed lines are drawn exactly as stored. The selected trajectory's points are drawn from the parquet, not the tiles.
+
+### Raw GeoLife
+
+To compare the backend's filtered data with raw GeoLife, extract GeoLife to `public/data/Geolife/Data` and run:
+
+```bash
+bun run geolife:raw
+```
+
+This converts every `.plt` file to `public/data/parquet/geolife_raw/original.parquet` (same columns, one trajectory per file), then tiles it with `parquet:build`. The map's "Show raw GeoLife" toggle draws it under everything else. It's only drawn: it isn't in the table, and can't be selected, since its trajectories are whole `.plt` files rather than the backend's.
+
+## MLSimp pickles (not used by the app)
+
+The older pipeline converts the MLSimp pickles (`public/data/MLSimp/*.pickle`) and rebuilds their originals from the raw GeoLife files in `public/data/Geolife/Data`. Build everything (about 6 minutes):
 
 ```bash
 bun run mlsimp:build

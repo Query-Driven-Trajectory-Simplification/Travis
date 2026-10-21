@@ -52,8 +52,14 @@ public/data/*.parquet
 public/*.mbtiles
 public/*.geojson
 public/tiles/*
+public/data/parquet/*
+# heatmap.json and box_queries.json, printed by the backend
+public/data/backend print/
 # copied from node_modules by src/scripts/maplibre-worker.mjs
 public/maplibre
 
 # Mac specific files
 .DS_Store
+
+
+.tmp/*

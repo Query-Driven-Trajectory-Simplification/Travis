@@ -1,10 +1,10 @@
-import { loadBuildJson } from "./build-files";
 import {
   fileName,
   shownDatasets,
   type Dataset,
   type MlsimpView,
 } from "./mlsimp";
+import { parquetFile, query } from "./parquet";
 
 // One point: [lon, lat, unix_time]
 export type TrackPoint = [lon: number, lat: number, time: number];
@@ -25,13 +25,12 @@ export async function getSelectedTracks(
   const tracks = await Promise.all(
     datasets.map(async (dataset) => ({
       dataset,
-      points: (
-        await loadBuildJson<TrackPoint[][]>(
-          fileName(dataset, view.rate),
-          "tracks",
-        )
-      )[id],
+      points: (await query(
+        `SELECT lon, lat, t::DOUBLE FROM read_parquet($1, file_row_number = true)
+         WHERE trajectory_id = $2 ORDER BY file_row_number`,
+        [parquetFile(fileName(dataset, view.rate)), id],
+      )) as TrackPoint[],
     })),
   );
-  return tracks.every((track) => track.points) ? tracks : null;
+  return tracks.every((track) => track.points.length > 0) ? tracks : null;
 }

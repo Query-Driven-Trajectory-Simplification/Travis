@@ -1,6 +1,8 @@
 import { Map, addProtocol, setWorkerUrl } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DATASET } from "@/lib/mlsimp";
 import { MAP_CENTER } from "./constants";
 import { bindTrackInteractions } from "./interactions";
 import { addTrackLayers } from "./layers";
@@ -9,7 +11,7 @@ import { useMapContext } from "./map-context";
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
 // The original covers every trajectory, so its bounds limit the map
-const original = new PMTiles("/tiles/mlsimp/original.pmtiles");
+const original = new PMTiles(`/tiles/${DATASET}/original.pmtiles`);
 const protocol = new Protocol();
 protocol.add(original);
 addProtocol("pmtiles", protocol.tile);

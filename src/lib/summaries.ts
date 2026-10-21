@@ -1,4 +1,3 @@
-import { loadBuildJson } from "./build-files";
 import {
   fileName,
   shownDatasets,
@@ -7,6 +6,7 @@ import {
   type MlsimpRow,
   type MlsimpView,
 } from "./mlsimp";
+import { parquetFile, query } from "./parquet";
 
 export const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -33,8 +33,34 @@ export type SummaryPage = SummaryQuery & {
   totalPages: number;
 };
 
-const loadAllSummaries = (name: string) =>
-  loadBuildJson<MlsimpRow[]>(name, "summaries");
+const cache = new Map<string, Promise<MlsimpRow[]>>();
+
+// One row per trajectory in <name>.parquet, computed once and kept in memory. Row i is
+// trajectory i, so the ids must run 0, 1, 2, … in every file.
+function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
+  if (!cache.has(name)) {
+    const rows = query(
+      `SELECT trajectory_id, count(*)::INTEGER,
+         arg_min([lon, lat], file_row_number), arg_max([lon, lat], file_row_number),
+         [min(lon), min(lat), max(lon), max(lat)],
+         (max(t) - min(t))::INTEGER
+       FROM read_parquet($1, file_row_number = true)
+       GROUP BY trajectory_id ORDER BY trajectory_id`,
+      [parquetFile(name)],
+    ).then((result) =>
+      result.map(([id, points, start, end, bbox, seconds], i) => {
+        if (id !== i)
+          throw new Error(
+            `${name}.parquet: expected trajectory ${i}, got ${id}`,
+          );
+        return { id, points, start, end, bbox, seconds } as MlsimpRow;
+      }),
+    );
+    rows.catch(() => cache.delete(name));
+    cache.set(name, rows);
+  }
+  return cache.get(name)!;
+}
 
 // Share of the original's points that the simplification kept (1 for the original)
 export const keptShare = (row: SummaryRow) => row.points / row.originalPoints;

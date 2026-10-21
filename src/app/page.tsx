@@ -5,6 +5,7 @@ import { SelectionPanel } from "@/components/map/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { parseView } from "@/lib/mlsimp";
+import { listRates } from "@/lib/parquet";
 import {
   getStats,
   getSummary,
@@ -13,6 +14,7 @@ import {
   parseSummaryParams,
 } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
+import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { SqlConsole } from "@/components/sqlconsole";
 import { Stats } from "@/components/stats";
 
@@ -31,18 +33,30 @@ export default async function Home({
     v?: string;
     cr?: string;
     og?: string;
+    raw?: string;
     bg?: string;
+    hm?: string;
+    hmw?: string;
+    bq?: string;
+    bqs?: string;
   }>;
 }) {
   const params = await searchParams;
 
   // The compression rate (the slider) picks which file the map and table show
-  const view = parseView(params);
+  const rates = await listRates();
+  const view = parseView(params, rates);
   const sel = parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);
   const selectedTracks = selected
     ? await getSelectedTracks(view, selected.id)
     : null;
+  // The raw GeoLife trajectory it was cut from, shown when raw is turned on
+  const rawId = selected ? await getRawId(selected.id) : null;
+  const rawEnds = rawId === null ? null : await getRawEnds(rawId);
+  // REVERT: raw-pieces (see raw-pieces-note.md)
+  const rawPieces =
+    rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
   const stats = await getStats(view);
   const summary = await getSummaryPage({

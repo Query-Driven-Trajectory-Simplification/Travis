@@ -5,6 +5,8 @@
   "scripts": {
     "tiles:image": "docker build -t tippecanoe -f docker/tippecanoe.Dockerfile docker",
     "mlsimp:build": "docker run --rm -v .:/data tippecanoe sh src/scripts/mlsimp-tiles.sh",
+    "parquet:build": "docker run --rm --init -t -v .:/data tippecanoe sh src/scripts/parquet-tiles.sh",
+    "geolife:raw": "docker run --rm --init -v .:/data tippecanoe sh -c 'mkdir -p public/data/parquet/geolife_raw && duckdb < src/scripts/geolife-raw.sql' && bun run parquet:build geolife_raw",
     "predev": "bun run src/scripts/maplibre-worker.mjs",
     "prebuild": "bun run src/scripts/maplibre-worker.mjs",
     "dev": "next dev",
@@ -18,6 +20,7 @@
   "dependencies": {
     "@base-ui/react": "^1.8.0",
     "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
+    "@duckdb/node-api": "^1.5.6-r.1",
     "cn": "^0.4.0",
     "maplibre-gl": "^6.11.2",
     "next": "16.3.7",
