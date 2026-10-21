@@ -18,6 +18,9 @@ import { useSelection } from "./use-selection";
 export default function MapView({
   view,
   selected,
+}: {
+  view: MlsimpView;
+  selected: MlsimpRow | null;
   selectedTracks,
   rawEnds,
   rawPieces,
@@ -41,6 +44,8 @@ export default function MapView({
   const { legend, hovered } = useBackendPrint(mapRef, loaded, view);
 
   return (
+    // Sized explicitly: maplibre-gl.css forces position: relative on the container
+    <div ref={containerRef} className="h-full w-full" />
     <div className="relative h-full w-full">
       {/* Sized explicitly: maplibre-gl.css forces position: relative on the container */}
       <div ref={containerRef} className="h-full w-full" />

@@ -1,10 +1,12 @@
 import { Map, addProtocol, setWorkerUrl } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
+import { useEffect, useRef } from "react";
 import { useEffect, useRef, useState } from "react";
 import { DATASET } from "@/lib/mlsimp";
 import { MAP_CENTER } from "./constants";
 import { bindTrackInteractions } from "./interactions";
 import { addTrackLayers } from "./layers";
+import { useMapContext } from "./map-context";
 
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
@@ -16,8 +18,7 @@ addProtocol("pmtiles", protocol.tile);
 
 export function useMap(onSelect: (id: number) => void) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<Map | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const { mapRef, loaded, setLoaded } = useMapContext();
 
   // Kept in a ref so the map's click handler (bound once) always sees the latest version
   const onSelectRef = useRef(onSelect);
@@ -70,7 +71,7 @@ export function useMap(onSelect: (id: number) => void) {
       mapRef.current = null;
       map.remove();
     };
-  }, []);
+  }, [mapRef, setLoaded]);
 
   return { containerRef, mapRef, loaded };
 }
