@@ -23,12 +23,8 @@ export default function MapView({
 }: {
   view: MlsimpView;
   selected: MlsimpRow | null;
-  // The selected trajectory's timed points in each shown file, for playback
   selectedTracks: SelectedTracks | null;
-  // First and last point of the raw GeoLife file the selected one was cut from (see
-  // getRawEnds)
   rawEnds: number[][] | null;
-  // REVERT: raw-pieces (see raw-pieces-note.md)
   rawPieces: RawPiece[] | null;
 }) {
   const select = useSelection();
@@ -41,7 +37,6 @@ export default function MapView({
 
   return (
     <div className="relative h-full w-full">
-      {/* Sized explicitly: maplibre-gl.css forces position: relative on the container */}
       <div ref={containerRef} className="h-full w-full" />
 
       {legend && (
@@ -53,7 +48,6 @@ export default function MapView({
       {hovered && <HeatmapHover hovered={hovered} />}
 
       {selected && selectedTracks && (
-        // Keyed by trajectory, so a new selection starts playback from the beginning
         <Playback key={selected.id} tracks={selectedTracks} />
       )}
     </div>

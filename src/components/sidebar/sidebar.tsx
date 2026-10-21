@@ -9,7 +9,6 @@ type NavItem = {
   icon: ReactNode;
 };
 
-// Shared props for the 20px stroke icons below
 const iconProps = {
   width: 20,
   height: 20,
@@ -21,7 +20,6 @@ const iconProps = {
   strokeLinejoin: "round" as const,
 };
 
-// Each id matches a section id on the page, so the links scroll there
 const NAV_ITEMS: NavItem[] = [
   {
     id: "map",
@@ -73,8 +71,6 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-// Caslon-style "T": the crossbar ends flare down and outward into wings,
-// and the stem sits on a bracketed foot serif. Symmetric around x = 16.
 const Logo = () => (
   <svg
     width="36"
@@ -112,7 +108,6 @@ const NavLink = ({
       active && "bg-sidebar-accent text-sidebar-foreground",
     )}
   >
-    {/* Active indicator bar on the left edge of the rail */}
     <span
       className={cn(
         "absolute -left-3 h-5 w-0.5 rounded-r-full bg-sidebar-primary transition-opacity",
@@ -120,7 +115,6 @@ const NavLink = ({
       )}
     />
     {item.icon}
-    {/* Label that slides out on hover */}
     <span
       className={cn(
         "pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium",

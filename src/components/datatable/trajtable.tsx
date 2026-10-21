@@ -23,7 +23,6 @@ import {
 } from "@/lib/summaries";
 import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
-// Which file the rows come from; the map may show more than one (see tableDataset)
 function tableLabel(view: MlsimpView) {
   const dataset = tableDataset(view);
   if (dataset === "original") return "original trajectories";
@@ -40,8 +39,6 @@ type ViewState = Pick<
   "view" | "sel" | "page" | "q" | "sort" | "dir"
 >;
 
-// Builds a query string for the table state, leaving out defaults. Keeps the slider's
-// view, so the table stays on the file the map shows.
 function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
   const params = new URLSearchParams();
   setViewParams(params, view);
@@ -54,8 +51,6 @@ function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
   return query ? `?${query}` : "?";
 }
 
-// Page numbers to show: always first and last, plus a window around the current page.
-// `null` marks a gap (rendered as "…")
 function pageItems(
   page: number,
   totalPages: number,
@@ -165,8 +160,6 @@ function SortHead({
   align?: "left" | "right";
 }) {
   const active = state.sort === column;
-  // Clicking the active column flips direction; a new column starts with the
-  // most useful order (lowest id first, most points / longest duration first)
   const nextDir: SortDir = active
     ? state.dir === "asc"
       ? "desc"
@@ -230,7 +223,6 @@ function SearchForm({ state }: { state: ViewState }) {
           className="h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
         />
       </div>
-      {/* Submits as a plain GET, so the rest of the state goes along as hidden fields */}
       {[
         ...new URLSearchParams(hrefFor({ ...state, q: "", page: 1 }).slice(1)),
       ].map(([name, value]) => (
@@ -255,8 +247,6 @@ function SearchForm({ state }: { state: ViewState }) {
   );
 }
 
-// The ID link stretches over the whole row, so any click on the row selects it.
-// The pinned (selected) row sits above the list and deselects when clicked.
 function SummaryRow({
   row,
   state,

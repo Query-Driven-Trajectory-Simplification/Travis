@@ -1,6 +1,3 @@
-// What the backend prints to public/data/backend print/: the heatmap it samples query
-// boxes from (one cell per area and week), and the box queries themselves, per seed.
-// Each file is fetched once and shared by the map and the controls.
 const BACKEND_PRINT = "/data/backend print";
 
 type Box = {
@@ -23,14 +20,12 @@ export type BoxQuery = Box & { trajectory_id: number; results: number };
 
 export type BoxSeed = { seed: number; queries: BoxQuery[] };
 
-// A week of the heatmap: its index in the file, and its start and end in Unix seconds
 export type HeatmapWeek = { index: number; start: number; end: number };
 
 function cached<T>(load: () => Promise<T>) {
   let promise: Promise<T> | null = null;
   return () => {
     promise ??= load().catch((error) => {
-      // Try again next time, e.g. once the file is in place
       promise = null;
       throw error;
     });
@@ -52,7 +47,6 @@ export const fetchBoxSeeds = cached(
   async () => (await fetchJson<{ seeds: BoxSeed[] }>("box_queries.json")).seeds,
 );
 
-// The weeks that have any cells, earliest first
 export function heatmapWeeks(cells: HeatmapCell[]): HeatmapWeek[] {
   const weeks = new Map<number, HeatmapWeek>();
   for (const { t_idx, t_start, t_end } of cells) {
@@ -76,22 +70,16 @@ const rectangle = ({ min_lat, max_lat, min_lon, max_lon }: Box) => ({
   ],
 });
 
-// What a heatmap cell on the map carries, for its colour and the hover card
 export type HeatmapCellProps = {
   key: string;
   weight: number;
-  // How many weeks it was summed over (1 when one week is shown)
   weeks: number;
   level: number;
 } & Box;
 
-// Where a weight sits on the colour scale, 0 to 1: log scale from 1 to the heaviest
-// cell shown, as a few cells hold most of the weight. Halfway is √max.
 export const heatmapLevel = (weight: number, max: number) =>
   max > 1 ? Math.log(Math.max(weight, 1)) / Math.log(max) : 1;
 
-// The cells of one week, or of every week summed per area when `week` is null, with the
-// heaviest of them (the top of the colour scale)
 export function heatmapGeoJSON(
   cells: HeatmapCell[],
   week: number | null,
@@ -145,6 +133,5 @@ export function boxesGeoJSON(seeds: BoxSeed[]): GeoJSON.FeatureCollection {
   };
 }
 
-// "2007-04-20"
 export const formatDay = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);

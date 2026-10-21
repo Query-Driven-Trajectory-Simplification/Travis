@@ -22,11 +22,9 @@ export type SummaryQuery = {
   dir: SortDir;
 };
 
-// A table row: the trajectory in the chosen file, and how many points its original has
 export type SummaryRow = MlsimpRow & { originalPoints: number };
 
 export type SummaryPage = SummaryQuery & {
-  // The selected trajectory, shown above the list whatever the sort, page or search
   pinned: SummaryRow | null;
   rows: SummaryRow[];
   total: number;
@@ -35,8 +33,6 @@ export type SummaryPage = SummaryQuery & {
 
 const cache = new Map<string, Promise<MlsimpRow[]>>();
 
-// One row per trajectory in <name>.parquet, computed once and kept in memory. Row i is
-// trajectory i, so the ids must run 0, 1, 2, … in every file.
 function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
   if (!cache.has(name)) {
     const rows = query(
@@ -62,7 +58,6 @@ function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
   return cache.get(name)!;
 }
 
-// Share of the original's points that the simplification kept (1 for the original)
 export const keptShare = (row: SummaryRow) => row.points / row.originalPoints;
 
 const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
@@ -72,10 +67,8 @@ const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
   seconds: (a, b) => a.seconds - b.seconds,
 };
 
-// The table's file (see tableDataset)
 const tableFile = (view: MlsimpView) => fileName(tableDataset(view), view.rate);
 
-// The table file's rows, each with its original's point count
 async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
   const [rows, originals] = await Promise.all([
     loadAllSummaries(tableFile(view)),
@@ -87,7 +80,6 @@ async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
   }));
 }
 
-// Totals for one file on the map, against the original's point count
 export type DatasetStats = {
   dataset: Dataset;
   trajectories: number;
@@ -98,8 +90,6 @@ export type DatasetStats = {
 const sumPoints = (rows: MlsimpRow[]) =>
   rows.reduce((sum, row) => sum + row.points, 0);
 
-// One entry per dataset on the map (the original when nothing is shown). Whole files,
-// so searching the table doesn't change them
 export async function getStats(view: MlsimpView): Promise<DatasetStats[]> {
   const datasets = shownDatasets(view);
   const originalPoints = sumPoints(await loadAllSummaries("original"));
@@ -132,18 +122,13 @@ export async function getSummaryPage(
   const { sel, pageSize, q, sort, dir } = query;
   const pinned = sel === null ? null : (all[sel] ?? null);
 
-  // Prefix match, so "12" finds 12, 120–129 and 1200–1299. The pinned row is left out,
-  // so it doesn't show twice.
   const needle = q.trim();
   const matchesSearch = (row: SummaryRow) => String(row.id).startsWith(needle);
   const matches = all.filter((row) => row !== pinned && matchesSearch(row));
 
-  // Ties fall back to id order so the result is stable
   const sign = dir === "asc" ? 1 : -1;
   matches.sort((a, b) => sign * compare[sort](a, b) || compare.id(a, b));
 
-  // The count includes the pinned row when it matches the search, so selecting a
-  // trajectory doesn't change "of 2000"
   const total = matches.length + (pinned && matchesSearch(pinned) ? 1 : 0);
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   const page = Math.min(Math.max(1, query.page), totalPages);
@@ -159,7 +144,6 @@ export async function getSummaryPage(
   };
 }
 
-// Turns raw URL parameters into a valid query; anything unusable falls back to a default
 export function parseSummaryParams(params: {
   page?: string;
   q?: string;
@@ -167,7 +151,6 @@ export function parseSummaryParams(params: {
   dir?: string;
 }): Omit<SummaryQuery, "view" | "sel" | "pageSize"> {
   return {
-    // getSummaryPage clamps the range; this only guards against non-numbers
     page: Math.floor(Number(params.page)) || 1,
     q: params.q ?? "",
     sort: SORT_KEYS.includes(params.sort as SortKey)
@@ -177,7 +160,6 @@ export function parseSummaryParams(params: {
   };
 }
 
-// ?sel=12 -> 12; anything that isn't a whole number means no selection
 export function parseSel(sel: string | undefined): number | null {
   if (sel === undefined || !/^\d+$/.test(sel)) return null;
   return Number(sel);

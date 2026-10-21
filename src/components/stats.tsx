@@ -23,7 +23,6 @@ function Tile({
   );
 }
 
-// One row of tiles per dataset on the map, with a kept/removed bar
 function DatasetRow({
   stats,
   isOriginal,

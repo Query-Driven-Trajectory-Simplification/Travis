@@ -10,10 +10,6 @@ const point = (coordinates: number[], properties: Record<string, string>) => ({
   geometry: { type: "Point" as const, coordinates },
 });
 
-// Zooms to the selected trajectory and draws its points (every point of each shown
-// version, from the parquet) and its start and end, plus the start and end of the raw
-// GeoLife file it was cut from when raw is shown. The lines come from the tiles (see
-// use-layer-settings).
 export function useSelectedTrack(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
@@ -27,13 +23,10 @@ export function useSelectedTrack(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    // Every version shares its first and last point; tracks[0] is the original. Left out
-    // when no version is shown.
     const ends = shown ? (tracks?.[0].points ?? []) : [];
     map.getSource<GeoJSONSource>("selected")?.setData({
       type: "FeatureCollection",
       features: [
-        // First, so the selected trajectory's own markers draw on top where they meet
         ...(raw && rawEnds
           ? [
               point(rawEnds[0], { endpoint: "start", raw: "1" }),
@@ -55,8 +48,6 @@ export function useSelectedTrack(
     });
   }, [mapRef, loaded, tracks, shown, raw, rawEnds]);
 
-  // Which selection the camera last zoomed to, so paging the table or moving the
-  // slider doesn't re-zoom
   const fittedIdRef = useRef<number | null>(null);
 
   useEffect(() => {

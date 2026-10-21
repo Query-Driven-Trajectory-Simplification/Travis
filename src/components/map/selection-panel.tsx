@@ -11,7 +11,6 @@ export function SelectionPanel({
   tracks,
 }: {
   selected: MlsimpRow;
-  // The selected trajectory's timed points in each shown file, for playback
   tracks: SelectedTracks | null;
 }) {
   const select = useSelection();
@@ -33,10 +32,7 @@ export function SelectionPanel({
           Show all
         </button>
       </div>
-      {tracks && (
-        // Keyed by trajectory, so a new selection starts playback from the beginning
-        <Playback key={selected.id} tracks={tracks} />
-      )}
+      {tracks && <Playback key={selected.id} tracks={tracks} />}
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { useMapContext } from "./map-context";
 
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
-// The original covers every trajectory, so its bounds limit the map
 const original = new PMTiles(`/tiles/${DATASET}/original.pmtiles`);
 const protocol = new Protocol();
 protocol.add(original);
@@ -19,7 +18,6 @@ export function useMap(onSelect: (id: number) => void) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { mapRef, loaded, setLoaded } = useMapContext();
 
-  // Kept in a ref so the map's click handler (bound once) always sees the latest version
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -37,7 +35,6 @@ export function useMap(onSelect: (id: number) => void) {
     });
     mapRef.current = map;
 
-    // Calculate bounds from the original.pmtiles file and set them as the map's max bounds
     let removed = false;
     original
       .getHeader()

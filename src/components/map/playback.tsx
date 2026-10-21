@@ -8,17 +8,13 @@ import { formatDuration } from "@/lib/utils";
 import { DATASET_COLORS } from "./constants";
 import { useMapContext } from "./map-context";
 
-// However long the trajectory, playing it from start to end takes this long
 const PLAYBACK_MS = 20_000;
 
-// Where the trajectory is at `time`, moving in a straight line between its points;
-// for a simplified trajectory that's exactly the path its kept points describe
 function positionAt(track: TrackPoint[], time: number): [number, number] {
   if (time <= track[0][2]) return [track[0][0], track[0][1]];
   const last = track[track.length - 1];
   if (time >= last[2]) return [last[0], last[1]];
 
-  // First point at or after `time`
   let lo = 0;
   let hi = track.length - 1;
   while (lo < hi) {
@@ -34,15 +30,12 @@ function positionAt(track: TrackPoint[], time: number): [number, number] {
 
 export function Playback({ tracks }: { tracks: SelectedTracks }) {
   const { mapRef, loaded } = useMapContext();
-  // Every version shares the first and last point, so the original's set the timeline
   const timeline = tracks[0].points;
   const start = timeline[0][2];
   const duration = timeline[timeline.length - 1][2] - start;
-
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
 
-  // Advance the clock while playing
   const elapsedRef = useRef(elapsed);
   useEffect(() => {
     elapsedRef.current = elapsed;
@@ -66,8 +59,6 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
     return () => cancelAnimationFrame(frame);
   }, [playing, duration]);
 
-  // Draw a dot for each version at the current time; the original first, so the
-  // simplified dots end up on top of it
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -82,7 +73,6 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
     });
   }, [mapRef, loaded, tracks, start, elapsed]);
 
-  // Remove the dots when the selection goes away
   useEffect(() => {
     const map = mapRef.current;
     return () => {

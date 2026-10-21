@@ -2,8 +2,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { setViewParams, type MlsimpView } from "@/lib/mlsimp";
 
-// Selection (?sel=…) and view (?v=…&cr=…) live in the URL, so the table, the slider
-// and the map share them, and the server renders the table for the chosen file
 function useUpdateParams() {
   const router = useRouter();
   const pathname = usePathname();
@@ -34,7 +32,6 @@ export function useSelection() {
   );
 }
 
-// Replaces rather than pushes, so dragging the slider doesn't fill the history
 export function useSetView() {
   const updateParams = useUpdateParams();
   return useCallback(

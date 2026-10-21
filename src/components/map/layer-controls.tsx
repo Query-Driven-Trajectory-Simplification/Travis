@@ -30,12 +30,9 @@ export function LayerControls({
   rates,
 }: {
   view: MlsimpView;
-  // The folder's compression rates, smallest first (see listRates)
   rates: string[];
 }) {
   const setUrlView = useSetView();
-
-  // Follows the controls immediately while the URL (and the table) catch up
   const [view, setView] = useState(urlView);
   const [prevUrlView, setPrevUrlView] = useState(urlView);
   if (
@@ -71,14 +68,13 @@ export function LayerControls({
     boxSeed,
   } = view;
 
-  // The heatmap's weeks and the box queries' seeds, from their files once shown
   const [weeks, setWeeks] = useState<HeatmapWeek[] | null>(null);
   const [seeds, setSeeds] = useState<number[] | null>(null);
   useEffect(() => {
     if (!heatmap) return;
     fetchHeatmap()
       .then((cells) => setWeeks(heatmapWeeks(cells)))
-      .catch(() => {}); // the map logs it
+      .catch(() => {});
   }, [heatmap]);
   useEffect(() => {
     if (!boxes) return;
