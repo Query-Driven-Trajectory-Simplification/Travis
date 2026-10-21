@@ -1,7 +1,6 @@
 import { Map, addProtocol, setWorkerUrl } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
-import { useEffect, useRef, useState } from "react";
 import { DATASET } from "@/lib/mlsimp";
 import { MAP_CENTER } from "./constants";
 import { bindTrackInteractions } from "./interactions";

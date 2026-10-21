@@ -6,7 +6,6 @@ import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import { HeatmapHover, HeatmapLegendCard } from "./heatmap-legend";
 import { Playback } from "./playback";
-import { SelectionBadge } from "./selection-badge";
 import { useBackendPrint } from "./use-backend-print";
 import { useBasemap } from "./use-basemap";
 import { useApplyLayerSettings } from "./use-layer-settings";
@@ -18,9 +17,6 @@ import { useSelection } from "./use-selection";
 export default function MapView({
   view,
   selected,
-}: {
-  view: MlsimpView;
-  selected: MlsimpRow | null;
   selectedTracks,
   rawEnds,
   rawPieces,
@@ -44,8 +40,6 @@ export default function MapView({
   const { legend, hovered } = useBackendPrint(mapRef, loaded, view);
 
   return (
-    // Sized explicitly: maplibre-gl.css forces position: relative on the container
-    <div ref={containerRef} className="h-full w-full" />
     <div className="relative h-full w-full">
       {/* Sized explicitly: maplibre-gl.css forces position: relative on the container */}
       <div ref={containerRef} className="h-full w-full" />
@@ -58,18 +52,9 @@ export default function MapView({
       )}
       {hovered && <HeatmapHover hovered={hovered} />}
 
-      {selected && (
-        <SelectionBadge selected={selected} onClear={() => select(null)} />
-      )}
-
       {selected && selectedTracks && (
         // Keyed by trajectory, so a new selection starts playback from the beginning
-        <Playback
-          key={selected.id}
-          mapRef={mapRef}
-          loaded={loaded}
-          tracks={selectedTracks}
-        />
+        <Playback key={selected.id} tracks={selectedTracks} />
       )}
     </div>
   );

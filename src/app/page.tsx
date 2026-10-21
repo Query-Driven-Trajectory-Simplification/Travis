@@ -79,7 +79,13 @@ export default async function Home({
             className="flex flex-col gap-4 p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0"
           >
             <div className="relative h-[60vh] rounded-2xl bg-card shadow-sm lg:h-auto lg:min-h-0 lg:flex-1">
-              <MapView view={view} selected={selected} />
+              <MapView
+                view={view}
+                selected={selected}
+                selectedTracks={selectedTracks}
+                rawEnds={rawEnds}
+                rawPieces={rawPieces}
+              />
               {/* Rounded corners are painted on top rather than clipped: when the map is idle, macOS
                 hands its WebGL canvas straight to the system compositor, which skips CSS clipping.
                 The spread shadow fills the corners outside the curve with the page background,
@@ -99,7 +105,7 @@ export default async function Home({
               </section>
             )}
             <section id="layers">
-              <LayerControls view={view} />
+              <LayerControls view={view} rates={rates} />
             </section>
             <section id="stats">
               <Stats stats={stats} rate={view.rate} />
