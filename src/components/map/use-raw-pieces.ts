@@ -1,4 +1,3 @@
-// REVERT: raw-pieces (see raw-pieces-note.md)
 import type {
   DataDrivenPropertyValueSpecification,
   GeoJSONSource,
@@ -19,10 +18,6 @@ const WIDTH: DataDrivenPropertyValueSpecification<number> = [
   3,
 ];
 
-// The selected trajectory's raw file, from the parquet: the stretch the selected
-// trajectory was cut from in solid amber (under its white line, so it shows when the
-// filtered data is hidden), the backend's other pieces of it in violet, and the
-// stretches the backend dropped in dashed amber.
 export function useRawPieces(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
@@ -37,7 +32,6 @@ export function useRawPieces(
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
-      // Under the backend's lines, above the raw tiles
       map.addLayer(
         {
           id: "raw-pieces-kept",

@@ -5,9 +5,6 @@ import { DATASETS } from "./layers";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
-// Draws the simplification at the chosen rate (and the original when it's turned on),
-// and only the selected trajectory when there is one. A selected trajectory also gets
-// its original drawn faintly under the simplification when the original is off.
 export function useApplyLayerSettings(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
@@ -20,8 +17,6 @@ export function useApplyLayerSettings(
     const map = mapRef.current;
     if (!map || !loaded) return;
     map.setLayoutProperty("raw-line", "visibility", visibility(raw));
-    // With a selection, the raw file is drawn from the parquet instead (use-raw-pieces).
-    // REVERT: raw-pieces: was `["==", ["get", "id"], rawId ?? -1]`, with `rawId` passed in
     map.setFilter(
       "raw-line",
       selectedId === null ? null : ["==", ["get", "id"], -1],
@@ -29,7 +24,6 @@ export function useApplyLayerSettings(
   }, [mapRef, loaded, raw, selectedId]);
   const shown = shownDatasets(view).join(",");
 
-  // The simplification's source reads its file at the chosen rate
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -44,7 +38,6 @@ export function useApplyLayerSettings(
     const datasets = shown.split(",");
     for (const dataset of DATASETS) {
       const main = datasets.includes(dataset);
-      // The faint original behind a selected simplification when the original is off
       const faint =
         dataset === "original" &&
         !main &&
@@ -61,7 +54,6 @@ export function useApplyLayerSettings(
     }
   }, [mapRef, loaded, shown, selectedId]);
 
-  // Ids line up across every file, so the filters survive the slider and the selector
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;

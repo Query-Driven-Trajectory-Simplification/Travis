@@ -24,9 +24,6 @@ const visibility = (visible: boolean) => (visible ? "visible" : "none");
 const HEATMAP_LAYERS = ["heatmap-fill", "heatmap-hover"];
 const BOX_LAYERS = ["boxes-fill", "boxes-line"];
 
-// What the heatmap's legend shows: which set, the top of its colour scale, and the week
-// drawn (null for all of them summed), its place among the weeks with cells (-1 when it
-// has none) and how many those are
 export type HeatmapLegend = {
   set: PrintSet;
   max: number;
@@ -35,12 +32,8 @@ export type HeatmapLegend = {
   weekCount: number;
 };
 
-// The heatmap cell under the cursor, and where the cursor is in the map's container
 export type HoveredCell = { x: number; y: number; cell: HeatmapCellProps };
 
-// Draws the backend's heatmap and range queries from the chosen set when they're turned
-// on, both for one week (or all, the heatmap summed), fetching each file the first time
-// it's shown
 export function useBackendPrint(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
@@ -59,7 +52,6 @@ export function useBackendPrint(
     let current = true;
     fetchHeatmap(printSet)
       .then((cells) => {
-        // Skips a week the slider has already moved past
         if (!current) return;
         const { data, max } = heatmapGeoJSON(cells, week);
         map.getSource<GeoJSONSource>("heatmap")?.setData(data);
@@ -78,8 +70,6 @@ export function useBackendPrint(
     };
   }, [mapRef, loaded, heatmap, printSet, week]);
 
-  // Hovering a cell shows its values (see HeatmapHover), and outlines it when
-  // HEATMAP_HOVER_HIGHLIGHT is on. Layer events only fire while the heatmap is drawn.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;

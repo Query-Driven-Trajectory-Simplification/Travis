@@ -1,5 +1,3 @@
-// Self-check for src/lib/raw.ts: bun src/scripts/check-raw-mapping.ts
-// The backend numbers its trajectories in .plt file order, so the raw ids must never go down
 import { loadMapping } from "../lib/raw";
 
 const ids = await loadMapping();

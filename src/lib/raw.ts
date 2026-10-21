@@ -1,7 +1,6 @@
 import path from "node:path";
 import { parquetFile, query } from "./parquet";
 
-// Raw GeoLife (bun run geolife:raw): one trajectory per .plt file
 const RAW_FILE = path.join(
   process.cwd(),
   "public",
@@ -13,10 +12,6 @@ const RAW_FILE = path.join(
 
 let mapping: Promise<number[]> | null = null;
 
-// Which raw trajectory (.plt file) each backend trajectory was cut from: the raw files
-// that contain every one of its points. GeoLife has duplicate recordings, so some
-// trajectories fit several files; the backend numbers its trajectories in file order,
-// and a file's pieces are in time order without overlapping, which picks the right one.
 export async function loadMapping(): Promise<number[]> {
   const rows = (await query(
     `WITH f AS (SELECT * FROM read_parquet($1)),
@@ -48,7 +43,6 @@ export async function loadMapping(): Promise<number[]> {
   return result;
 }
 
-// The raw trajectory the backend's trajectory `id` came from; null without raw GeoLife
 export async function getRawId(id: number): Promise<number | null> {
   mapping ??= loadMapping().catch(() => {
     mapping = null;
@@ -57,7 +51,6 @@ export async function getRawId(id: number): Promise<number | null> {
   return (await mapping)[id] ?? null;
 }
 
-// First and last point of raw trajectory `rawId`, for its start and end markers
 export async function getRawEnds(rawId: number): Promise<number[][]> {
   const [[start, end]] = (await query(
     `SELECT arg_min([lon, lat], file_row_number), arg_max([lon, lat], file_row_number)
@@ -67,13 +60,8 @@ export async function getRawEnds(rawId: number): Promise<number[][]> {
   return [start, end];
 }
 
-// A stretch of a raw file: kept by a backend trajectory (its id), or dropped (null)
 export type RawPiece = { id: number | null; coordinates: number[][] };
 
-// Raw file `rawId` cut into stretches by which backend trajectory kept them. A stretch
-// is kept when both its ends are points of the same backend trajectory, so the links
-// across the backend's splits count as dropped.
-// REVERT: raw-pieces (see raw-pieces-note.md)
 export async function getRawPieces(rawId: number): Promise<RawPiece[]> {
   mapping ??= loadMapping();
   const ids = (await mapping).flatMap((r, id) => (r === rawId ? [id] : []));
@@ -83,7 +71,6 @@ export async function getRawPieces(rawId: number): Promise<RawPiece[]> {
      LEFT JOIN (SELECT * FROM read_parquet($2) WHERE trajectory_id BETWEEN $3 AND $4) b
        ON b.t = r.t AND b.lat = r.lat AND b.lon = r.lon
      WHERE r.trajectory_id = $5 ORDER BY r.file_row_number`,
-    // The mapping follows file order, so a file's backend ids are consecutive
     [RAW_FILE, parquetFile("original"), ids[0] ?? -1, ids.at(-1) ?? -1, rawId],
   )) as [number, number, number | null][];
 

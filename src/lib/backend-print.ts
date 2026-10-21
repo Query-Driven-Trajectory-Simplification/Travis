@@ -1,7 +1,3 @@
-// What the backend prints to public/data/backend print/<folder>/, for its training and
-// its test set: the heatmap it samples query boxes from (one cell per area and week), and
-// the range queries themselves, per seed. Each file is fetched once and shared by the map
-// and the controls.
 const BACKEND_PRINT = "/data/backend print";
 
 export type PrintSet = "training" | "test";
@@ -36,7 +32,6 @@ export type BoxQuery = Box & {
 
 export type BoxSeed = { seed: number; queries: BoxQuery[] };
 
-// A week of the heatmap: its index in the file, and its start and end in Unix seconds
 export type HeatmapWeek = { index: number; start: number; end: number };
 
 // One fetch per set
@@ -46,7 +41,6 @@ function cached<T>(load: (set: PrintSet) => Promise<T>) {
     let promise = promises.get(set);
     if (!promise) {
       promise = load(set).catch((error) => {
-        // Try again next time, e.g. once the file is in place
         promises.delete(set);
         throw error;
       });
@@ -78,7 +72,6 @@ export const fetchBoxSeeds = cached(async (set) => {
   return "seeds" in file ? file.seeds : [file];
 });
 
-// The weeks that have any cells, earliest first
 export function heatmapWeeks(cells: HeatmapCell[]): HeatmapWeek[] {
   const weeks = new Map<number, HeatmapWeek>();
   for (const { t_idx, t_start, t_end } of cells) {
@@ -124,22 +117,16 @@ const rectangle = ({ min_lat, max_lat, min_lon, max_lon }: Box) => ({
   ],
 });
 
-// What a heatmap cell on the map carries, for its colour and the hover card
 export type HeatmapCellProps = {
   key: string;
   weight: number;
-  // How many weeks it was summed over (1 when one week is shown)
   weeks: number;
   level: number;
 } & Box;
 
-// Where a weight sits on the colour scale, 0 to 1: log scale from 1 to the heaviest
-// cell shown, as a few cells hold most of the weight. Halfway is √max.
 export const heatmapLevel = (weight: number, max: number) =>
   max > 1 ? Math.log(Math.max(weight, 1)) / Math.log(max) : 1;
 
-// The cells of one week, or of every week summed per area when `week` is null, with the
-// heaviest of them (the top of the colour scale)
 export function heatmapGeoJSON(
   cells: HeatmapCell[],
   week: number | null,
@@ -200,7 +187,6 @@ export function boxesGeoJSON(
   };
 }
 
-// How many queries were asked in a week (or at all, when null)
 export function countQueries(
   seeds: BoxSeed[],
   weeks: HeatmapWeek[],

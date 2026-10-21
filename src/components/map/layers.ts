@@ -11,7 +11,6 @@ import {
   HEATMAP_COLORS,
 } from "./constants";
 
-// Drawn bottom to top: the original underneath, so the simplified lines sit on it
 export const DATASETS: Dataset[] = ["original", "data"];
 
 const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
@@ -26,9 +25,6 @@ const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   4,
 ];
 
-// Per dataset: a source with its lines and a hover highlight. Which ones
-// are visible, and the file each source reads, is set in use-layer-settings (until then
-// both read the original).
 function addDatasetLayers(map: Map, dataset: Dataset) {
   map.addSource(dataset, {
     type: "vector",
@@ -79,7 +75,6 @@ export function addTrackLayers(map: Map) {
     }
   }
 
-  // Raw GeoLife underneath everything; hidden until turned on (use-layer-settings)
   map.addSource("raw", { type: "vector", url: RAW_TILES });
   map.addLayer({
     id: "raw-line",
@@ -104,8 +99,6 @@ export function addTrackLayers(map: Map) {
     },
   });
 
-  // The backend's heatmap under the trajectories; hidden until turned on and filled
-  // when first shown (use-backend-print)
   map.addSource("heatmap", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -128,7 +121,6 @@ export function addTrackLayers(map: Map) {
       "fill-opacity": 0.55,
     },
   });
-  // The hovered cell's outline (use-backend-print)
   map.addLayer({
     id: "heatmap-hover",
     type: "line",
@@ -140,7 +132,6 @@ export function addTrackLayers(map: Map) {
 
   for (const dataset of DATASETS) addDatasetLayers(map, dataset);
 
-  // The backend's box queries over the trajectories, likewise
   map.addSource("boxes", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -160,8 +151,6 @@ export function addTrackLayers(map: Map) {
     paint: { "line-color": BOX_COLOR, "line-width": 1.2, "line-opacity": 0.8 },
   });
 
-  // The selected trajectory's points, straight from the parquet (see use-selected-track):
-  // tiny when zoomed out, clear dots up close, plus its start and end on top
   map.addSource("selected", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -199,13 +188,11 @@ export function addTrackLayers(map: Map) {
         END_COLOR,
       ],
       "circle-radius": 7,
-      // Raw GeoLife's start and end get an outline in its colour
       "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
       "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
     },
   });
 
-  // Playback: one dot per shown version of the selected trajectory; see playback.tsx
   map.addSource("playback", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },

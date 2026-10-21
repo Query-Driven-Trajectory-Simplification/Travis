@@ -5,7 +5,7 @@ import { getDb } from "@/lib/duckdb";
 import { Textarea } from "@/components/ui/textarea";
 import { Table } from "@/components/ui/table";
 
-const MAX_ROWS = 1000; // vi viser højst så mange rækker, uanset query
+const MAX_ROWS = 1000;
 
 const EXAMPLES: { label: string; sql: string }[] = [
   {
@@ -117,7 +117,6 @@ export function SqlConsole() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
-  // Start DuckDB når komponenten vises
   useEffect(() => {
     getDb()
       .then(() => setStatus("ready"))
@@ -138,8 +137,6 @@ export function SqlConsole() {
       const db = await getDb();
       const conn = await db.connect();
       try {
-        // send() streamer resultatet, så en "SELECT *" uden LIMIT ikke
-        // hiver 25 mio. rækker ind i browseren.
         const reader = await conn.send(query);
         let columns: Result["columns"] = [];
         const rows: Record<string, unknown>[] = [];

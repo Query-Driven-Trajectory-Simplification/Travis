@@ -16,8 +16,6 @@ export function bindTrackInteractions(
   });
   let hoveredId: number | null = null;
 
-  // A few pixels of slack around the cursor, so thin lines are easy to hit. Hidden
-  // layers are skipped, so this only finds what's currently drawn.
   const idAt = (point: { x: number; y: number }) => {
     const pad = 4;
     const feature = map.queryRenderedFeatures(

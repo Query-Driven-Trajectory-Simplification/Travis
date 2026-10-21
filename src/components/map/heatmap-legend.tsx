@@ -8,7 +8,6 @@ const GRADIENT = `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`;
 const CARD =
   "rounded-lg border bg-card/95 px-3 py-2 text-sm text-card-foreground shadow-md";
 
-// The colour the map gives a level (0 to 1), as the fill-color interpolation does
 function colorAt(level: number) {
   const stops = HEATMAP_COLORS.map((color) =>
     [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)),
@@ -25,8 +24,6 @@ function colorAt(level: number) {
 const coordinate = (from: number, to: number) =>
   `${from.toFixed(3)} – ${to.toFixed(3)}`;
 
-// What the heatmap's colours mean: a log scale from 1 trajectory to the heaviest cell
-// shown, with √max halfway (see heatmapLevel)
 export function HeatmapLegendCard({
   legend: { set, max, week, position, weekCount },
   hoveredWeight,
@@ -78,7 +75,6 @@ export function HeatmapLegendCard({
   );
 }
 
-// The hovered cell's values, next to the cursor
 export function HeatmapHover({
   hovered: { x, y, cell },
 }: {
