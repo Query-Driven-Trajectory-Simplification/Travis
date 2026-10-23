@@ -1,14 +1,14 @@
 import type { FilterSpecification, Map, VectorTileSource } from "maplibre-gl";
 import { useEffect, type RefObject } from "react";
-import { shownDatasets, tilesUrl, type MlsimpView } from "@/lib/mlsimp";
-import { DATASETS } from "./layers";
+import { shownVersions, tilesUrl, type View } from "@/lib/dataset";
+import { VERSIONS } from "./layers";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
 export function useApplyLayerSettings(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
-  view: MlsimpView,
+  view: View,
   selectedId: number | null,
 ) {
   const { rate, raw } = view;
@@ -22,7 +22,7 @@ export function useApplyLayerSettings(
       selectedId === null ? null : ["==", ["get", "id"], -1],
     );
   }, [mapRef, loaded, raw, selectedId]);
-  const shown = shownDatasets(view).join(",");
+  const shown = shownVersions(view).join(",");
 
   useEffect(() => {
     const map = mapRef.current;
@@ -35,19 +35,19 @@ export function useApplyLayerSettings(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    const datasets = shown.split(",");
-    for (const dataset of DATASETS) {
-      const main = datasets.includes(dataset);
+    const versions = shown.split(",");
+    for (const version of VERSIONS) {
+      const main = versions.includes(version);
       const faint =
-        dataset === "original" &&
+        version === "original" &&
         !main &&
         selectedId !== null &&
-        datasets.includes("data");
+        versions.includes("data");
       const lineVisible = visibility(main || faint);
-      map.setLayoutProperty(`${dataset}-line`, "visibility", lineVisible);
-      map.setLayoutProperty(`${dataset}-hover`, "visibility", lineVisible);
+      map.setLayoutProperty(`${version}-line`, "visibility", lineVisible);
+      map.setLayoutProperty(`${version}-hover`, "visibility", lineVisible);
       map.setPaintProperty(
-        `${dataset}-line`,
+        `${version}-line`,
         "line-opacity",
         faint ? 0.35 : 0.8,
       );
@@ -62,8 +62,8 @@ export function useApplyLayerSettings(
       ["get", "id"],
       selectedId ?? -1,
     ];
-    for (const dataset of DATASETS) {
-      map.setFilter(`${dataset}-line`, selectedId === null ? null : onlyThis);
+    for (const version of VERSIONS) {
+      map.setFilter(`${version}-line`, selectedId === null ? null : onlyThis);
     }
   }, [mapRef, loaded, selectedId]);
 }

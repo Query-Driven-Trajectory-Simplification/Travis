@@ -1,6 +1,6 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
-import { setViewParams, type MlsimpView } from "@/lib/mlsimp";
+import { setViewParams, type View } from "@/lib/dataset";
 
 function useUpdateParams() {
   const router = useRouter();
@@ -35,7 +35,7 @@ export function useSelection() {
 export function useSetView() {
   const updateParams = useUpdateParams();
   return useCallback(
-    (view: MlsimpView) =>
+    (view: View) =>
       updateParams((params) => setViewParams(params, view), { replace: true }),
     [updateParams],
   );

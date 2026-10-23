@@ -48,14 +48,13 @@ next-env.d.ts
 public/data/Geolife/*
 public/data/build
 public/data/*.parquet
-# public/data/MLSimp/* // removes all MLSimp data, needs MLSimp to run for collection.
 public/*.mbtiles
 public/*.geojson
 public/tiles/*
 public/data/parquet/*
 # heatmap.json and box_queries.json, printed by the backend
 public/data/backend print/
-# copied from node_modules by src/scripts/maplibre-worker.mjs
+# copied from node_modules by src/scripts/copy-maplibre-worker.mjs
 public/maplibre
 
 # Mac specific files

@@ -4,7 +4,7 @@ import { MapProvider } from "@/components/map/map-context";
 import { SelectionPanel } from "@/components/map/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
-import { parseView } from "@/lib/mlsimp";
+import { parseView } from "@/lib/dataset";
 import { listRates } from "@/lib/parquet";
 import {
   getStats,

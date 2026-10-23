@@ -11,9 +11,9 @@ import {
 import {
   formatRate,
   setViewParams,
-  tableDataset,
-  type MlsimpView,
-} from "@/lib/mlsimp";
+  tableVersion,
+  type View,
+} from "@/lib/dataset";
 import {
   keptShare,
   type SortDir,
@@ -23,9 +23,9 @@ import {
 } from "@/lib/summaries";
 import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
-function tableLabel(view: MlsimpView) {
-  const dataset = tableDataset(view);
-  if (dataset === "original") return "original trajectories";
+function tableLabel(view: View) {
+  const version = tableVersion(view);
+  if (version === "original") return "original trajectories";
   return `trajectories, compressed to ${formatRate(view.rate)}`;
 }
 

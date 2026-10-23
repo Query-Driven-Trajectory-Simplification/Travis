@@ -1,6 +1,6 @@
 -- Raw GeoLife (public/data/Geolife/Data/*/Trajectory/*.plt) as one parquet with the same
--- columns as the backend's, one trajectory per .plt file, so parquet:build can tile it.
--- Run by `bun run geolife:raw`.
+-- columns as the backend's, one trajectory per .plt file, so tiles:build can tile it.
+-- Run by `bun run import:geolife`.
 -- Rows stay in file order (like the backend's parquet), so a trajectory's points can be
 -- ordered by their row: GeoLife has many points in the same second, so time can't.
 -- One thread, so row_number() OVER () numbers the lines in the order they're read.

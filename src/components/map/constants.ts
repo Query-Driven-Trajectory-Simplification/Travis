@@ -1,5 +1,5 @@
 import type { FilterSpecification } from "maplibre-gl";
-import type { Dataset } from "@/lib/mlsimp";
+import type { Version } from "@/lib/dataset";
 
 export const HOVER_COLOR = "#ffffff";
 export const HOVER_HIGHLIGHT = false;
@@ -14,7 +14,7 @@ export const onlyId = (id: string | number): FilterSpecification => [
 ];
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95];
-export const DATASET_COLORS: Record<Dataset, string> = {
+export const VERSION_COLORS: Record<Version, string> = {
   data: "#38bdf8",
   original: "#e4e4e7",
 };

@@ -12,8 +12,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Travis",
-  description:
-    "Compare MLSimp-simplified GeoLife trajectories with their originals",
+  description: "Compare simplified trajectories with their originals",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

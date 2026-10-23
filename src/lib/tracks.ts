@@ -1,30 +1,25 @@
-import {
-  fileName,
-  shownDatasets,
-  type Dataset,
-  type MlsimpView,
-} from "./mlsimp";
+import { fileName, shownVersions, type Version, type View } from "./dataset";
 import { parquetFile, query } from "./parquet";
 
 export type TrackPoint = [lon: number, lat: number, time: number];
 
-export type SelectedTracks = { dataset: Dataset; points: TrackPoint[] }[];
+export type SelectedTracks = { version: Version; points: TrackPoint[] }[];
 
 export async function getSelectedTracks(
-  view: MlsimpView,
+  view: View,
   id: number,
 ): Promise<SelectedTracks | null> {
-  const datasets: Dataset[] = [
+  const versions: Version[] = [
     "original",
-    ...shownDatasets(view).filter((dataset) => dataset !== "original"),
+    ...shownVersions(view).filter((version) => version !== "original"),
   ];
   const tracks = await Promise.all(
-    datasets.map(async (dataset) => ({
-      dataset,
+    versions.map(async (version) => ({
+      version,
       points: (await query(
         `SELECT lon, lat, t::DOUBLE FROM read_parquet($1, file_row_number = true)
          WHERE trajectory_id = $2 ORDER BY file_row_number`,
-        [parquetFile(fileName(dataset, view.rate)), id],
+        [parquetFile(fileName(version, view.rate)), id],
       )) as TrackPoint[],
     })),
   );

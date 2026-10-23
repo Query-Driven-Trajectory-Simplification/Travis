@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import type { SelectedTracks, TrackPoint } from "@/lib/tracks";
 import { formatDuration } from "@/lib/utils";
-import { DATASET_COLORS } from "./constants";
+import { VERSION_COLORS } from "./constants";
 import { useMapContext } from "./map-context";
 
 const PLAYBACK_MS = 20_000;
@@ -65,9 +65,9 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
     const time = start + elapsed;
     map.getSource<GeoJSONSource>("playback")?.setData({
       type: "FeatureCollection",
-      features: tracks.map(({ dataset, points }) => ({
+      features: tracks.map(({ version, points }) => ({
         type: "Feature",
-        properties: { color: DATASET_COLORS[dataset] },
+        properties: { color: VERSION_COLORS[version] },
         geometry: { type: "Point", coordinates: positionAt(points, time) },
       })),
     });

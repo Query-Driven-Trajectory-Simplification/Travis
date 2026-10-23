@@ -2,17 +2,18 @@ import { formatNumber } from "./utils";
 
 export type LngLat = [lon: number, lat: number];
 
-export const DATASET = "geolife";
+export const DATASET = process.env.NEXT_PUBLIC_DATASET ?? "geolife";
 
-export type MlsimpRate = string | null;
+export type Rate = string | null;
 
-export const RAW_TILES = "pmtiles:///tiles/geolife_raw/original.pmtiles";
+export const RAW_DATASET = `${DATASET}_raw`;
+export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 
-export type Dataset = "data" | "original";
+export type Version = "data" | "original";
 
-export type MlsimpView = {
+export type View = {
   show: boolean;
-  rate: MlsimpRate;
+  rate: Rate;
   original: boolean;
   raw: boolean;
   basemap: boolean;
@@ -22,11 +23,7 @@ export type MlsimpView = {
   boxSeed: number | null;
 };
 
-export const shownDatasets = ({
-  show,
-  rate,
-  original,
-}: MlsimpView): Dataset[] =>
+export const shownVersions = ({ show, rate, original }: View): Version[] =>
   rate === null
     ? original
       ? ["original"]
@@ -36,18 +33,18 @@ export const shownDatasets = ({
         ...(original ? (["original"] as const) : []),
       ];
 
-export const tableDataset = (view: MlsimpView): Dataset =>
-  shownDatasets(view)[0] ?? "original";
+export const tableVersion = (view: View): Version =>
+  shownVersions(view)[0] ?? "original";
 
-export const formatRate = (rate: MlsimpRate) =>
+export const formatRate = (rate: Rate) =>
   rate === null ? "original only" : `${formatNumber(Number(rate) * 100, 2)}%`;
 
-export const fileName = (dataset: Dataset, rate: MlsimpRate) =>
-  dataset === "original" || rate === null ? "original" : rate;
-export const tilesUrl = (dataset: Dataset, rate: MlsimpRate) =>
-  `pmtiles:///tiles/${DATASET}/${fileName(dataset, rate)}.pmtiles`;
+export const fileName = (version: Version, rate: Rate) =>
+  version === "original" || rate === null ? "original" : rate;
+export const tilesUrl = (version: Version, rate: Rate) =>
+  `pmtiles:///tiles/${DATASET}/${fileName(version, rate)}.pmtiles`;
 
-export type MlsimpRow = {
+export type TrajectoryRow = {
   id: number;
   points: number;
   start: LngLat;
@@ -69,7 +66,7 @@ export function parseView(
     bqs?: string;
   },
   rates: string[],
-): MlsimpView {
+): View {
   const rate = rates.find((r) => r === params.cr) ?? rates[0] ?? null;
   return {
     show: params.v !== "0",
@@ -99,7 +96,7 @@ export function setViewParams(
     heatmapWeek,
     boxes,
     boxSeed,
-  }: MlsimpView,
+  }: View,
 ) {
   if (!show) params.set("v", "0");
   else params.delete("v");

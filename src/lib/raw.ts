@@ -1,14 +1,7 @@
-import path from "node:path";
+import { RAW_DATASET } from "./dataset";
 import { parquetFile, query } from "./parquet";
 
-const RAW_FILE = path.join(
-  process.cwd(),
-  "public",
-  "data",
-  "parquet",
-  "geolife_raw",
-  "original.parquet",
-);
+const RAW_FILE = parquetFile("original", RAW_DATASET);
 
 let mapping: Promise<number[]> | null = null;
 

@@ -1,6 +1,6 @@
 # Raw pieces: how to remove it
 
-With "Show raw GeoLife" on and a trajectory selected, the map draws the selected trajectory's raw `.plt` file from the parquet, split up:
+With "Show raw data" on and a trajectory selected, the map draws the selected trajectory's raw `.plt` file from the parquet, split up:
 
 - **solid amber:** the stretch the selected trajectory was cut from, under its white line (shows when the filtered data is hidden)
 - **violet:** the backend's other trajectories cut from the same file
@@ -26,7 +26,7 @@ Every change is marked with a `REVERT: raw-pieces` comment: `grep -rn "REVERT: r
    - add a last parameter `rawId: number | null` to `useApplyLayerSettings`
    - in the `raw-line` filter, change `-1` back to `rawId ?? -1`, and add `rawId` to that effect's dependency list
    - restore the comment above it: `// With a selection, only the raw trajectory it was cut from (none if unknown)`
-6. `src/components/map/layer-controls.tsx`: delete the legend block under the "Show raw GeoLife" checkbox, and the `OTHER_PIECE_COLOR` import.
+6. `src/components/map/layer-controls.tsx`: delete the legend block under the "Show raw data" checkbox, and the `OTHER_PIECE_COLOR` import.
 7. Delete this file.
 
 Then run `bun run typecheck` and `bun run lint`.

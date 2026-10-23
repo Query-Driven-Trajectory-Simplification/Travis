@@ -1,8 +1,8 @@
 import type { Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import { DATASETS } from "./layers";
+import { VERSIONS } from "./layers";
 
-const OWN_SOURCES = new Set<string>([...DATASETS, "playback"]);
+const OWN_SOURCES = new Set<string>([...VERSIONS, "playback"]);
 
 export function useBasemap(
   mapRef: RefObject<Map | null>,

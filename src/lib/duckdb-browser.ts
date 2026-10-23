@@ -1,6 +1,7 @@
 import * as duckdb from "@duckdb/duckdb-wasm";
+import { DATASET } from "./dataset";
 
-const PARQUET_PATH = "/data/geolife_points.parquet";
+const PARQUET_PATH = `/data/parquet/${DATASET}/original.parquet`;
 
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
 
@@ -21,7 +22,7 @@ async function init(): Promise<duckdb.AsyncDuckDB> {
   const url = new URL(PARQUET_PATH, window.location.origin).href;
   const conn = await db.connect();
   await conn.query(
-    `CREATE OR REPLACE VIEW geolife AS SELECT * FROM read_parquet('${url}')`,
+    `CREATE OR REPLACE VIEW trajectories AS SELECT * FROM read_parquet('${url}')`,
   );
   await conn.close();
   return db;
