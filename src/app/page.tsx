@@ -16,7 +16,6 @@ import {
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn } from "@/lib/knn";
-import { SqlConsole } from "@/components/sqlconsole";
 import { Stats } from "@/components/stats";
 
 const PAGE_SIZE = 20;
@@ -104,9 +103,7 @@ export default async function Home({
             <section id="trajectories">
               <TrajTable {...summary} />
             </section>
-            <section id="sql">
-              <SqlConsole />
-            </section>
+            <section id="sql"></section>
           </div>
         </main>
       </MapProvider>

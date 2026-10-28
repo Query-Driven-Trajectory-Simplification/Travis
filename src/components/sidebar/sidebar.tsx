@@ -60,15 +60,6 @@ const NAV_ITEMS: NavItem[] = [
       </svg>
     ),
   },
-  {
-    id: "sql",
-    label: "SQL console",
-    icon: (
-      <svg {...iconProps}>
-        <path d="m5 8 4 4-4 4M12 16h7" />
-      </svg>
-    ),
-  },
 ];
 
 const Logo = () => (

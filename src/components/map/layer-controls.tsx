@@ -26,7 +26,6 @@ import {
   knnOpacity,
   NONE,
   onlyId,
-  QUERY_RANGE_COLOR,
   RAW_COLOR,
 } from "./constants";
 import { useMapContext } from "./map-context";
@@ -170,18 +169,10 @@ export function LayerControls({
 
   return (
     <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
-      <span className="flex items-center gap-2 font-medium">
-        {show && (
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: VERSION_COLORS.data }}
-          />
-        )}
-        {DATASET}
-      </span>
+      {/* <span className="flex items-center gap-2 font-medium">{DATASET}</span> */}
 
       <div className="flex items-baseline justify-between">
-        <span className="text-muted-foreground">Compression rate</span>
+        <span className="">Compression rate</span>
         <span className="font-semibold tabular-nums">{formatRate(rate)}</span>
       </div>
       {rates.length > 1 && (
@@ -228,11 +219,7 @@ export function LayerControls({
             onChange={(event) => change({ original: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: VERSION_COLORS.original }}
-          />
-          Show filtered data (backend)
+          Show filtered data
         </label>
         <label className="flex cursor-pointer items-center gap-2">
           <input
@@ -241,26 +228,16 @@ export function LayerControls({
             onChange={(event) => change({ raw: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: RAW_COLOR }}
-          />
-          Show raw data (before backend filtering)
+          Show raw data
         </label>
-        <label className="flex cursor-pointer items-center gap-2">
+        {/* <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
             checked={queryHeatmap}
             onChange={(event) => change({ queryHeatmap: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="h-2 w-4 rounded-full"
-            style={{
-              background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
-            }}
-          />
-          Show heatmap (queries)
+          Show heatmap
         </label>
         {queryHeatmap && heatmap && heatmap.weeks.length > 0 && (
           <WeekSlider
@@ -293,19 +270,15 @@ export function LayerControls({
             />
             max {formatNumber(heatmapRange.max)}
           </span>
-        )}
-        <label className="flex cursor-pointer items-center gap-2">
+        )} */}
+        {/* <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
             checked={queryRange}
             onChange={(event) => change({ queryRange: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 border"
-            style={{ borderColor: QUERY_RANGE_COLOR }}
-          />
-          Show range queries (queries)
+          Show range queries
         </label>
         {queryRange && rangeWeeks && rangeWeeks.length > 0 && (
           <WeekSlider
@@ -313,23 +286,15 @@ export function LayerControls({
             week={queryRangeWeek}
             onChange={(week) => change({ queryRangeWeek: week })}
           />
-        )}
-        <label className="flex cursor-pointer items-center gap-2">
+        )} */}
+        {/* <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
             checked={queryKnn}
             onChange={(event) => change({ queryKnn: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: KNN_QUERY_COLOR }}
-          />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: KNN_NEIGHBOUR_COLOR }}
-          />
-          Show kNN queries (query + neighbours)
+          Show kNN queries
         </label>
         {queryKnn && knn && knn.queries.length > 0 && (
           <div className="flex basis-full flex-wrap items-center gap-1 pl-6">
@@ -384,8 +349,7 @@ export function LayerControls({
               </li>
             ))}
           </ol>
-        )}
-        {/* REVERT: raw-pieces (see raw-pieces-note.md) */}
+        )} */}
         {raw && (
           <span className="flex basis-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             With a trajectory selected, its raw file:
