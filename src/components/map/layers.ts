@@ -1,5 +1,10 @@
-import type { DataDrivenPropertyValueSpecification, Map } from "maplibre-gl";
+import type {
+  DataDrivenPropertyValueSpecification,
+  ExpressionSpecification,
+  Map,
+} from "maplibre-gl";
 import { RAW_TILES, tilesUrl, type Version } from "@/lib/dataset";
+import type { CellRange } from "@/lib/queries";
 import {
   VERSION_COLORS,
   END_COLOR,
@@ -7,11 +12,30 @@ import {
   NONE,
   RAW_COLOR,
   START_COLOR,
-  BOX_COLOR,
   HEATMAP_COLORS,
+  KNN_NEIGHBOUR_COLOR,
+  KNN_QUERY_COLOR,
+  QUERY_RANGE_COLOR,
 } from "./constants";
 
 export const VERSIONS: Version[] = ["original", "data"];
+
+// Log scale from the fewest (first colour) to the most (last colour)
+// trajectories in a cell
+export const heatmapColor = ({ min, max }: CellRange) => {
+  const from = Math.log(1 + min);
+  // interpolate needs rising stops, so a week where every cell is equal gets a range of 1
+  const to = Math.max(Math.log(1 + max), from + 1);
+  return [
+    "interpolate",
+    ["linear"],
+    ["ln", ["+", 1, ["get", "trajectories"]]],
+    ...HEATMAP_COLORS.flatMap((color, i) => [
+      from + ((to - from) * i) / (HEATMAP_COLORS.length - 1),
+      color,
+    ]),
+  ] as unknown as ExpressionSpecification;
+};
 
 const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   "interpolate",
@@ -99,56 +123,97 @@ export function addTrackLayers(map: Map) {
     },
   });
 
-  map.addSource("heatmap", {
+  map.addSource("query-heatmap", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
   });
   map.addLayer({
-    id: "heatmap-fill",
+    id: "query-heatmap-fill",
     type: "fill",
-    source: "heatmap",
+    source: "query-heatmap",
+    filter: ["!", ["has", "week"]],
     layout: { visibility: "none" },
     paint: {
-      "fill-color": [
-        "interpolate",
-        ["linear"],
-        ["get", "level"],
-        ...HEATMAP_COLORS.flatMap((color, i) => [
-          i / (HEATMAP_COLORS.length - 1),
-          color,
-        ]),
-      ],
+      "fill-color": heatmapColor({ min: 1, max: 1 }),
       "fill-opacity": 0.55,
     },
-  });
-  map.addLayer({
-    id: "heatmap-hover",
-    type: "line",
-    source: "heatmap",
-    filter: ["==", ["get", "key"], ""],
-    layout: { visibility: "none" },
-    paint: { "line-color": HOVER_COLOR, "line-width": 1.5 },
   });
 
   for (const version of VERSIONS) addVersionLayers(map, version);
 
-  map.addSource("boxes", {
+  map.addSource("query-range", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
   });
   map.addLayer({
-    id: "boxes-fill",
+    id: "query-range-fill",
     type: "fill",
-    source: "boxes",
+    source: "query-range",
     layout: { visibility: "none" },
-    paint: { "fill-color": BOX_COLOR, "fill-opacity": 0.06 },
+    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.06 },
   });
   map.addLayer({
-    id: "boxes-line",
+    id: "query-range-line",
     type: "line",
-    source: "boxes",
+    source: "query-range",
     layout: { visibility: "none" },
-    paint: { "line-color": BOX_COLOR, "line-width": 1.2, "line-opacity": 0.8 },
+    paint: {
+      "line-color": QUERY_RANGE_COLOR,
+      "line-width": 1.2,
+      "line-opacity": 0.8,
+    },
+  });
+
+  for (const [id, color, width] of [
+    ["knn-neighbours", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
+    ["knn-query", KNN_QUERY_COLOR, [3, 7]],
+    ["knn-hover", HOVER_COLOR, [2.5, 6]],
+  ] as const) {
+    map.addLayer({
+      id,
+      type: "line",
+      source: "original",
+      "source-layer": "tracks",
+      filter: NONE,
+      layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+      paint: {
+        "line-color": color,
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          8,
+          width[0],
+          16,
+          width[1],
+        ],
+      },
+    });
+  }
+
+  map.addSource("knn-points", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "knn-points",
+    type: "circle",
+    source: "knn-points",
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": [
+        "match",
+        ["get", "kind"],
+        "start",
+        START_COLOR,
+        "end",
+        END_COLOR,
+        KNN_QUERY_COLOR,
+      ],
+      "circle-radius": 7,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-width": 2,
+    },
   });
 
   map.addSource("selected", {

@@ -15,6 +15,7 @@ import {
 } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
+import { getKnn } from "@/lib/knn";
 import { SqlConsole } from "@/components/sqlconsole";
 import { Stats } from "@/components/stats";
 
@@ -34,10 +35,12 @@ export default async function Home({
     og?: string;
     raw?: string;
     bg?: string;
-    hm?: string;
-    hmw?: string;
-    bq?: string;
-    bqs?: string;
+    qh?: string;
+    qhw?: string;
+    qr?: string;
+    qrw?: string;
+    qk?: string;
+    qkq?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -54,6 +57,7 @@ export default async function Home({
   const rawPieces =
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
+  const knn = await getKnn(view);
   const stats = await getStats(view);
   const summary = await getSummaryPage({
     view,
@@ -78,6 +82,7 @@ export default async function Home({
                 selectedTracks={selectedTracks}
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
+                knn={knn}
               />
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
@@ -91,7 +96,7 @@ export default async function Home({
               </section>
             )}
             <section id="layers">
-              <LayerControls view={view} rates={rates} />
+              <LayerControls view={view} rates={rates} knn={knn} />
             </section>
             <section id="stats">
               <Stats stats={stats} rate={view.rate} />

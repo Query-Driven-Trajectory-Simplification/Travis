@@ -33,23 +33,31 @@ export type SummaryPage = SummaryQuery & {
 
 const cache = new Map<string, Promise<TrajectoryRow[]>>();
 
-function loadAllSummaries(name: string): Promise<TrajectoryRow[]> {
+export function loadAllSummaries(name: string): Promise<TrajectoryRow[]> {
   if (!cache.has(name)) {
     const rows = query(
       `SELECT trajectory_id, count(*)::INTEGER,
          arg_min([lon, lat], file_row_number), arg_max([lon, lat], file_row_number),
          [min(lon), min(lat), max(lon), max(lat)],
-         (max(t) - min(t))::INTEGER
+         (max(t) - min(t))::INTEGER, min(t)::DOUBLE
        FROM read_parquet($1, file_row_number = true)
        GROUP BY trajectory_id ORDER BY trajectory_id`,
       [parquetFile(name)],
     ).then((result) =>
-      result.map(([id, points, start, end, bbox, seconds], i) => {
+      result.map(([id, points, start, end, bbox, seconds, startTime], i) => {
         if (id !== i)
           throw new Error(
             `${name}.parquet: expected trajectory ${i}, got ${id}`,
           );
-        return { id, points, start, end, bbox, seconds } as TrajectoryRow;
+        return {
+          id,
+          points,
+          start,
+          end,
+          bbox,
+          seconds,
+          startTime,
+        } as TrajectoryRow;
       }),
     );
     rows.catch(() => cache.delete(name));

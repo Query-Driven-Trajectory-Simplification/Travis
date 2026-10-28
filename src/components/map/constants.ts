@@ -20,4 +20,9 @@ export const VERSION_COLORS: Record<Version, string> = {
 };
 export const RAW_COLOR = "#f59e0b";
 export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
-export const BOX_COLOR = "#a3e635";
+export const QUERY_RANGE_COLOR = "#fb923c";
+export const KNN_QUERY_COLOR = "#facc15";
+export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
+// rank 0 is the query; neighbours fade from 1 (nearest) to 0.4 (5th)
+export const knnOpacity = (rank: number) =>
+  rank === 0 ? 1 : Math.max(0.4, 1 - (rank - 1) * 0.15);
