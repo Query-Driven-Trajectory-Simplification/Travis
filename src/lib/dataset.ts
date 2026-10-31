@@ -17,10 +17,13 @@ export type View = {
   original: boolean;
   raw: boolean;
   basemap: boolean;
-  heatmap: boolean;
-  heatmapWeek: number | null;
-  boxes: boolean;
-  boxSeed: number | null;
+  queryHeatmap: boolean;
+  queryHeatmapWeek: number | null;
+  queryRange: boolean;
+  queryRangeWeek: number | null;
+  queryKnn: boolean;
+  // null = the first query, "all" = one dot per query
+  knnQuery: number | "all" | null;
 };
 
 export const shownVersions = ({ show, rate, original }: View): Version[] =>
@@ -51,6 +54,7 @@ export type TrajectoryRow = {
   end: LngLat;
   bbox: [west: number, south: number, east: number, north: number];
   seconds: number;
+  startTime: number;
 };
 
 export function parseView(
@@ -60,10 +64,12 @@ export function parseView(
     og?: string;
     raw?: string;
     bg?: string;
-    hm?: string;
-    hmw?: string;
-    bq?: string;
-    bqs?: string;
+    qh?: string;
+    qhw?: string;
+    qr?: string;
+    qrw?: string;
+    qk?: string;
+    qkq?: string;
   },
   rates: string[],
 ): View {
@@ -74,10 +80,12 @@ export function parseView(
     original: rate === null ? params.og !== "0" : params.og === "1",
     raw: params.raw === "1",
     basemap: params.bg !== "0",
-    heatmap: params.hm === "1",
-    heatmapWeek: parseIndex(params.hmw),
-    boxes: params.bq === "1",
-    boxSeed: parseIndex(params.bqs),
+    queryHeatmap: params.qh === "1",
+    queryHeatmapWeek: parseIndex(params.qhw),
+    queryRange: params.qr === "1",
+    queryRangeWeek: parseIndex(params.qrw),
+    queryKnn: params.qk === "1",
+    knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
   };
 }
 
@@ -92,10 +100,12 @@ export function setViewParams(
     original,
     raw,
     basemap,
-    heatmap,
-    heatmapWeek,
-    boxes,
-    boxSeed,
+    queryHeatmap,
+    queryHeatmapWeek,
+    queryRange,
+    queryRangeWeek,
+    queryKnn,
+    knnQuery,
   }: View,
 ) {
   if (!show) params.set("v", "0");
@@ -111,12 +121,16 @@ export function setViewParams(
   else params.delete("raw");
   if (!basemap) params.set("bg", "0");
   else params.delete("bg");
-  if (heatmap) params.set("hm", "1");
-  else params.delete("hm");
-  if (heatmapWeek !== null) params.set("hmw", String(heatmapWeek));
-  else params.delete("hmw");
-  if (boxes) params.set("bq", "1");
-  else params.delete("bq");
-  if (boxSeed !== null) params.set("bqs", String(boxSeed));
-  else params.delete("bqs");
+  if (queryHeatmap) params.set("qh", "1");
+  else params.delete("qh");
+  if (queryHeatmapWeek !== null) params.set("qhw", String(queryHeatmapWeek));
+  else params.delete("qhw");
+  if (queryRange) params.set("qr", "1");
+  else params.delete("qr");
+  if (queryRangeWeek !== null) params.set("qrw", String(queryRangeWeek));
+  else params.delete("qrw");
+  if (queryKnn) params.set("qk", "1");
+  else params.delete("qk");
+  if (knnQuery !== null) params.set("qkq", String(knnQuery));
+  else params.delete("qkq");
 }

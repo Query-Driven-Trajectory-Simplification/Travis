@@ -54,6 +54,7 @@ public/tiles/*
 public/data/parquet/*
 # heatmap.json and box_queries.json, printed by the backend
 public/data/backend print/
+public/data/queries/*
 # copied from node_modules by src/scripts/copy-maplibre-worker.mjs
 public/maplibre
 

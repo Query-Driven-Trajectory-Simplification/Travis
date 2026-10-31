@@ -11,17 +11,21 @@ export function useApplyLayerSettings(
   view: View,
   selectedId: number | null,
 ) {
-  const { rate, raw } = view;
+  const { rate, raw, queryKnn } = view;
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    map.setLayoutProperty("raw-line", "visibility", visibility(raw));
+    map.setLayoutProperty(
+      "raw-line",
+      "visibility",
+      visibility(raw && !queryKnn),
+    );
     map.setFilter(
       "raw-line",
       selectedId === null ? null : ["==", ["get", "id"], -1],
     );
-  }, [mapRef, loaded, raw, selectedId]);
+  }, [mapRef, loaded, raw, queryKnn, selectedId]);
   const shown = shownVersions(view).join(",");
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export function useApplyLayerSettings(
         !main &&
         selectedId !== null &&
         versions.includes("data");
-      const lineVisible = visibility(main || faint);
+      const lineVisible = visibility(!queryKnn && (main || faint));
       map.setLayoutProperty(`${version}-line`, "visibility", lineVisible);
       map.setLayoutProperty(`${version}-hover`, "visibility", lineVisible);
       map.setPaintProperty(
@@ -52,7 +56,7 @@ export function useApplyLayerSettings(
         faint ? 0.35 : 0.8,
       );
     }
-  }, [mapRef, loaded, shown, selectedId]);
+  }, [mapRef, loaded, shown, queryKnn, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;

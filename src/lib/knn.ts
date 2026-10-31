@@ -1,0 +1,75 @@
+import { readFile } from "fs/promises";
+import path from "node:path";
+import type { LngLat, TrajectoryRow, View } from "./dataset";
+import { loadAllSummaries } from "./summaries";
+
+const FILE = path.join(
+  process.cwd(),
+  "public",
+  "data",
+  "queries",
+  "knn_queries.json",
+);
+
+// rank 0 is the query itself, 1 is its nearest neighbour
+export type KnnTrajectory = Pick<
+  TrajectoryRow,
+  "id" | "points" | "start" | "end" | "startTime"
+> & { rank: number };
+
+export type Knn = {
+  queries: { id: number; start: LngLat }[];
+  active: {
+    id: number;
+    trajectories: KnnTrajectory[];
+    bbox: TrajectoryRow["bbox"];
+  } | null;
+};
+
+export async function getKnn(view: View): Promise<Knn | null> {
+  if (!view.queryKnn) return null;
+  const file = await readFile(FILE, "utf8").catch(() => null);
+  if (file === null) return null;
+  const { queries } = JSON.parse(file) as {
+    queries: { id: number; neighbours: number[] }[];
+  };
+  const rows = await loadAllSummaries("original");
+
+  const choice =
+    view.knnQuery === "all" ? null : (view.knnQuery ?? queries[0]?.id);
+  const query = queries.find(({ id }) => id === choice);
+  const trajectories = query
+    ? [query.id, ...query.neighbours].flatMap((id, rank) => {
+        const row = rows[id];
+        return row ? [{ ...row, rank }] : [];
+      })
+    : [];
+
+  return {
+    queries: queries.flatMap(({ id }) =>
+      rows[id] ? [{ id, start: rows[id].start }] : [],
+    ),
+    active:
+      query && trajectories.length > 0
+        ? {
+            id: query.id,
+            trajectories: trajectories.map(
+              ({ id, points, start, end, startTime, rank }) => ({
+                id,
+                points,
+                start,
+                end,
+                startTime,
+                rank,
+              }),
+            ),
+            bbox: [
+              Math.min(...trajectories.map(({ bbox }) => bbox[0])),
+              Math.min(...trajectories.map(({ bbox }) => bbox[1])),
+              Math.max(...trajectories.map(({ bbox }) => bbox[2])),
+              Math.max(...trajectories.map(({ bbox }) => bbox[3])),
+            ],
+          }
+        : null,
+  };
+}

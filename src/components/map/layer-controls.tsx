@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { Slider } from "@/components/ui/slider";
+import type { Knn } from "@/lib/knn";
 import {
-  fetchBoxSeeds,
   fetchHeatmap,
+  fetchRange,
   formatDay,
-  heatmapWeeks,
-  type HeatmapWeek,
-} from "@/lib/backend-print";
+  type CellRange,
+  type QueryWeek,
+} from "@/lib/queries";
+import { formatNumber } from "@/lib/utils";
 import {
   DATASET,
   fileName,
@@ -17,22 +19,84 @@ import {
   type View,
 } from "@/lib/dataset";
 import {
-  BOX_COLOR,
   VERSION_COLORS,
   HEATMAP_COLORS,
+  KNN_NEIGHBOUR_COLOR,
+  KNN_QUERY_COLOR,
+  knnOpacity,
+  NONE,
+  onlyId,
   RAW_COLOR,
 } from "./constants";
-import { useSetView } from "./use-selection";
+import { useMapContext } from "./map-context";
+import { useSelection, useSetView } from "./use-selection";
 import { OTHER_PIECE_COLOR } from "./use-raw-pieces";
+
+function WeekSlider({
+  weeks,
+  week,
+  onChange,
+}: {
+  weeks: QueryWeek[];
+  week: number | null;
+  onChange: (week: number | null) => void;
+}) {
+  const position =
+    week === null
+      ? 0
+      : Math.max(
+          0,
+          weeks.findIndex(({ start }) => start === week),
+        );
+  const shown = weeks[position];
+  return (
+    <div className="flex basis-full flex-col gap-2 pl-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={week === null}
+            onChange={(event) =>
+              onChange(event.target.checked ? null : shown.start)
+            }
+            className="size-4 accent-primary"
+          />
+          All weeks
+        </label>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {week === null
+            ? `${weeks.length} weeks`
+            : `${formatDay(shown.start)} – ${formatDay(shown.end)} (${position + 1} of ${weeks.length})`}
+        </span>
+      </div>
+      {week !== null && (
+        <Slider
+          min={0}
+          max={weeks.length - 1}
+          step={1}
+          value={[position]}
+          onValueChange={(value) => {
+            const start = weeks[Array.isArray(value) ? value[0] : value].start;
+            if (start !== week) onChange(start);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 export function LayerControls({
   view: urlView,
   rates,
+  knn,
 }: {
   view: View;
   rates: string[];
+  knn: Knn | null;
 }) {
   const setUrlView = useSetView();
+  const select = useSelection();
+  const { mapRef } = useMapContext();
   const [view, setView] = useState(urlView);
   const [prevUrlView, setPrevUrlView] = useState(urlView);
   if (
@@ -41,10 +105,12 @@ export function LayerControls({
     urlView.original !== prevUrlView.original ||
     urlView.raw !== prevUrlView.raw ||
     urlView.basemap !== prevUrlView.basemap ||
-    urlView.heatmap !== prevUrlView.heatmap ||
-    urlView.heatmapWeek !== prevUrlView.heatmapWeek ||
-    urlView.boxes !== prevUrlView.boxes ||
-    urlView.boxSeed !== prevUrlView.boxSeed
+    urlView.queryHeatmap !== prevUrlView.queryHeatmap ||
+    urlView.queryHeatmapWeek !== prevUrlView.queryHeatmapWeek ||
+    urlView.queryRange !== prevUrlView.queryRange ||
+    urlView.queryRangeWeek !== prevUrlView.queryRangeWeek ||
+    urlView.queryKnn !== prevUrlView.queryKnn ||
+    urlView.knnQuery !== prevUrlView.knnQuery
   ) {
     setPrevUrlView(urlView);
     setView(urlView);
@@ -62,53 +128,51 @@ export function LayerControls({
     original,
     raw,
     basemap,
-    heatmap,
-    heatmapWeek,
-    boxes,
-    boxSeed,
+    queryHeatmap,
+    queryHeatmapWeek,
+    queryRange,
+    queryRangeWeek,
+    queryKnn,
+    knnQuery,
   } = view;
 
-  const [weeks, setWeeks] = useState<HeatmapWeek[] | null>(null);
-  const [seeds, setSeeds] = useState<number[] | null>(null);
+  const [heatmap, setHeatmap] = useState<{
+    weeks: QueryWeek[];
+    ranges: Map<number | null, CellRange>;
+  } | null>(null);
+  const [rangeWeeks, setRangeWeeks] = useState<QueryWeek[] | null>(null);
   useEffect(() => {
-    if (!heatmap) return;
+    if (!queryHeatmap) return;
     fetchHeatmap()
-      .then((cells) => setWeeks(heatmapWeeks(cells)))
+      .then(setHeatmap)
       .catch(() => {});
-  }, [heatmap]);
+  }, [queryHeatmap]);
   useEffect(() => {
-    if (!boxes) return;
-    fetchBoxSeeds()
-      .then((file) => setSeeds(file.map(({ seed }) => seed)))
+    if (!queryRange) return;
+    fetchRange()
+      .then((range) => setRangeWeeks(range.weeks))
       .catch(() => {});
-  }, [boxes]);
+  }, [queryRange]);
+  const heatmapRange = heatmap?.ranges.get(queryHeatmapWeek);
+  const activeKnn =
+    knnQuery === "all" ? "all" : (knnQuery ?? knn?.queries[0]?.id ?? null);
+  const hoverKnn = (id: number | null) => {
+    const map = mapRef.current;
+    if (map?.getLayer("knn-hover")) {
+      map.setFilter("knn-hover", id === null ? NONE : onlyId(id));
+    }
+  };
 
-  const weekPosition =
-    weeks && heatmapWeek !== null
-      ? Math.max(
-          0,
-          weeks.findIndex(({ index }) => index === heatmapWeek),
-        )
-      : 0;
-  const shownWeek = weeks?.[weekPosition];
   const files = shownVersions(view).map(
     (version) => `${fileName(version, rate)}.pmtiles`,
   );
 
   return (
     <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
-      <span className="flex items-center gap-2 font-medium">
-        {show && (
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: VERSION_COLORS.data }}
-          />
-        )}
-        {DATASET}
-      </span>
+      {/* <span className="flex items-center gap-2 font-medium">{DATASET}</span> */}
 
       <div className="flex items-baseline justify-between">
-        <span className="text-muted-foreground">Compression rate</span>
+        <span className="">Compression rate</span>
         <span className="font-semibold tabular-nums">{formatRate(rate)}</span>
       </div>
       {rates.length > 1 && (
@@ -155,11 +219,7 @@ export function LayerControls({
             onChange={(event) => change({ original: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: VERSION_COLORS.original }}
-          />
-          Show filtered data (backend)
+          Show filtered data
         </label>
         <label className="flex cursor-pointer items-center gap-2">
           <input
@@ -168,96 +228,128 @@ export function LayerControls({
             onChange={(event) => change({ raw: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: RAW_COLOR }}
-          />
-          Show raw data (before backend filtering)
+          Show raw data
         </label>
-        <label className="flex cursor-pointer items-center gap-2">
+        {/* <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
-            checked={heatmap}
-            onChange={(event) => change({ heatmap: event.target.checked })}
+            checked={queryHeatmap}
+            onChange={(event) => change({ queryHeatmap: event.target.checked })}
             className="size-4 accent-primary"
           />
-          <span
-            className="h-2 w-4 rounded-full"
-            style={{
-              background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
-            }}
-          />
-          Show heatmap (backend)
+          Show heatmap
         </label>
-        {heatmap && weeks && weeks.length > 0 && shownWeek && (
-          <div className="flex basis-full flex-col gap-2 pl-6">
-            <div className="flex items-baseline justify-between gap-4">
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={heatmapWeek === null}
-                  onChange={(event) =>
-                    change({
-                      heatmapWeek: event.target.checked
-                        ? null
-                        : shownWeek.index,
-                    })
-                  }
-                  className="size-4 accent-primary"
-                />
-                All weeks
-              </label>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {heatmapWeek === null
-                  ? `${weeks.length} weeks summed`
-                  : `${formatDay(shownWeek.start)} – ${formatDay(shownWeek.end)} (${weekPosition + 1} of ${weeks.length})`}
-              </span>
-            </div>
-            {heatmapWeek !== null && (
-              <Slider
-                min={0}
-                max={weeks.length - 1}
-                step={1}
-                value={[weekPosition]}
-                onValueChange={(value) => {
-                  const position = Array.isArray(value) ? value[0] : value;
-                  const index = weeks[position].index;
-                  if (index !== heatmapWeek) change({ heatmapWeek: index });
-                }}
-              />
+        {queryHeatmap && heatmap && heatmap.weeks.length > 0 && (
+          <WeekSlider
+            weeks={heatmap.weeks}
+            week={queryHeatmapWeek}
+            onChange={(week) => change({ queryHeatmapWeek: week })}
+          />
+        )}
+        {queryHeatmap && heatmapRange && (
+          <span className="flex basis-full flex-wrap items-center gap-x-2 pl-6 text-xs text-muted-foreground">
+            Trajectories per cell
+            {queryHeatmapWeek === null
+              ? " over all weeks"
+              : ` in the week of ${formatDay(queryHeatmapWeek)}`}
+            :
+            <span
+              className="size-2.5 rounded-sm"
+              style={{ backgroundColor: HEATMAP_COLORS[0] }}
+            />
+            min {formatNumber(heatmapRange.min)}
+            <span
+              className="h-2 w-12 rounded-full"
+              style={{
+                background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
+              }}
+            />
+            <span
+              className="size-2.5 rounded-sm"
+              style={{ backgroundColor: HEATMAP_COLORS.at(-1) }}
+            />
+            max {formatNumber(heatmapRange.max)}
+          </span>
+        )} */}
+        {/* <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={queryRange}
+            onChange={(event) => change({ queryRange: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          Show range queries
+        </label>
+        {queryRange && rangeWeeks && rangeWeeks.length > 0 && (
+          <WeekSlider
+            weeks={rangeWeeks}
+            week={queryRangeWeek}
+            onChange={(week) => change({ queryRangeWeek: week })}
+          />
+        )} */}
+        {/* <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={queryKnn}
+            onChange={(event) => change({ queryKnn: event.target.checked })}
+            className="size-4 accent-primary"
+          />
+          Show kNN queries
+        </label>
+        {queryKnn && knn && knn.queries.length > 0 && (
+          <div className="flex basis-full flex-wrap items-center gap-1 pl-6">
+            <span className="mr-1 text-muted-foreground">Query</span>
+            {(["all", ...knn.queries.map(({ id }) => id)] as const).map(
+              (id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => change({ knnQuery: id })}
+                  className={`rounded-md border px-2 py-0.5 tabular-nums ${
+                    activeKnn === id
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "hover:bg-muted"
+                  }`}
+                >
+                  {id === "all" ? "All" : `#${id}`}
+                </button>
+              ),
             )}
           </div>
         )}
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={boxes}
-            onChange={(event) => change({ boxes: event.target.checked })}
-            className="size-4 accent-primary"
-          />
-          <span className="size-2 border" style={{ borderColor: BOX_COLOR }} />
-          Show box queries (backend)
-        </label>
-        {boxes && seeds && seeds.length > 0 && (
-          <div className="flex basis-full flex-wrap items-center gap-1 pl-6">
-            <span className="mr-1 text-muted-foreground">Seed</span>
-            {[null, ...seeds].map((seed) => (
-              <button
-                key={seed ?? "all"}
-                type="button"
-                onClick={() => change({ boxSeed: seed })}
-                className={`rounded-md border px-2 py-0.5 tabular-nums ${
-                  boxSeed === seed
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:bg-muted"
-                }`}
-              >
-                {seed ?? "All"}
-              </button>
+        {queryKnn && knn?.active && (
+          <ol className="flex basis-full flex-col pl-6 text-xs">
+            {knn.active.trajectories.map(({ id, rank, points, startTime }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onMouseEnter={() => hoverKnn(id)}
+                  onMouseLeave={() => hoverKnn(null)}
+                  onFocus={() => hoverKnn(id)}
+                  onBlur={() => hoverKnn(null)}
+                  onClick={() => select(id)}
+                  className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left tabular-nums hover:bg-muted"
+                >
+                  <span
+                    className="h-1 w-4 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor:
+                        rank === 0 ? KNN_QUERY_COLOR : KNN_NEIGHBOUR_COLOR,
+                      opacity: knnOpacity(rank),
+                    }}
+                  />
+                  <span className="w-16 shrink-0 text-muted-foreground">
+                    {rank === 0 ? "Query" : `${rank}. nearest`}
+                  </span>
+                  <span className="font-medium">#{id}</span>
+                  <span className="ml-auto text-muted-foreground">
+                    {formatNumber(points)} points · {formatDay(startTime)}
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
-        )}
-        {/* REVERT: raw-pieces (see raw-pieces-note.md) */}
+          </ol>
+        )} */}
         {raw && (
           <span className="flex basis-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             With a trajectory selected, its raw file:
