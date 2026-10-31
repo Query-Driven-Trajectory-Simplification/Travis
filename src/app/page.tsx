@@ -1,5 +1,5 @@
 import MapView from "@/components/map/map";
-import { LayerControls } from "@/components/map/layer-controls";
+import { CompressionCard } from "@/components/map/layer-controls";
 import { MapProvider } from "@/components/map/map-context";
 import { SelectionPanel } from "@/components/map/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
@@ -17,6 +17,10 @@ import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn } from "@/lib/knn";
 import { Stats } from "@/components/stats";
+import { KnnCard } from "@/components/knn";
+import { RangeCard } from "@/components/range";
+import { HeatmapCard } from "@/components/heatmap";
+import { ViewProvider } from "@/components/view-context";
 
 const PAGE_SIZE = 20;
 
@@ -40,6 +44,9 @@ export default async function Home({
     qrw?: string;
     qk?: string;
     qkq?: string;
+    pc?: string;
+    ps?: string;
+    pt?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -57,16 +64,18 @@ export default async function Home({
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
   const knn = await getKnn(view);
-  const stats = await getStats(view);
-  const summary = await getSummaryPage({
-    view,
-    sel: selected?.id ?? null,
-    pageSize: PAGE_SIZE,
-    ...parseSummaryParams(params),
-  });
+  const stats = view.panelStats ? await getStats(view) : null;
+  const summary = view.panelTrajectories
+    ? await getSummaryPage({
+        view,
+        sel: selected?.id ?? null,
+        pageSize: PAGE_SIZE,
+        ...parseSummaryParams(params),
+      })
+    : null;
 
   return (
-    <>
+    <ViewProvider view={view}>
       <Sidebar />
       <MapProvider>
         <main className="flex flex-col pl-16 lg:grid lg:h-screen lg:grid-cols-2">
@@ -94,19 +103,39 @@ export default async function Home({
                 <SelectionPanel selected={selected} tracks={selectedTracks} />
               </section>
             )}
-            <section id="layers">
-              <LayerControls view={view} rates={rates} knn={knn} />
-            </section>
-            <section id="stats">
-              <Stats stats={stats} rate={view.rate} />
-            </section>
-            <section id="trajectories">
-              <TrajTable {...summary} />
-            </section>
-            <section id="sql"></section>
+            {view.panelCompression && (
+              <section id="compression">
+                <CompressionCard rates={rates} />
+              </section>
+            )}
+            {stats && (
+              <section id="stats">
+                <Stats stats={stats} rate={view.rate} />
+              </section>
+            )}
+            {summary && (
+              <section id="trajectories">
+                <TrajTable {...summary} />
+              </section>
+            )}
+            {view.queryKnn && (
+              <section id="knn">
+                <KnnCard knn={knn} />
+              </section>
+            )}
+            {view.queryRange && (
+              <section id="range">
+                <RangeCard />
+              </section>
+            )}
+            {view.queryHeatmap && (
+              <section id="heatmap">
+                <HeatmapCard />
+              </section>
+            )}
           </div>
         </main>
       </MapProvider>
-    </>
+    </ViewProvider>
   );
 }

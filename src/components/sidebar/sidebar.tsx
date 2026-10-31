@@ -1,11 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useView } from "@/components/view-context";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   id: string;
   label: string;
+  // the View flag this button toggles; the query cards share theirs with the map layer
+  key:
+    | "panelCompression"
+    | "panelStats"
+    | "panelTrajectories"
+    | "queryKnn"
+    | "queryRange"
+    | "queryHeatmap";
   icon: ReactNode;
 };
 
@@ -22,28 +31,21 @@ const iconProps = {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    id: "map",
-    label: "Map",
+    id: "compression",
+    label: "Compression rate",
+    key: "panelCompression",
     icon: (
       <svg {...iconProps}>
-        <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" />
-        <path d="M9 4v14M15 6v14" />
-      </svg>
-    ),
-  },
-  {
-    id: "layers",
-    label: "Layers",
-    icon: (
-      <svg {...iconProps}>
-        <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-        <path d="m3 13 9 5 9-5" />
+        <path d="M12 3v6M9 6l3 3 3-3" />
+        <path d="M12 21v-6M9 18l3-3 3 3" />
+        <path d="M4 12h16" />
       </svg>
     ),
   },
   {
     id: "stats",
     label: "Stats",
+    key: "panelStats",
     icon: (
       <svg {...iconProps}>
         <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -53,10 +55,54 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "trajectories",
     label: "Trajectories",
+    key: "panelTrajectories",
     icon: (
       <svg {...iconProps}>
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M3 10h18M3 15h18M9 10v10" />
+      </svg>
+    ),
+  },
+  {
+    id: "kNN",
+    label: "kNN",
+    key: "queryKnn",
+    icon: (
+      <svg {...iconProps}>
+        <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+        <circle cx="5" cy="5" r="2" />
+        <circle cx="19" cy="6" r="2" />
+        <circle cx="18" cy="19" r="2" />
+        <path d="M9.5 9.5 6.4 6.4M14.7 9.7l2.8-2.4M14.3 14.7l2.4 2.8" />
+      </svg>
+    ),
+  },
+  {
+    id: "range",
+    label: "Range",
+    key: "queryRange",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+        <path d="m7 15 3-4 3 2 4-5" />
+      </svg>
+    ),
+  },
+  {
+    id: "heatmap",
+    label: "Heatmap",
+    key: "queryHeatmap",
+    icon: (
+      <svg {...iconProps} stroke="none" fill="currentColor">
+        <rect x="3" y="3" width="5" height="5" rx="1" fillOpacity="0.25" />
+        <rect x="9.5" y="3" width="5" height="5" rx="1" fillOpacity="0.5" />
+        <rect x="16" y="3" width="5" height="5" rx="1" fillOpacity="0.25" />
+        <rect x="3" y="9.5" width="5" height="5" rx="1" fillOpacity="0.5" />
+        <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
+        <rect x="16" y="9.5" width="5" height="5" rx="1" fillOpacity="0.6" />
+        <rect x="3" y="16" width="5" height="5" rx="1" fillOpacity="0.2" />
+        <rect x="9.5" y="16" width="5" height="5" rx="1" fillOpacity="0.6" />
+        <rect x="16" y="16" width="5" height="5" rx="1" fillOpacity="0.35" />
       </svg>
     ),
   },
@@ -81,17 +127,17 @@ const Logo = () => (
 const NavLink = ({
   item,
   active,
-  onSelect,
+  onToggle,
 }: {
   item: NavItem;
   active: boolean;
-  onSelect: (id: string) => void;
+  onToggle: () => void;
 }) => (
-  <a
-    href={`#${item.id}`}
-    onClick={() => onSelect(item.id)}
+  <button
+    type="button"
+    onClick={onToggle}
     aria-label={item.label}
-    aria-current={active ? "page" : undefined}
+    aria-pressed={active}
     className={cn(
       "group relative flex size-10 items-center justify-center rounded-lg transition-colors",
       "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
@@ -115,29 +161,25 @@ const NavLink = ({
     >
       {item.label}
     </span>
-  </a>
+  </button>
 );
 
 export const Sidebar = () => {
-  const [active, setActive] = useState(NAV_ITEMS[0].id);
+  const { view, change } = useView();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col items-center border-r border-sidebar-border bg-sidebar py-4">
-      <a
-        href="#map"
-        onClick={() => setActive("map")}
-        className="mb-6 flex items-center justify-center"
-      >
+      <div className="mb-6 flex items-center justify-center">
         <Logo />
-      </a>
+      </div>
 
       <nav className="flex flex-1 flex-col items-center gap-1">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.id}
             item={item}
-            active={active === item.id}
-            onSelect={setActive}
+            active={view[item.key]}
+            onToggle={() => change({ [item.key]: !view[item.key] })}
           />
         ))}
       </nav>

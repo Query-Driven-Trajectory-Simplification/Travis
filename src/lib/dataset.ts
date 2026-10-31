@@ -24,6 +24,9 @@ export type View = {
   queryKnn: boolean;
   // null = the first query, "all" = one dot per query
   knnQuery: number | "all" | null;
+  panelCompression: boolean;
+  panelStats: boolean;
+  panelTrajectories: boolean;
 };
 
 export const shownVersions = ({ show, rate, original }: View): Version[] =>
@@ -70,6 +73,9 @@ export function parseView(
     qrw?: string;
     qk?: string;
     qkq?: string;
+    pc?: string;
+    ps?: string;
+    pt?: string;
   },
   rates: string[],
 ): View {
@@ -86,6 +92,9 @@ export function parseView(
     queryRangeWeek: parseIndex(params.qrw),
     queryKnn: params.qk === "1",
     knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
+    panelCompression: params.pc === "1",
+    panelStats: params.ps === "1",
+    panelTrajectories: params.pt === "1",
   };
 }
 
@@ -106,6 +115,9 @@ export function setViewParams(
     queryRangeWeek,
     queryKnn,
     knnQuery,
+    panelCompression,
+    panelStats,
+    panelTrajectories,
   }: View,
 ) {
   if (!show) params.set("v", "0");
@@ -133,4 +145,10 @@ export function setViewParams(
   else params.delete("qk");
   if (knnQuery !== null) params.set("qkq", String(knnQuery));
   else params.delete("qkq");
+  if (panelCompression) params.set("pc", "1");
+  else params.delete("pc");
+  if (panelStats) params.set("ps", "1");
+  else params.delete("ps");
+  if (panelTrajectories) params.set("pt", "1");
+  else params.delete("pt");
 }
