@@ -1,11 +1,14 @@
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { readdir } from "fs/promises";
 import path from "node:path";
-import { DATASET } from "./mlsimp";
+import { DATASET } from "./dataset";
 
-const DIR = path.join(process.cwd(), "public", "data", "parquet", DATASET);
+const dir = (folder: string) =>
+  path.join(process.cwd(), "public", "data", "parquet", folder);
+const DIR = dir(DATASET);
 
-export const parquetFile = (name: string) => path.join(DIR, `${name}.parquet`);
+export const parquetFile = (name: string, folder = DATASET) =>
+  path.join(dir(folder), `${name}.parquet`);
 
 let connection: Promise<DuckDBConnection> | null = null;
 

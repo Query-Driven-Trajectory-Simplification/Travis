@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getDb } from "@/lib/duckdb";
+import { getDb } from "@/lib/duckdb-browser";
 import { Textarea } from "@/components/ui/textarea";
 import { Table } from "@/components/ui/table";
 
@@ -17,7 +17,7 @@ SELECT trajectory_id, t, lat, lon,
          pow(sin(radians(lat - qlat) / 2), 2) +
          cos(radians(qlat)) * cos(radians(lat)) * pow(sin(radians(lon - qlon) / 2), 2)
        )) AS afstand_m
-FROM geolife, q
+FROM trajectories, q
 ORDER BY afstand_m
 LIMIT 10`,
   },
@@ -31,7 +31,7 @@ SELECT trajectory_id,
          cos(radians(qlat)) * cos(radians(lat)) * pow(sin(radians(lon - qlon) / 2), 2)
        ))) AS afstand_m,
        count(*) AS punkter
-FROM geolife, q
+FROM trajectories, q
 GROUP BY trajectory_id
 ORDER BY afstand_m
 LIMIT 10`,
@@ -45,7 +45,7 @@ SELECT trajectory_id,
          pow(sin(radians(lat - qlat) / 2), 2) +
          cos(radians(qlat)) * cos(radians(lat)) * pow(sin(radians(lon - qlon) / 2), 2)
        ))) AS afstand_m
-FROM geolife, q
+FROM trajectories, q
 WHERE t BETWEEN TIMESTAMP '2008-10-23 00:00:00' AND TIMESTAMP '2008-10-24 00:00:00'
 GROUP BY trajectory_id
 ORDER BY afstand_m
@@ -56,10 +56,10 @@ LIMIT 10`,
     sql: `-- De 10 trajectories der ligner en query-trajectory mest.
 -- Mål: for hvert (udtyndet) punkt på query-trajectorien findes afstanden
 -- til kandidatens nærmeste punkt; gennemsnit og maks (Hausdorff, envejs).
-WITH qid AS (SELECT min(trajectory_id) AS id FROM geolife),  -- ret til et bestemt id
+WITH qid AS (SELECT min(trajectory_id) AS id FROM trajectories),  -- ret til et bestemt id
 qall AS (
   SELECT lat, lon, row_number() OVER (ORDER BY t) AS rn, count(*) OVER () AS n
-  FROM geolife, qid WHERE trajectory_id = qid.id
+  FROM trajectories, qid WHERE trajectory_id = qid.id
 ),
 qpts AS (  -- ca. 30 punkter fra query-trajectorien
   SELECT lat AS qlat, lon AS qlon, rn FROM qall
@@ -71,7 +71,7 @@ box AS (  -- kandidater skal ligge inden for ca. 1 km af query-trajectorien
   FROM qpts
 ),
 cand AS (
-  SELECT trajectory_id, lat, lon FROM geolife, box, qid
+  SELECT trajectory_id, lat, lon FROM trajectories, box, qid
   WHERE lat BETWEEN lat0 AND lat1 AND lon BETWEEN lon0 AND lon1
     AND trajectory_id <> qid.id
 ),
@@ -215,8 +215,8 @@ export function SqlConsole() {
         </button>
         <span className="text-xs text-muted-foreground">
           Ctrl+Enter kører. Tabellen hedder{" "}
-          <code className="font-mono">geolife</code> (user_id, traj_id, ts, lat,
-          lon, alt_ft).
+          <code className="font-mono">trajectories</code> (trajectory_id, t,
+          lat, lon).
         </span>
       </div>
 

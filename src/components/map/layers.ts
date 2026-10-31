@@ -1,7 +1,7 @@
 import type { DataDrivenPropertyValueSpecification, Map } from "maplibre-gl";
-import { RAW_TILES, tilesUrl, type Dataset } from "@/lib/mlsimp";
+import { RAW_TILES, tilesUrl, type Version } from "@/lib/dataset";
 import {
-  DATASET_COLORS,
+  VERSION_COLORS,
   END_COLOR,
   HOVER_COLOR,
   NONE,
@@ -11,7 +11,7 @@ import {
   HEATMAP_COLORS,
 } from "./constants";
 
-export const DATASETS: Dataset[] = ["original", "data"];
+export const VERSIONS: Version[] = ["original", "data"];
 
 const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   "interpolate",
@@ -25,20 +25,20 @@ const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   4,
 ];
 
-function addDatasetLayers(map: Map, dataset: Dataset) {
-  map.addSource(dataset, {
+function addVersionLayers(map: Map, version: Version) {
+  map.addSource(version, {
     type: "vector",
-    url: tilesUrl(dataset, null),
+    url: tilesUrl(version, null),
   });
 
   map.addLayer({
-    id: `${dataset}-line`,
+    id: `${version}-line`,
     type: "line",
-    source: dataset,
+    source: version,
     "source-layer": "tracks",
     layout: { "line-join": "round", "line-cap": "round" },
     paint: {
-      "line-color": DATASET_COLORS[dataset],
+      "line-color": VERSION_COLORS[version],
       "line-width": [
         "interpolate",
         ["linear"],
@@ -55,9 +55,9 @@ function addDatasetLayers(map: Map, dataset: Dataset) {
   });
 
   map.addLayer({
-    id: `${dataset}-hover`,
+    id: `${version}-hover`,
     type: "line",
-    source: dataset,
+    source: version,
     "source-layer": "tracks",
     filter: NONE,
     layout: { "line-join": "round", "line-cap": "round" },
@@ -130,7 +130,7 @@ export function addTrackLayers(map: Map) {
     paint: { "line-color": HOVER_COLOR, "line-width": 1.5 },
   });
 
-  for (const dataset of DATASETS) addDatasetLayers(map, dataset);
+  for (const version of VERSIONS) addVersionLayers(map, version);
 
   map.addSource("boxes", {
     type: "geojson",

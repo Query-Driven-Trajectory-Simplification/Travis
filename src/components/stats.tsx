@@ -1,7 +1,7 @@
-import { formatRate, type MlsimpRate } from "@/lib/mlsimp";
-import type { DatasetStats } from "@/lib/summaries";
+import { formatRate, type Rate } from "@/lib/dataset";
+import type { VersionStats } from "@/lib/summaries";
 import { formatNumber } from "@/lib/utils";
-import { DATASET_COLORS } from "@/components/map/constants";
+import { VERSION_COLORS } from "@/components/map/constants";
 
 function Tile({
   label,
@@ -23,18 +23,18 @@ function Tile({
   );
 }
 
-function DatasetRow({
+function VersionRow({
   stats,
   isOriginal,
 }: {
-  stats: DatasetStats;
+  stats: VersionStats;
   isOriginal: boolean;
 }) {
   const removed = stats.originalPoints - stats.points;
   const keptShare = stats.originalPoints
     ? stats.points / stats.originalPoints
     : 1;
-  const color = DATASET_COLORS[stats.dataset];
+  const color = VERSION_COLORS[stats.version];
 
   return (
     <div className="flex flex-col gap-2">
@@ -43,7 +43,7 @@ function DatasetRow({
           className="size-2 rounded-full"
           style={{ backgroundColor: color }}
         />
-        {isOriginal ? "Original" : stats.dataset}
+        {isOriginal ? "Original" : stats.version}
       </span>
       <div className="grid grid-cols-3 gap-4">
         <Tile label="Trajectories" value={formatNumber(stats.trajectories)} />
@@ -82,13 +82,7 @@ function DatasetRow({
   );
 }
 
-export function Stats({
-  stats,
-  rate,
-}: {
-  stats: DatasetStats[];
-  rate: MlsimpRate;
-}) {
+export function Stats({ stats, rate }: { stats: VersionStats[]; rate: Rate }) {
   return (
     <div className="mb-4 flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
       <h2 className="text-lg font-semibold">
@@ -98,10 +92,10 @@ export function Stats({
         </span>
       </h2>
       {stats.map((s) => (
-        <DatasetRow
-          key={s.dataset}
+        <VersionRow
+          key={s.version}
           stats={s}
-          isOriginal={s.dataset === "original"}
+          isOriginal={s.version === "original"}
         />
       ))}
     </div>

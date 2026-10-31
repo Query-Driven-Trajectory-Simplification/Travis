@@ -1,11 +1,11 @@
 import {
   fileName,
-  shownDatasets,
-  tableDataset,
-  type Dataset,
-  type MlsimpRow,
-  type MlsimpView,
-} from "./mlsimp";
+  shownVersions,
+  tableVersion,
+  type Version,
+  type TrajectoryRow,
+  type View,
+} from "./dataset";
 import { parquetFile, query } from "./parquet";
 
 export const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
@@ -13,7 +13,7 @@ export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
 export type SummaryQuery = {
-  view: MlsimpView;
+  view: View;
   sel: number | null;
   page: number;
   pageSize: number;
@@ -22,7 +22,7 @@ export type SummaryQuery = {
   dir: SortDir;
 };
 
-export type SummaryRow = MlsimpRow & { originalPoints: number };
+export type SummaryRow = TrajectoryRow & { originalPoints: number };
 
 export type SummaryPage = SummaryQuery & {
   pinned: SummaryRow | null;
@@ -31,9 +31,9 @@ export type SummaryPage = SummaryQuery & {
   totalPages: number;
 };
 
-const cache = new Map<string, Promise<MlsimpRow[]>>();
+const cache = new Map<string, Promise<TrajectoryRow[]>>();
 
-function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
+function loadAllSummaries(name: string): Promise<TrajectoryRow[]> {
   if (!cache.has(name)) {
     const rows = query(
       `SELECT trajectory_id, count(*)::INTEGER,
@@ -49,7 +49,7 @@ function loadAllSummaries(name: string): Promise<MlsimpRow[]> {
           throw new Error(
             `${name}.parquet: expected trajectory ${i}, got ${id}`,
           );
-        return { id, points, start, end, bbox, seconds } as MlsimpRow;
+        return { id, points, start, end, bbox, seconds } as TrajectoryRow;
       }),
     );
     rows.catch(() => cache.delete(name));
@@ -67,9 +67,9 @@ const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
   seconds: (a, b) => a.seconds - b.seconds,
 };
 
-const tableFile = (view: MlsimpView) => fileName(tableDataset(view), view.rate);
+const tableFile = (view: View) => fileName(tableVersion(view), view.rate);
 
-async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
+async function loadRows(view: View): Promise<SummaryRow[]> {
   const [rows, originals] = await Promise.all([
     loadAllSummaries(tableFile(view)),
     loadAllSummaries("original"),
@@ -80,25 +80,25 @@ async function loadRows(view: MlsimpView): Promise<SummaryRow[]> {
   }));
 }
 
-export type DatasetStats = {
-  dataset: Dataset;
+export type VersionStats = {
+  version: Version;
   trajectories: number;
   points: number;
   originalPoints: number;
 };
 
-const sumPoints = (rows: MlsimpRow[]) =>
+const sumPoints = (rows: TrajectoryRow[]) =>
   rows.reduce((sum, row) => sum + row.points, 0);
 
-export async function getStats(view: MlsimpView): Promise<DatasetStats[]> {
-  const datasets = shownDatasets(view);
+export async function getStats(view: View): Promise<VersionStats[]> {
+  const versions = shownVersions(view);
   const originalPoints = sumPoints(await loadAllSummaries("original"));
   return Promise.all(
-    (datasets.length > 0 ? datasets : (["original"] as const)).map(
-      async (dataset) => {
-        const rows = await loadAllSummaries(fileName(dataset, view.rate));
+    (versions.length > 0 ? versions : (["original"] as const)).map(
+      async (version) => {
+        const rows = await loadAllSummaries(fileName(version, view.rate));
         return {
-          dataset,
+          version,
           trajectories: rows.length,
           points: sumPoints(rows),
           originalPoints,
@@ -109,9 +109,9 @@ export async function getStats(view: MlsimpView): Promise<DatasetStats[]> {
 }
 
 export async function getSummary(
-  view: MlsimpView,
+  view: View,
   id: number,
-): Promise<MlsimpRow | null> {
+): Promise<TrajectoryRow | null> {
   return (await loadAllSummaries(tableFile(view)))[id] ?? null;
 }
 

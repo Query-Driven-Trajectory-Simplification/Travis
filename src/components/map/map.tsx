@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { MlsimpRow, MlsimpView } from "@/lib/mlsimp";
+import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import { HeatmapHover, HeatmapLegendCard } from "./heatmap-legend";
@@ -21,8 +21,8 @@ export default function MapView({
   rawEnds,
   rawPieces,
 }: {
-  view: MlsimpView;
-  selected: MlsimpRow | null;
+  view: View;
+  selected: TrajectoryRow | null;
   selectedTracks: SelectedTracks | null;
   rawEnds: number[][] | null;
   rawPieces: RawPiece[] | null;

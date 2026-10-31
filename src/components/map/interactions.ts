@@ -1,9 +1,9 @@
 import { Popup, type Map } from "maplibre-gl";
 import { HOVER_HIGHLIGHT, NONE, onlyId } from "./constants";
-import { DATASETS } from "./layers";
+import { VERSIONS } from "./layers";
 
-const LINE_LAYERS = DATASETS.map((dataset) => `${dataset}-line`);
-const HOVER_LAYERS = DATASETS.map((dataset) => `${dataset}-hover`);
+const LINE_LAYERS = VERSIONS.map((version) => `${version}-line`);
+const HOVER_LAYERS = VERSIONS.map((version) => `${version}-hover`);
 
 export function bindTrackInteractions(
   map: Map,

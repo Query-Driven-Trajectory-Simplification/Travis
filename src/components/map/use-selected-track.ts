@@ -1,8 +1,8 @@
 import type { GeoJSONSource, Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import { shownDatasets, type MlsimpRow, type MlsimpView } from "@/lib/mlsimp";
+import { shownVersions, type TrajectoryRow, type View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
-import { DATASET_COLORS } from "./constants";
+import { VERSION_COLORS } from "./constants";
 
 const point = (coordinates: number[], properties: Record<string, string>) => ({
   type: "Feature" as const,
@@ -13,12 +13,12 @@ const point = (coordinates: number[], properties: Record<string, string>) => ({
 export function useSelectedTrack(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
-  selected: MlsimpRow | null,
+  selected: TrajectoryRow | null,
   tracks: SelectedTracks | null,
-  view: MlsimpView,
+  view: View,
   rawEnds: number[][] | null,
 ) {
-  const shown = shownDatasets(view).join(",");
+  const shown = shownVersions(view).join(",");
   const { raw } = view;
   useEffect(() => {
     const map = mapRef.current;
@@ -34,9 +34,9 @@ export function useSelectedTrack(
             ]
           : []),
         ...(tracks ?? [])
-          .filter(({ dataset }) => shown.split(",").includes(dataset))
-          .flatMap(({ dataset, points }) =>
-            points.map((p) => point(p, { color: DATASET_COLORS[dataset] })),
+          .filter(({ version }) => shown.split(",").includes(version))
+          .flatMap(({ version, points }) =>
+            points.map((p) => point(p, { color: VERSION_COLORS[version] })),
           ),
         ...(ends.length > 0
           ? [

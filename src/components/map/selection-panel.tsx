@@ -1,6 +1,6 @@
 "use client";
 
-import type { MlsimpRow } from "@/lib/mlsimp";
+import type { TrajectoryRow } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import { formatNumber } from "@/lib/utils";
 import { Playback } from "./playback";
@@ -10,7 +10,7 @@ export function SelectionPanel({
   selected,
   tracks,
 }: {
-  selected: MlsimpRow;
+  selected: TrajectoryRow;
   tracks: SelectedTracks | null;
 }) {
   const select = useSelection();

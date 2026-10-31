@@ -13,12 +13,12 @@ import {
   DATASET,
   fileName,
   formatRate,
-  shownDatasets,
-  type MlsimpView,
-} from "@/lib/mlsimp";
+  shownVersions,
+  type View,
+} from "@/lib/dataset";
 import {
   BOX_COLOR,
-  DATASET_COLORS,
+  VERSION_COLORS,
   HEATMAP_COLORS,
   RAW_COLOR,
 } from "./constants";
@@ -29,7 +29,7 @@ export function LayerControls({
   view: urlView,
   rates,
 }: {
-  view: MlsimpView;
+  view: View;
   rates: string[];
 }) {
   const setUrlView = useSetView();
@@ -50,7 +50,7 @@ export function LayerControls({
     setView(urlView);
   }
 
-  const change = (patch: Partial<MlsimpView>) => {
+  const change = (patch: Partial<View>) => {
     const next = { ...view, ...patch };
     setView(next);
     setUrlView(next);
@@ -91,8 +91,8 @@ export function LayerControls({
         )
       : 0;
   const shownWeek = weeks?.[weekPosition];
-  const files = shownDatasets(view).map(
-    (dataset) => `${fileName(dataset, rate)}.pmtiles`,
+  const files = shownVersions(view).map(
+    (version) => `${fileName(version, rate)}.pmtiles`,
   );
 
   return (
@@ -101,7 +101,7 @@ export function LayerControls({
         {show && (
           <span
             className="size-2 rounded-full"
-            style={{ backgroundColor: DATASET_COLORS.data }}
+            style={{ backgroundColor: VERSION_COLORS.data }}
           />
         )}
         {DATASET}
@@ -157,7 +157,7 @@ export function LayerControls({
           />
           <span
             className="size-2 rounded-full"
-            style={{ backgroundColor: DATASET_COLORS.original }}
+            style={{ backgroundColor: VERSION_COLORS.original }}
           />
           Show filtered data (backend)
         </label>
@@ -172,7 +172,7 @@ export function LayerControls({
             className="size-2 rounded-full"
             style={{ backgroundColor: RAW_COLOR }}
           />
-          Show raw GeoLife (before backend filtering)
+          Show raw data (before backend filtering)
         </label>
         <label className="flex cursor-pointer items-center gap-2">
           <input

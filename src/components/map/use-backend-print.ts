@@ -9,7 +9,7 @@ import {
   type HeatmapCellProps,
   type HeatmapWeek,
 } from "@/lib/backend-print";
-import type { MlsimpView } from "@/lib/mlsimp";
+import type { View } from "@/lib/dataset";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
@@ -28,7 +28,7 @@ export type HoveredCell = { x: number; y: number; cell: HeatmapCellProps };
 export function useBackendPrint(
   mapRef: RefObject<Map | null>,
   loaded: boolean,
-  { heatmap, heatmapWeek, boxes, boxSeed }: MlsimpView,
+  { heatmap, heatmapWeek, boxes, boxSeed }: View,
 ) {
   const [legend, setLegend] = useState<HeatmapLegend | null>(null);
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
