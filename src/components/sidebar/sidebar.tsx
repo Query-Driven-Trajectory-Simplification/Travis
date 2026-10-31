@@ -2,14 +2,19 @@
 
 import type { ReactNode } from "react";
 import { useView } from "@/components/view-context";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   id: string;
   label: string;
-  // the View flag this button toggles; the query cards share theirs with the map layer
+  description: string;
   key:
-    | "panelCompression"
     | "panelStats"
     | "panelTrajectories"
     | "queryKnn"
@@ -17,6 +22,9 @@ type NavItem = {
     | "queryHeatmap";
   icon: ReactNode;
 };
+
+type PanelKey = "panelStats" | "panelTrajectories";
+type AnalysisKey = "queryKnn" | "queryRange" | "queryHeatmap";
 
 const iconProps = {
   width: 20,
@@ -31,20 +39,9 @@ const iconProps = {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    id: "compression",
-    label: "Compression rate",
-    key: "panelCompression",
-    icon: (
-      <svg {...iconProps}>
-        <path d="M12 3v6M9 6l3 3 3-3" />
-        <path d="M12 21v-6M9 18l3-3 3 3" />
-        <path d="M4 12h16" />
-      </svg>
-    ),
-  },
-  {
     id: "stats",
     label: "Stats",
+    description: "Show trajectory statistics",
     key: "panelStats",
     icon: (
       <svg {...iconProps}>
@@ -55,6 +52,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "trajectories",
     label: "Trajectories",
+    description: "Show the trajectory table",
     key: "panelTrajectories",
     icon: (
       <svg {...iconProps}>
@@ -66,6 +64,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "kNN",
     label: "kNN",
+    description: "Show the k-nearest-neighbours analysis",
     key: "queryKnn",
     icon: (
       <svg {...iconProps}>
@@ -80,6 +79,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "range",
     label: "Range",
+    description: "Show the range query analysis",
     key: "queryRange",
     icon: (
       <svg {...iconProps}>
@@ -91,6 +91,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "heatmap",
     label: "Heatmap",
+    description: "Show the trajectory density heatmap",
     key: "queryHeatmap",
     icon: (
       <svg {...iconProps} stroke="none" fill="currentColor">
@@ -133,39 +134,64 @@ const NavLink = ({
   active: boolean;
   onToggle: () => void;
 }) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    aria-label={item.label}
-    aria-pressed={active}
-    className={cn(
-      "group relative flex size-10 items-center justify-center rounded-lg transition-colors",
-      "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-      active && "bg-sidebar-accent text-sidebar-foreground",
-    )}
-  >
-    <span
-      className={cn(
-        "absolute -left-3 h-5 w-0.5 rounded-r-full bg-sidebar-primary transition-opacity",
-        active ? "opacity-100" : "opacity-0",
-      )}
-    />
-    {item.icon}
-    <span
-      className={cn(
-        "pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium",
-        "bg-popover text-popover-foreground shadow-md ring-1 ring-sidebar-border",
-        "-translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100",
-      )}
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          aria-label={item.label}
+          aria-pressed={active}
+          className={cn(
+            "group relative size-10 rounded-lg text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            "focus-visible:ring-sidebar-ring",
+            active &&
+              "bg-sidebar-accent text-sidebar-foreground ring-1 ring-sidebar-primary/60",
+          )}
+        />
+      }
     >
-      {item.label}
-    </span>
-  </button>
+      <span
+        className={cn(
+          "absolute -left-3 h-5 w-0.5 rounded-r-full bg-sidebar-primary transition-opacity",
+          active ? "opacity-100" : "opacity-0",
+        )}
+      />
+      {item.icon}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute right-1 top-1 size-1.5 rounded-full bg-sidebar-primary transition-opacity",
+          active ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </TooltipTrigger>
+    <TooltipContent side="right">
+      {item.description} · {active ? "On" : "Off"}
+    </TooltipContent>
+  </Tooltip>
 );
 
 export const Sidebar = () => {
   const { view, change } = useView();
+  const panels = NAV_ITEMS.slice(0, 2);
+  const analyses = NAV_ITEMS.slice(2);
+
+  const togglePanel = (key: PanelKey) => {
+    change({ [key]: !view[key] });
+  };
+
+  const selectAnalysis = (key: AnalysisKey) => {
+    const active = view[key];
+    change({
+      queryKnn: false,
+      queryRange: false,
+      queryHeatmap: false,
+      [key]: !active,
+    });
+  };
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col items-center border-r border-sidebar-border bg-sidebar py-4">
@@ -174,14 +200,27 @@ export const Sidebar = () => {
       </div>
 
       <nav className="flex flex-1 flex-col items-center gap-1">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.id}
-            item={item}
-            active={view[item.key]}
-            onToggle={() => change({ [item.key]: !view[item.key] })}
-          />
-        ))}
+        <div className="flex flex-col items-center gap-1" aria-label="Panels">
+          {panels.map((item) => (
+            <NavLink
+              key={item.id}
+              item={item}
+              active={view[item.key]}
+              onToggle={() => togglePanel(item.key as PanelKey)}
+            />
+          ))}
+        </div>
+        <div className="my-3 h-px w-8 bg-sidebar-border" />
+        <div className="flex flex-col items-center gap-1" aria-label="Analyses">
+          {analyses.map((item) => (
+            <NavLink
+              key={item.id}
+              item={item}
+              active={view[item.key]}
+              onToggle={() => selectAnalysis(item.key as AnalysisKey)}
+            />
+          ))}
+        </div>
       </nav>
     </aside>
   );

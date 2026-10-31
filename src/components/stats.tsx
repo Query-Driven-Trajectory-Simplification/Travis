@@ -1,4 +1,3 @@
-import { formatRate, type Rate } from "@/lib/dataset";
 import type { VersionStats } from "@/lib/summaries";
 import { formatNumber } from "@/lib/utils";
 import { VERSION_COLORS } from "@/components/map/constants";
@@ -82,14 +81,11 @@ function VersionRow({
   );
 }
 
-export function Stats({ stats, rate }: { stats: VersionStats[]; rate: Rate }) {
+export function Stats({ stats }: { stats: VersionStats[] }) {
   return (
     <div className="mb-4 flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm">
       <h2 className="text-lg font-semibold">
-        Stats{" "}
-        <span className="font-normal text-muted-foreground">
-          · {formatRate(rate)}
-        </span>
+        Stats · Original data
       </h2>
       {stats.map((s) => (
         <VersionRow

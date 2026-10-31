@@ -18,7 +18,7 @@ import {
   QUERY_RANGE_COLOR,
 } from "./constants";
 
-export const VERSIONS: Version[] = ["original", "data"];
+export const VERSIONS: Version[] = ["original"];
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -52,7 +52,7 @@ const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
 function addVersionLayers(map: Map, version: Version) {
   map.addSource(version, {
     type: "vector",
-    url: tilesUrl(version, null),
+    url: tilesUrl(),
   });
 
   map.addLayer({

@@ -1,7 +1,4 @@
 import {
-  fileName,
-  shownVersions,
-  tableVersion,
   type Version,
   type TrajectoryRow,
   type View,
@@ -75,11 +72,11 @@ const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
   seconds: (a, b) => a.seconds - b.seconds,
 };
 
-const tableFile = (view: View) => fileName(tableVersion(view), view.rate);
+const tableFile = () => "original";
 
-async function loadRows(view: View): Promise<SummaryRow[]> {
+async function loadRows(): Promise<SummaryRow[]> {
   const [rows, originals] = await Promise.all([
-    loadAllSummaries(tableFile(view)),
+    loadAllSummaries(tableFile()),
     loadAllSummaries("original"),
   ]);
   return rows.map((row) => ({
@@ -98,35 +95,28 @@ export type VersionStats = {
 const sumPoints = (rows: TrajectoryRow[]) =>
   rows.reduce((sum, row) => sum + row.points, 0);
 
-export async function getStats(view: View): Promise<VersionStats[]> {
-  const versions = shownVersions(view);
+export async function getStats(): Promise<VersionStats[]> {
   const originalPoints = sumPoints(await loadAllSummaries("original"));
-  return Promise.all(
-    (versions.length > 0 ? versions : (["original"] as const)).map(
-      async (version) => {
-        const rows = await loadAllSummaries(fileName(version, view.rate));
-        return {
-          version,
-          trajectories: rows.length,
-          points: sumPoints(rows),
-          originalPoints,
-        };
-      },
-    ),
-  );
+  const rows = await loadAllSummaries("original");
+  return [{
+    version: "original",
+    trajectories: rows.length,
+    points: sumPoints(rows),
+    originalPoints,
+  }];
 }
 
 export async function getSummary(
-  view: View,
+  _view: View,
   id: number,
 ): Promise<TrajectoryRow | null> {
-  return (await loadAllSummaries(tableFile(view)))[id] ?? null;
+  return (await loadAllSummaries(tableFile()))[id] ?? null;
 }
 
 export async function getSummaryPage(
   query: SummaryQuery,
 ): Promise<SummaryPage> {
-  const all = await loadRows(query.view);
+  const all = await loadRows();
   const { sel, pageSize, q, sort, dir } = query;
   const pinned = sel === null ? null : (all[sel] ?? null);
 

@@ -1,4 +1,4 @@
-const QUERIES = "/data/queries";
+const QUERIES = "/api/backend-data";
 const WEEK = 7 * 24 * 60 * 60;
 // Weeks start on Monday 00:00 UTC, like the backend's heatmap weeks
 // (1970-01-01 was a Thursday, so Mondays are 4 days off the epoch)

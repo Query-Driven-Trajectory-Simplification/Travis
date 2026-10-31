@@ -1,6 +1,6 @@
 import type { GeoJSONSource, Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import { shownVersions, type TrajectoryRow, type View } from "@/lib/dataset";
+import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import { VERSION_COLORS } from "./constants";
 
@@ -18,7 +18,7 @@ export function useSelectedTrack(
   view: View,
   rawEnds: number[][] | null,
 ) {
-  const shown = shownVersions(view).join(",");
+  const shown = "original";
   const { raw } = view;
   useEffect(() => {
     const map = mapRef.current;

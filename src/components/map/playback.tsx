@@ -3,6 +3,7 @@
 import type { GeoJSONSource } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
 import type { SelectedTracks, TrackPoint } from "@/lib/tracks";
 import { formatDuration } from "@/lib/utils";
 import { VERSION_COLORS } from "./constants";
@@ -91,15 +92,17 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
 
   return (
     <div className="flex items-center gap-3">
-      <button
+      <Button
         type="button"
         onClick={togglePlaying}
         disabled={duration === 0}
         aria-label={playing ? "Pause" : "Play"}
-        className="w-16 rounded-md border px-2 py-1 hover:bg-muted"
+        variant="outline"
+        size="sm"
+        className="w-16"
       >
         {playing ? "Pause" : "Play"}
-      </button>
+      </Button>
       <Slider
         min={0}
         max={duration}

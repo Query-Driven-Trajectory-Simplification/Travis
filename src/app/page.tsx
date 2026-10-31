@@ -1,11 +1,9 @@
 import MapView from "@/components/map/map";
-import { CompressionCard } from "@/components/map/layer-controls";
 import { MapProvider } from "@/components/map/map-context";
 import { SelectionPanel } from "@/components/map/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { parseView } from "@/lib/dataset";
-import { listRates } from "@/lib/parquet";
 import {
   getStats,
   getSummary,
@@ -34,8 +32,6 @@ export default async function Home({
     dir?: string;
     sel?: string;
     v?: string;
-    cr?: string;
-    og?: string;
     raw?: string;
     bg?: string;
     qh?: string;
@@ -44,15 +40,14 @@ export default async function Home({
     qrw?: string;
     qk?: string;
     qkq?: string;
-    pc?: string;
+    knd?: string;
     ps?: string;
     pt?: string;
   }>;
 }) {
   const params = await searchParams;
 
-  const rates = await listRates();
-  const view = parseView(params, rates);
+  const view = parseView(params);
   const sel = parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);
   const selectedTracks = selected
@@ -64,7 +59,7 @@ export default async function Home({
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
   const knn = await getKnn(view);
-  const stats = view.panelStats ? await getStats(view) : null;
+  const stats = view.panelStats ? await getStats() : null;
   const summary = view.panelTrajectories
     ? await getSummaryPage({
         view,
@@ -103,19 +98,9 @@ export default async function Home({
                 <SelectionPanel selected={selected} tracks={selectedTracks} />
               </section>
             )}
-            {view.panelCompression && (
-              <section id="compression">
-                <CompressionCard rates={rates} />
-              </section>
-            )}
             {stats && (
               <section id="stats">
-                <Stats stats={stats} rate={view.rate} />
-              </section>
-            )}
-            {summary && (
-              <section id="trajectories">
-                <TrajTable {...summary} />
+                <Stats stats={stats} />
               </section>
             )}
             {view.queryKnn && (
@@ -131,6 +116,11 @@ export default async function Home({
             {view.queryHeatmap && (
               <section id="heatmap">
                 <HeatmapCard />
+              </section>
+            )}
+            {summary && (
+              <section id="trajectories">
+                <TrajTable {...summary} />
               </section>
             )}
           </div>

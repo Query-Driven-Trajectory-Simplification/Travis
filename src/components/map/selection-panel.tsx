@@ -3,6 +3,7 @@
 import type { TrajectoryRow } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import { formatNumber } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Playback } from "./playback";
 import { useSelection } from "./use-selection";
 
@@ -24,13 +25,14 @@ export function SelectionPanel({
             {formatNumber(selected.points)} points
           </span>
         </span>
-        <button
+        <Button
           type="button"
           onClick={() => select(null)}
-          className="rounded-md border px-2 py-1 hover:bg-muted"
+          variant="outline"
+          size="sm"
         >
           Show all
-        </button>
+        </Button>
       </div>
       {tracks && <Playback key={selected.id} tracks={tracks} />}
     </div>

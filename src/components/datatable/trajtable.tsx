@@ -8,12 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  formatRate,
-  setViewParams,
-  tableVersion,
-  type View,
-} from "@/lib/dataset";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { setViewParams } from "@/lib/dataset";
 import {
   keptShare,
   type SortDir,
@@ -23,10 +20,8 @@ import {
 } from "@/lib/summaries";
 import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
-function tableLabel(view: View) {
-  const version = tableVersion(view);
-  if (version === "original") return "original trajectories";
-  return `trajectories, compressed to ${formatRate(view.rate)}`;
+function tableLabel() {
+  return "original trajectories";
 }
 
 const capitalize = (text: string) =>
@@ -214,13 +209,13 @@ function SearchForm({ state }: { state: ViewState }) {
           <circle cx="7" cy="7" r="4.5" />
           <path d="m10.5 10.5 3 3" strokeLinecap="round" />
         </svg>
-        <input
+        <Input
           type="search"
           name="q"
           defaultValue={state.q}
           placeholder="Search by ID, e.g. 12"
           aria-label="Search by trajectory ID"
-          className="h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="pr-3 pl-8"
         />
       </div>
       {[
@@ -228,12 +223,9 @@ function SearchForm({ state }: { state: ViewState }) {
       ].map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button
-        type="submit"
-        className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-      >
+      <Button type="submit" size="sm">
         Search
-      </button>
+      </Button>
       {state.q && (
         <Link
           href={hrefFor({ ...state, q: "", page: 1 })}
@@ -336,7 +328,7 @@ export function TrajTable({
           </span>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {capitalize(tableLabel(view))} · Click a row to select it on the map
+          {capitalize(tableLabel())} · Click a row to select it on the map
         </p>
       </header>
 

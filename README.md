@@ -11,12 +11,13 @@ Before committing, run `bun run typecheck`, `bun run lint` and `bun run format:c
 
 ## Data
 
-The app compares compressed trajectories with their originals. It reads one dataset folder, `public/data/parquet/<DATASET>/`:
+The app displays original trajectories and backend-generated analyses. The
+original dataset is kept in `public/data/parquet/<DATASET>/`:
 
 - `original.parquet`: the uncompressed trajectories
-- `<rate>.parquet`, one per compression rate, named by the rate, e.g. `0.0025.parquet`. These fill the slider. Without any, the app shows only the original.
 
-Every file has the columns `trajectory_id`, `t` (unix time), `lat` and `lon`, and the same trajectory ids, numbered 0, 1, 2, … without gaps. The server reads the table, stats and playback straight from these files with DuckDB. The map needs tiles built from them.
+The file has the columns `trajectory_id`, `t` (unix time), `lat` and `lon`.
+The server reads the table, stats and playback from this file with DuckDB.
 
 `DATASET` is `geolife` unless `.env.local` sets another folder:
 
@@ -40,7 +41,9 @@ Then tile the dataset folder (run it again whenever its files change):
 bun run tiles:build geolife
 ```
 
-This replaces `public/tiles/geolife/` with one `<name>.pmtiles` per `.parquet` file, with one line per trajectory in layer `tracks` (properties `id`, `points`, `start`, `end`). Nothing is dropped: tippecanoe only thins `original`'s lines when zoomed out, and at zoom 14 every line has every point as a vertex. Compressed lines are drawn exactly as stored. The selected trajectory's points are drawn from the parquet, not the tiles.
+This creates `public/tiles/geolife/original.pmtiles` with one line per
+trajectory in layer `tracks`. The selected trajectory's points are drawn from
+the parquet, not the tiles.
 
 ### Raw data
 
@@ -54,9 +57,27 @@ bun run import:geolife
 
 This converts every `.plt` file to `public/data/parquet/geolife_raw/original.parquet`, one trajectory per file, then tiles it with `tiles:build`. Run `bun run check:raw` to check that every trajectory maps to its raw file in order.
 
-### Backend prints
+### Backend output
 
-The heatmap and box-query toggles read `heatmap.json` and `box_queries.json`, printed by the backend, from `public/data/backend print/`. Copy them there by hand; the folder is gitignored.
+The query toggles read backend-generated files from `BACKEND_DATA_DIR`. For
+example, on Windows:
+
+```env
+BACKEND_DATA_DIR=C:/Users/nicol/Documents/GitHub/Backend/data/output/geolife
+```
+
+The frontend reads `heatmap.geojson`, `range.geojson` and
+`knn_queries.json` directly from that directory at request time. Rerun the
+backend and refresh the frontend to see new results; no copying is needed.
+The heatmap generator writes `heatmap.geojson.gz` to the backend repository's
+`output/geojson` directory; the frontend decompresses it automatically.
+`original.parquet` remains local to the frontend because it is also used for
+the browser SQL console and vector tiles. Server-side trajectory reads can
+instead use `BACKEND_ORIGINAL_PARQUET`, for example:
+
+```env
+BACKEND_ORIGINAL_PARQUET=C:/Users/nicol/Documents/GitHub/Backend/data/geolife.parquet
+```
 
 ## SQL console
 

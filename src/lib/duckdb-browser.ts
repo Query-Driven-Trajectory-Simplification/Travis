@@ -22,7 +22,9 @@ async function init(): Promise<duckdb.AsyncDuckDB> {
   const url = new URL(PARQUET_PATH, window.location.origin).href;
   const conn = await db.connect();
   await conn.query(
-    `CREATE OR REPLACE VIEW trajectories AS SELECT * FROM read_parquet('${url}')`,
+    `CREATE OR REPLACE VIEW trajectories AS
+     SELECT traj_id AS trajectory_id, ts AS t, lat, lon
+     FROM read_parquet('${url}')`,
   );
   await conn.close();
   return db;

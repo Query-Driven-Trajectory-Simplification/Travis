@@ -15,7 +15,6 @@ export const onlyId = (id: string | number): FilterSpecification => [
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95];
 export const VERSION_COLORS: Record<Version, string> = {
-  data: "#38bdf8",
   original: "#e4e4e7",
 };
 export const RAW_COLOR = "#f59e0b";
