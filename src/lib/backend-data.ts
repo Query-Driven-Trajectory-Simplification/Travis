@@ -17,7 +17,9 @@ const allowedFiles = new Set([
 export function backendDataFile(name: string) {
   if (
     !allowedFiles.has(name) &&
-    !/^knn_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name)
+    !/^knn_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name) &&
+    !/^trajectories_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name) &&
+    !/^range_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name)
   ) {
     throw new Error(`Unsupported backend data file: ${name}`);
   }

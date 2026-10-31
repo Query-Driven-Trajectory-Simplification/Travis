@@ -1,24 +1,38 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  useTransition,
+  type ReactNode,
+  type TransitionStartFunction,
+} from "react";
 import type { View } from "@/lib/dataset";
-import { useSetView } from "./map/use-selection";
+import { useSelection, useSetView } from "./map/use-selection";
 
 type ViewContextValue = {
   view: View;
   change: (patch: Partial<View>) => void;
+  pending: boolean;
+  startTransition: TransitionStartFunction;
+  rawAvailable: boolean;
 };
 
 const ViewContext = createContext<ViewContextValue | null>(null);
 
 export function ViewProvider({
   view: urlView,
+  rawAvailable,
   children,
 }: {
   view: View;
+  rawAvailable: boolean;
   children: ReactNode;
 }) {
   const setUrlView = useSetView();
+  const [pending, startTransition] = useTransition();
   const [view, setView] = useState(urlView);
   const [prevUrlView, setPrevUrlView] = useState(urlView);
   if (JSON.stringify(urlView) !== JSON.stringify(prevUrlView)) {
@@ -29,11 +43,13 @@ export function ViewProvider({
   const change = (patch: Partial<View>) => {
     const next = { ...view, ...patch };
     setView(next);
-    setUrlView(next);
+    startTransition(() => setUrlView(next));
   };
 
   return (
-    <ViewContext.Provider value={{ view, change }}>
+    <ViewContext.Provider
+      value={{ view, change, pending, startTransition, rawAvailable }}
+    >
       {children}
     </ViewContext.Provider>
   );
@@ -43,4 +59,13 @@ export function useView() {
   const context = useContext(ViewContext);
   if (!context) throw new Error("useView needs a <ViewProvider>");
   return context;
+}
+
+export function useSelect() {
+  const { startTransition } = useView();
+  const select = useSelection();
+  return useCallback(
+    (id: number | null) => startTransition(() => select(id)),
+    [startTransition, select],
+  );
 }

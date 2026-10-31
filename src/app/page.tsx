@@ -1,11 +1,21 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
+import { MapLegend } from "@/components/map/legend";
+import { PendingBadge, PendingDim } from "@/components/pending";
 import { SelectionPanel } from "@/components/map/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
-import { parseView } from "@/lib/dataset";
+import {
+  activeAnalysis,
+  parseView,
+  RAW_DATASET,
+  trajectoryWeek,
+} from "@/lib/dataset";
 import {
   getStats,
+  getTrajectoryIdsForWeek,
   getSummary,
   getSummaryPage,
   parseSel,
@@ -21,6 +31,17 @@ import { HeatmapCard } from "@/components/heatmap";
 import { ViewProvider } from "@/components/view-context";
 
 const PAGE_SIZE = 20;
+
+const rawAvailable = () =>
+  existsSync(
+    path.join(
+      process.cwd(),
+      "public",
+      "tiles",
+      RAW_DATASET,
+      "original.pmtiles",
+    ),
+  );
 
 export default async function Home({
   searchParams,
@@ -40,14 +61,18 @@ export default async function Home({
     qrw?: string;
     qk?: string;
     qkq?: string;
-    knd?: string;
-    ps?: string;
-    pt?: string;
+    td?: string;
+    dp?: string;
+    tw?: string;
   }>;
 }) {
   const params = await searchParams;
 
-  const view = parseView(params);
+  const view = { ...parseView(params) };
+  const hasRaw = rawAvailable();
+  if (!hasRaw) view.raw = false;
+  const analysis = activeAnalysis(view);
+  const week = trajectoryWeek(view);
   const sel = parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);
   const selectedTracks = selected
@@ -59,21 +84,22 @@ export default async function Home({
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
   const knn = await getKnn(view);
-  const stats = view.panelStats ? await getStats() : null;
-  const summary = view.panelTrajectories
-    ? await getSummaryPage({
-        view,
-        sel: selected?.id ?? null,
-        pageSize: PAGE_SIZE,
-        ...parseSummaryParams(params),
-      })
-    : null;
+  const stats = await getStats(view);
+  const summary =
+    analysis === "overview"
+      ? await getSummaryPage({
+          view,
+          sel: selected?.id ?? null,
+          pageSize: PAGE_SIZE,
+          ...parseSummaryParams(params),
+        })
+      : null;
 
   return (
-    <ViewProvider view={view}>
+    <ViewProvider view={view} rawAvailable={hasRaw}>
       <Sidebar />
       <MapProvider>
-        <main className="flex flex-col pl-16 lg:grid lg:h-screen lg:grid-cols-2">
+        <main className="flex flex-col pb-16 lg:grid lg:pb-0 lg:pl-18 lg:h-screen lg:grid-cols-2">
           <div
             id="map"
             className="flex flex-col gap-4 p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0"
@@ -86,44 +112,29 @@ export default async function Home({
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
                 knn={knn}
+                trajectoryWeekIds={
+                  week !== null
+                    ? await getTrajectoryIdsForWeek(view, week)
+                    : null
+                }
               />
+              <MapLegend hasSelection={selected !== null} />
+              <PendingBadge />
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
               </div>
             </div>
           </div>
-          <div className="p-4 lg:overflow-y-auto">
+          <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
+            <Stats stats={stats} />
             {selected && (
-              <section id="selection">
-                <SelectionPanel selected={selected} tracks={selectedTracks} />
-              </section>
+              <SelectionPanel selected={selected} tracks={selectedTracks} />
             )}
-            {stats && (
-              <section id="stats">
-                <Stats stats={stats} />
-              </section>
-            )}
-            {view.queryKnn && (
-              <section id="knn">
-                <KnnCard knn={knn} />
-              </section>
-            )}
-            {view.queryRange && (
-              <section id="range">
-                <RangeCard />
-              </section>
-            )}
-            {view.queryHeatmap && (
-              <section id="heatmap">
-                <HeatmapCard />
-              </section>
-            )}
-            {summary && (
-              <section id="trajectories">
-                <TrajTable {...summary} />
-              </section>
-            )}
-          </div>
+            {analysis === "knn" && <KnnCard knn={knn} />}
+            {analysis === "range" && <RangeCard />}
+            {analysis === "heatmap" && <HeatmapCard />}
+            {summary && <TrajTable {...summary} />}
+          </PendingDim>
         </main>
       </MapProvider>
     </ViewProvider>

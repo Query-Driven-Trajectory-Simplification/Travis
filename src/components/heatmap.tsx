@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { WeekSlider } from "@/components/map/layer-controls";
+import { Checkbox } from "@/components/ui/checkbox";
 import { HEATMAP_COLORS } from "@/components/map/constants";
 import { useView } from "@/components/view-context";
+import { Section } from "@/components/section";
 import {
   fetchHeatmap,
   formatDay,
@@ -19,48 +21,67 @@ export function HeatmapCard() {
     weeks: QueryWeek[];
     ranges: Map<number | null, CellRange>;
   } | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     fetchHeatmap()
       .then(setHeatmap)
-      .catch(() => {});
+      .catch(() => setFailed(true));
   }, []);
   const range = heatmap?.ranges.get(week);
 
   return (
-    <div className="mb-4 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
-      <span>Heatmap</span>
+    <Section
+      title="Heatmap"
+      description="How many trajectories pass through each map cell. Always computed on Original."
+    >
+      {failed ? (
+        <p className="text-xs text-destructive">
+          Could not load the heatmap. Check that the backend output exists, then
+          reload.
+        </p>
+      ) : (
+        !heatmap && (
+          <p className="text-xs text-muted-foreground">Loading heatmap…</p>
+        )
+      )}
       {heatmap && heatmap.weeks.length > 0 && (
-        <WeekSlider
-          weeks={heatmap.weeks}
-          week={week}
-          onChange={(week) => change({ queryHeatmapWeek: week })}
-        />
+        <div className="flex flex-col gap-3">
+          <WeekSlider
+            weeks={heatmap.weeks}
+            week={week}
+            onChange={(week) => change({ queryHeatmapWeek: week })}
+          />
+          {week !== null && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <Checkbox
+                checked={view.trajectoryWeekOnly}
+                onCheckedChange={(checked) =>
+                  change({ trajectoryWeekOnly: checked === true })
+                }
+              />
+              Only draw trajectories from this week
+            </label>
+          )}
+        </div>
       )}
       {range && (
-        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          Trajectories per cell
-          {week === null
-            ? " over all weeks"
-            : ` in the week of ${formatDay(week)}`}
-          :
-          <span
-            className="size-2.5 rounded-sm"
-            style={{ backgroundColor: HEATMAP_COLORS[0] }}
-          />
-          min {formatNumber(range.min)}
-          <span
-            className="h-2 w-12 rounded-full"
-            style={{
-              background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
-            }}
-          />
-          <span
-            className="size-2.5 rounded-sm"
-            style={{ backgroundColor: HEATMAP_COLORS.at(-1) }}
-          />
-          max {formatNumber(range.max)}
-        </span>
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <span className="text-xs text-muted-foreground">
+            Trajectories per cell
+            {week === null ? ", all weeks" : `, week of ${formatDay(week)}`}
+          </span>
+          <div className="flex items-center gap-3 text-xs tabular-nums">
+            <span>{formatNumber(range.min)}</span>
+            <span
+              className="h-2 flex-1 rounded-full"
+              style={{
+                background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
+              }}
+            />
+            <span>{formatNumber(range.max)}</span>
+          </div>
+        </div>
       )}
-    </div>
+    </Section>
   );
 }

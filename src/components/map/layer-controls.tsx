@@ -1,6 +1,8 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { formatDay, type QueryWeek } from "@/lib/queries";
 
@@ -21,35 +23,66 @@ export function WeekSlider({
           weeks.findIndex(({ start }) => start === week),
         );
   const shown = weeks[position];
+  const go = (index: number) => {
+    const next = weeks[Math.min(weeks.length - 1, Math.max(0, index))];
+    if (next.start !== week) onChange(next.start);
+  };
+
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-4">
-        <label className="flex cursor-pointer items-center gap-2">
-          <Checkbox
-            checked={week === null}
-            onCheckedChange={(checked) =>
-              onChange(checked ? null : shown.start)
-            }
-          />
-          All weeks
-        </label>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {week === null
-            ? `${weeks.length} weeks`
-            : `${formatDay(shown.start)} – ${formatDay(shown.end)} (${position + 1} of ${weeks.length})`}
-        </span>
-      </div>
+    <div className="flex flex-col gap-3">
+      <Segmented
+        label="Time period"
+        value={week === null ? "all" : "one"}
+        onChange={(mode) => onChange(mode === "all" ? null : shown.start)}
+        options={[
+          { value: "all", label: `All weeks (${weeks.length})` },
+          { value: "one", label: "One week" },
+        ]}
+        className="w-full"
+      />
       {week !== null && (
-        <Slider
-          min={0}
-          max={weeks.length - 1}
-          step={1}
-          value={[position]}
-          onValueChange={(value) => {
-            const start = weeks[Array.isArray(value) ? value[0] : value].start;
-            if (start !== week) onChange(start);
-          }}
-        />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous week"
+              disabled={position === 0}
+              onClick={() => go(position - 1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <div className="flex-1 text-center text-xs tabular-nums">
+              <div className="font-medium">
+                {formatDay(shown.start)} – {formatDay(shown.end)}
+              </div>
+              <div className="text-muted-foreground">
+                Week {position + 1} of {weeks.length}
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Next week"
+              disabled={position === weeks.length - 1}
+              onClick={() => go(position + 1)}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+          <Slider
+            min={0}
+            max={weeks.length - 1}
+            step={1}
+            value={[position]}
+            onValueChange={(value) =>
+              go(Array.isArray(value) ? value[0] : value)
+            }
+            aria-label="Week"
+          />
+        </div>
       )}
     </div>
   );

@@ -1,18 +1,18 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import { LoaderCircle } from "lucide-react";
+import { useSelect, useView } from "@/components/view-context";
 import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import type { Knn } from "@/lib/knn";
-import { Playback } from "./playback";
 import { useBasemap } from "./use-basemap";
 import { useApplyLayerSettings } from "./use-layer-settings";
 import { useMap } from "./use-map";
 import { useQueries } from "./use-queries";
 import { useSelectedTrack } from "./use-selected-track";
 import { useRawPieces } from "./use-raw-pieces";
-import { useSelection } from "./use-selection";
 
 export default function MapView({
   view,
@@ -21,6 +21,7 @@ export default function MapView({
   rawEnds,
   rawPieces,
   knn,
+  trajectoryWeekIds,
 }: {
   view: View;
   selected: TrajectoryRow | null;
@@ -28,10 +29,19 @@ export default function MapView({
   rawEnds: number[][] | null;
   rawPieces: RawPiece[] | null;
   knn: Knn | null;
+  trajectoryWeekIds: number[] | null;
 }) {
-  const select = useSelection();
-  const { containerRef, mapRef, loaded } = useMap(select);
-  useApplyLayerSettings(mapRef, loaded, view, selected?.id ?? null);
+  const select = useSelect();
+  const { rawAvailable } = useView();
+  const { containerRef, mapRef, loaded } = useMap(select, rawAvailable);
+
+  useApplyLayerSettings(
+    mapRef,
+    loaded,
+    view,
+    selected?.id ?? null,
+    trajectoryWeekIds,
+  );
   useSelectedTrack(mapRef, loaded, selected, selectedTracks, view, rawEnds);
   useRawPieces(mapRef, loaded, rawPieces, selected?.id ?? null);
   useBasemap(mapRef, loaded, view.basemap);
@@ -40,6 +50,15 @@ export default function MapView({
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      {!loaded && (
+        <div
+          role="status"
+          className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted-foreground"
+        >
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          Loading map…
+        </div>
+      )}
     </div>
   );
 }

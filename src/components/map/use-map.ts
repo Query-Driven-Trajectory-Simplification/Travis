@@ -14,10 +14,11 @@ const protocol = new Protocol();
 protocol.add(original);
 addProtocol("pmtiles", protocol.tile);
 
-export function useMap(onSelect: (id: number) => void) {
+export function useMap(onSelect: (id: number) => void, raw: boolean) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { mapRef, loaded, setLoaded } = useMapContext();
 
+  const rawRef = useRef(raw);
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -52,7 +53,7 @@ export function useMap(onSelect: (id: number) => void) {
       });
 
     map.on("load", () => {
-      addTrackLayers(map);
+      addTrackLayers(map, { raw: rawRef.current });
       setLoaded(true);
     });
 

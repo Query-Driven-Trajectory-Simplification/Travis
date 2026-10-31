@@ -4,8 +4,9 @@ import type { TrajectoryRow } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import { formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Section } from "@/components/section";
 import { Playback } from "./playback";
-import { useSelection } from "./use-selection";
+import { useSelect } from "@/components/view-context";
 
 export function SelectionPanel({
   selected,
@@ -14,27 +15,25 @@ export function SelectionPanel({
   selected: TrajectoryRow;
   tracks: SelectedTracks | null;
 }) {
-  const select = useSelection();
+  const select = useSelect();
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 mb-4  py-3 text-sm text-card-foreground">
-      <div className="flex items-center justify-between gap-3">
-        <span>
-          Selected: <span className="font-semibold">#{selected.id}</span>
-          <span className="ml-2 text-muted-foreground">
-            {formatNumber(selected.points)} points
-          </span>
-        </span>
+    <Section
+      title={<>Trajectory #{selected.id}</>}
+      description={`${formatNumber(selected.points)} points · press play to replay the trip`}
+      actions={
         <Button
           type="button"
           onClick={() => select(null)}
           variant="outline"
           size="sm"
         >
-          Show all
+          Clear selection
         </Button>
-      </div>
+      }
+      className="border-primary/30"
+    >
       {tracks && <Playback key={selected.id} tracks={tracks} />}
-    </div>
+    </Section>
   );
 }

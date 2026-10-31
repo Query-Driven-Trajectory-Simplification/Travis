@@ -1,5 +1,5 @@
 import {
-  type Version,
+  type TrajectoryDataset,
   type TrajectoryRow,
   type View,
 } from "./dataset";
@@ -24,6 +24,7 @@ export type SummaryRow = TrajectoryRow & { originalPoints: number };
 export type SummaryPage = SummaryQuery & {
   pinned: SummaryRow | null;
   rows: SummaryRow[];
+  averageKept: number;
   total: number;
   totalPages: number;
 };
@@ -40,13 +41,13 @@ export function loadAllSummaries(name: string): Promise<TrajectoryRow[]> {
        FROM read_parquet($1, file_row_number = true)
        GROUP BY trajectory_id ORDER BY trajectory_id`,
       [parquetFile(name)],
-    ).then((result) =>
-      result.map(([id, points, start, end, bbox, seconds, startTime], i) => {
-        if (id !== i)
-          throw new Error(
-            `${name}.parquet: expected trajectory ${i}, got ${id}`,
-          );
-        return {
+    ).then((result) => {
+      const rows: TrajectoryRow[] = [];
+      for (const [id, points, start, end, bbox, seconds, startTime] of result) {
+        if (typeof id !== "number" || id < 0 || !Number.isInteger(id)) {
+          throw new Error(`${name}.parquet: invalid trajectory id ${id}`);
+        }
+        rows[id] = {
           id,
           points,
           start,
@@ -55,8 +56,9 @@ export function loadAllSummaries(name: string): Promise<TrajectoryRow[]> {
           seconds,
           startTime,
         } as TrajectoryRow;
-      }),
-    );
+      }
+      return rows;
+    });
     rows.catch(() => cache.delete(name));
     cache.set(name, rows);
   }
@@ -72,21 +74,21 @@ const compare: Record<SortKey, (a: SummaryRow, b: SummaryRow) => number> = {
   seconds: (a, b) => a.seconds - b.seconds,
 };
 
-const tableFile = () => "original";
+const tableFile = (view: View) => view.trajectoryDataset;
 
-async function loadRows(): Promise<SummaryRow[]> {
+async function loadRows(view: View): Promise<SummaryRow[]> {
   const [rows, originals] = await Promise.all([
-    loadAllSummaries(tableFile()),
+    loadAllSummaries(tableFile(view)),
     loadAllSummaries("original"),
   ]);
-  return rows.map((row) => ({
+  return rows.filter(Boolean).map((row) => ({
     ...row,
     originalPoints: originals[row.id].points,
   }));
 }
 
 export type VersionStats = {
-  version: Version;
+  version: TrajectoryDataset;
   trajectories: number;
   points: number;
   originalPoints: number;
@@ -95,30 +97,45 @@ export type VersionStats = {
 const sumPoints = (rows: TrajectoryRow[]) =>
   rows.reduce((sum, row) => sum + row.points, 0);
 
-export async function getStats(): Promise<VersionStats[]> {
+export async function getStats(view: View): Promise<VersionStats[]> {
   const originalPoints = sumPoints(await loadAllSummaries("original"));
-  const rows = await loadAllSummaries("original");
-  return [{
-    version: "original",
-    trajectories: rows.length,
-    points: sumPoints(rows),
-    originalPoints,
-  }];
+  const rows = await loadAllSummaries(view.trajectoryDataset);
+  return [
+    {
+      version: view.trajectoryDataset,
+      trajectories: rows.filter(Boolean).length,
+      points: sumPoints(rows),
+      originalPoints,
+    },
+  ];
 }
 
 export async function getSummary(
-  _view: View,
+  view: View,
   id: number,
 ): Promise<TrajectoryRow | null> {
-  return (await loadAllSummaries(tableFile()))[id] ?? null;
+  return (await loadAllSummaries(tableFile(view)))[id] ?? null;
+}
+
+export async function getTrajectoryIdsForWeek(
+  view: View,
+  week: number,
+): Promise<number[]> {
+  const rows = await loadAllSummaries(view.trajectoryDataset);
+  return rows
+    .filter(
+      (row) => row && row.startTime >= week && row.startTime < week + 7 * 86400,
+    )
+    .map((row) => row.id);
 }
 
 export async function getSummaryPage(
   query: SummaryQuery,
 ): Promise<SummaryPage> {
-  const all = await loadRows();
+  const all = await loadRows(query.view);
   const { sel, pageSize, q, sort, dir } = query;
-  const pinned = sel === null ? null : (all[sel] ?? null);
+  const pinned =
+    sel === null ? null : (all.find((row) => row.id === sel) ?? null);
 
   const needle = q.trim();
   const matchesSearch = (row: SummaryRow) => String(row.id).startsWith(needle);
@@ -132,10 +149,14 @@ export async function getSummaryPage(
   const page = Math.min(Math.max(1, query.page), totalPages);
   const start = (page - 1) * pageSize;
 
+  const kept = all.reduce((sum, row) => sum + row.points, 0);
+  const original = all.reduce((sum, row) => sum + row.originalPoints, 0);
+
   return {
     ...query,
     page,
     pinned,
+    averageKept: original === 0 ? 1 : kept / original,
     rows: matches.slice(start, start + pageSize),
     total,
     totalPages,

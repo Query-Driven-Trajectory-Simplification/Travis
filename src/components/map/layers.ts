@@ -92,13 +92,18 @@ function addVersionLayers(map: Map, version: Version) {
   });
 }
 
-export function addTrackLayers(map: Map) {
+export function addTrackLayers(map: Map, { raw }: { raw: boolean }) {
   for (const layer of map.getStyle().layers) {
     if (layer.type === "symbol") {
       map.setLayoutProperty(layer.id, "visibility", "none");
     }
   }
 
+  if (raw) addRawLayer(map);
+  addRestOfTrackLayers(map);
+}
+
+function addRawLayer(map: Map) {
   map.addSource("raw", { type: "vector", url: RAW_TILES });
   map.addLayer({
     id: "raw-line",
@@ -122,10 +127,53 @@ export function addTrackLayers(map: Map) {
       "line-opacity": 0.6,
     },
   });
+}
 
+function addRestOfTrackLayers(map: Map) {
   map.addSource("query-heatmap", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
+  });
+  map.addSource("filtered", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addSource("filtered-points", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "filtered-points",
+    type: "circle",
+    source: "filtered-points",
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": VERSION_COLORS.original,
+      "circle-radius": POINT_RADIUS,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-width": 1,
+    },
+  });
+  map.addLayer({
+    id: "filtered-line",
+    type: "line",
+    source: "filtered",
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: {
+      "line-color": VERSION_COLORS.original,
+      "line-width": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.6,
+        12,
+        1.2,
+        16,
+        2.5,
+      ],
+      "line-opacity": 0.8,
+    },
   });
   map.addLayer({
     id: "query-heatmap-fill",
@@ -150,7 +198,7 @@ export function addTrackLayers(map: Map) {
     type: "fill",
     source: "query-range",
     layout: { visibility: "none" },
-    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.06 },
+    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.015 },
   });
   map.addLayer({
     id: "query-range-line",
@@ -159,8 +207,20 @@ export function addTrackLayers(map: Map) {
     layout: { visibility: "none" },
     paint: {
       "line-color": QUERY_RANGE_COLOR,
-      "line-width": 1.2,
-      "line-opacity": 0.8,
+      "line-width": 1,
+      "line-opacity": 0.35,
+    },
+  });
+  map.addLayer({
+    id: "query-range-active",
+    type: "line",
+    source: "query-range",
+    filter: NONE,
+    layout: { visibility: "none" },
+    paint: {
+      "line-color": QUERY_RANGE_COLOR,
+      "line-width": 3,
+      "line-opacity": 1,
     },
   });
 

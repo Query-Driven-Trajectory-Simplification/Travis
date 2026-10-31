@@ -11,7 +11,7 @@ Before committing, run `bun run typecheck`, `bun run lint` and `bun run format:c
 
 ## Data
 
-The app displays original trajectories and backend-generated analyses. The
+The app displays original or backend-generated filtered trajectories and analyses. The
 original dataset is kept in `public/data/parquet/<DATASET>/`:
 
 - `original.parquet`: the uncompressed trajectories
@@ -69,6 +69,15 @@ BACKEND_DATA_DIR=C:/Users/nicol/Documents/GitHub/Backend/data/output/geolife
 The frontend reads `heatmap.geojson`, `range.geojson` and
 `knn_queries.json` directly from that directory at request time. Rerun the
 backend and refresh the frontend to see new results; no copying is needed.
+Range comparison files (`range_RDP_*.json` and `range_SED_*.json`) contain the
+trajectory IDs matched by the same 500 range queries. The frontend compares
+those counts with the original IDs from `range.geojson` and shows per-query
+and aggregate retention statistics.
+The `trajectories_RDP_*.json` and `trajectories_SED_*.json` GeoJSON files are
+also loaded directly from this directory. Use the "Displayed trajectories"
+selector in the Stats panel to show those filtered geometries on the map.
+The current range and heatmap files are still computed on the original
+trajectories; the UI labels that distinction explicitly.
 The heatmap generator writes `heatmap.geojson.gz` to the backend repository's
 `output/geojson` directory; the frontend decompresses it automatically.
 `original.parquet` remains local to the frontend because it is also used for

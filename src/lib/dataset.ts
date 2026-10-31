@@ -16,6 +16,19 @@ export type KnnDataset =
   | "SED_0.5pct"
   | "SED_1pct"
   | "SED_2pct";
+export type TrajectoryDataset = KnnDataset;
+export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
+export const TRAJECTORY_DATASET_LABELS: Record<TrajectoryDataset, string> = {
+  original: "Original",
+  "RDP_0.25pct": "RDP · 0.25%",
+  "RDP_0.5pct": "RDP · 0.5%",
+  RDP_1pct: "RDP · 1%",
+  RDP_2pct: "RDP · 2%",
+  "SED_0.25pct": "SED · 0.25%",
+  "SED_0.5pct": "SED · 0.5%",
+  SED_1pct: "SED · 1%",
+  SED_2pct: "SED · 2%",
+};
 
 export type View = {
   raw: boolean;
@@ -26,11 +39,45 @@ export type View = {
   queryRangeWeek: number | null;
   queryKnn: boolean;
   knnDataset: KnnDataset;
+  trajectoryDataset: TrajectoryDataset;
+  rangeDataset: TrajectoryDataset;
+  trajectoryDisplay: TrajectoryDisplay;
+  trajectoryWeekOnly: boolean;
   // null = the first query, "all" = one dot per query
   knnQuery: number | "all" | null;
-  panelStats: boolean;
-  panelTrajectories: boolean;
 };
+
+export type Analysis = "overview" | "knn" | "range" | "heatmap";
+
+export const activeAnalysis = (view: View): Analysis =>
+  view.queryKnn
+    ? "knn"
+    : view.queryRange
+      ? "range"
+      : view.queryHeatmap
+        ? "heatmap"
+        : "overview";
+
+export const trajectoryWeek = (view: View): number | null => {
+  if (!view.trajectoryWeekOnly) return null;
+  const analysis = activeAnalysis(view);
+  if (analysis === "range") return view.queryRangeWeek;
+  if (analysis === "heatmap") return view.queryHeatmapWeek;
+  return null;
+};
+
+export const analysisPatch = (analysis: Analysis): Partial<View> => ({
+  queryKnn: analysis === "knn",
+  queryRange: analysis === "range",
+  queryHeatmap: analysis === "heatmap",
+});
+
+export const datasetPatch = (dataset: TrajectoryDataset): Partial<View> => ({
+  trajectoryDataset: dataset,
+  knnDataset: dataset,
+  rangeDataset: dataset,
+  knnQuery: null,
+});
 
 export const tilesUrl = () => `pmtiles:///tiles/${DATASET}/original.pmtiles`;
 
@@ -54,10 +101,11 @@ export function parseView(params: {
   qrw?: string;
   qk?: string;
   qkq?: string;
-  knd?: string;
-  ps?: string;
-  pt?: string;
+  td?: string;
+  dp?: string;
+  tw?: string;
 }): View {
+  const dataset = parseKnnDataset(params.td);
   return {
     raw: params.raw === "1",
     basemap: params.bg !== "0",
@@ -66,10 +114,12 @@ export function parseView(params: {
     queryRange: params.qr === "1",
     queryRangeWeek: parseIndex(params.qrw),
     queryKnn: params.qk === "1",
-    knnDataset: parseKnnDataset(params.knd),
+    knnDataset: dataset,
+    trajectoryDataset: dataset,
+    rangeDataset: dataset,
+    trajectoryDisplay: parseTrajectoryDisplay(params.dp),
+    trajectoryWeekOnly: params.tw === "1",
     knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
-    panelStats: params.ps === "1",
-    panelTrajectories: params.pt === "1",
   };
 }
 
@@ -93,6 +143,11 @@ const parseKnnDataset = (value: string | undefined): KnnDataset =>
     ? (value as KnnDataset)
     : "original";
 
+const parseTrajectoryDisplay = (
+  value: string | undefined,
+): TrajectoryDisplay =>
+  value === "none" || value === "points" || value === "both" ? value : "routes";
+
 export function setViewParams(
   params: URLSearchParams,
   {
@@ -103,10 +158,10 @@ export function setViewParams(
     queryRange,
     queryRangeWeek,
     queryKnn,
-    knnDataset,
+    trajectoryDataset,
+    trajectoryDisplay,
+    trajectoryWeekOnly,
     knnQuery,
-    panelStats,
-    panelTrajectories,
   }: View,
 ) {
   if (raw) params.set("raw", "1");
@@ -123,12 +178,13 @@ export function setViewParams(
   else params.delete("qrw");
   if (queryKnn) params.set("qk", "1");
   else params.delete("qk");
-  if (knnDataset !== "original") params.set("knd", knnDataset);
-  else params.delete("knd");
+  if (trajectoryDataset !== "original") params.set("td", trajectoryDataset);
+  else params.delete("td");
+  if (trajectoryDisplay !== "routes") params.set("dp", trajectoryDisplay);
+  else params.delete("dp");
+  if (trajectoryWeekOnly) params.set("tw", "1");
+  else params.delete("tw");
   if (knnQuery !== null) params.set("qkq", String(knnQuery));
   else params.delete("qkq");
-  if (panelStats) params.set("ps", "1");
-  else params.delete("ps");
-  if (panelTrajectories) params.set("pt", "1");
-  else params.delete("pt");
+  for (const old of ["knd", "rd", "ps", "pt"]) params.delete(old);
 }
