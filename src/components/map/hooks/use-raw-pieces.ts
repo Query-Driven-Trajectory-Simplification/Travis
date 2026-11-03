@@ -5,9 +5,9 @@ import type {
 } from "maplibre-gl";
 import { useEffect, type RefObject } from "react";
 import type { RawPiece } from "@/lib/raw";
-import { RAW_COLOR } from "./constants";
+import { RAW_COLOR } from "@/components/map/constants";
 
-export const OTHER_PIECE_COLOR = "#a78bfa";
+const OTHER_PIECE_COLOR = "#a78bfa";
 const WIDTH: DataDrivenPropertyValueSpecification<number> = [
   "interpolate",
   ["linear"],

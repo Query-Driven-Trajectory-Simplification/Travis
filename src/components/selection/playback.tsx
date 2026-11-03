@@ -6,8 +6,8 @@ import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import type { SelectedTracks, TrackPoint } from "@/lib/tracks";
 import { formatDuration } from "@/lib/utils";
-import { VERSION_COLORS } from "./constants";
-import { useMapContext } from "./map-context";
+import { TRACK_COLOR } from "@/components/map/constants";
+import { useMapContext } from "@/components/map/map-context";
 
 const PLAYBACK_MS = 20_000;
 
@@ -31,7 +31,7 @@ function positionAt(track: TrackPoint[], time: number): [number, number] {
 
 export function Playback({ tracks }: { tracks: SelectedTracks }) {
   const { mapRef, loaded } = useMapContext();
-  const timeline = tracks[0].points;
+  const timeline = tracks;
   const start = timeline[0][2];
   const duration = timeline[timeline.length - 1][2] - start;
   const [elapsed, setElapsed] = useState(0);
@@ -66,11 +66,13 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
     const time = start + elapsed;
     map.getSource<GeoJSONSource>("playback")?.setData({
       type: "FeatureCollection",
-      features: tracks.map(({ version, points }) => ({
-        type: "Feature",
-        properties: { color: VERSION_COLORS[version] },
-        geometry: { type: "Point", coordinates: positionAt(points, time) },
-      })),
+      features: [
+        {
+          type: "Feature",
+          properties: { color: TRACK_COLOR },
+          geometry: { type: "Point", coordinates: positionAt(tracks, time) },
+        },
+      ],
     });
   }, [mapRef, loaded, tracks, start, elapsed]);
 

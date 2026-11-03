@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { WeekSlider } from "@/components/map/layer-controls";
+import { WeekSlider } from "@/components/analysis/week-slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { HEATMAP_COLORS } from "@/components/map/constants";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { Section } from "@/components/section";
 import {
   fetchHeatmap,

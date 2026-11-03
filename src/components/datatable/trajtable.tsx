@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LinkPending } from "./link-pending";
+import { LinkPending } from "@/components/datatable/link-pending";
 import { setViewParams } from "@/lib/dataset";
 import {
   keptShare,

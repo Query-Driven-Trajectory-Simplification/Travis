@@ -1,5 +1,5 @@
 import { readFile } from "fs/promises";
-import type { KnnDataset, LngLat, TrajectoryRow, View } from "./dataset";
+import type { TrajectoryDataset, LngLat, TrajectoryRow, View } from "./dataset";
 import { loadAllSummaries } from "./summaries";
 import { backendDataFile } from "./backend-data";
 
@@ -10,7 +10,7 @@ export type KnnTrajectory = Pick<
 > & { rank: number };
 
 export type Knn = {
-  dataset: KnnDataset;
+  dataset: TrajectoryDataset;
   queries: { id: number; start: LngLat }[];
   active: {
     id: number;
@@ -24,9 +24,9 @@ type KnnQuery = { id: number; neighbours: number[] };
 export async function getKnn(view: View): Promise<Knn | null> {
   if (!view.queryKnn) return null;
   const fileName =
-    view.knnDataset === "original"
+    view.trajectoryDataset === "original"
       ? "knn_queries.json"
-      : `knn_${view.knnDataset}.json`;
+      : `knn_${view.trajectoryDataset}.json`;
   const file = await readFile(backendDataFile(fileName), "utf8").catch(
     () => null,
   );
@@ -57,7 +57,7 @@ export async function getKnn(view: View): Promise<Knn | null> {
     : [];
 
   return {
-    dataset: view.knnDataset,
+    dataset: view.trajectoryDataset,
     queries: queries.flatMap(({ id }) =>
       rows[id] ? [{ id, start: rows[id].start }] : [],
     ),

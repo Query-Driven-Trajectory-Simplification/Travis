@@ -5,8 +5,8 @@ import type { SelectedTracks } from "@/lib/tracks";
 import { formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/section";
-import { Playback } from "./playback";
-import { useSelect } from "@/components/view-context";
+import { Playback } from "@/components/selection/playback";
+import { useSelect } from "@/components/view/view-context";
 
 export function SelectionPanel({
   selected,

@@ -5,17 +5,6 @@ import { backendDataFile } from "@/lib/backend-data";
 
 const gunzipAsync = promisify(gunzip);
 
-const contentTypes: Record<string, string> = {
-  "heatmap.geojson": "application/geo+json",
-  "range.geojson": "application/geo+json",
-  "knn_queries.json": "application/json",
-};
-
-const isBackendJson = (file: string) =>
-  /^knn_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(file) ||
-  /^trajectories_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(file) ||
-  /^range_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(file);
-
 type HeatmapIndex = {
   version: string;
   ranges: [number | null, number, number][];
@@ -113,19 +102,23 @@ export async function GET(
     }
   }
 
-  const contentType =
-    contentTypes[file] ?? (isBackendJson(file) ? "application/json" : null);
-  if (!contentType) return new Response("Not found", { status: 404 });
+  let path: string;
+  try {
+    if (file === "heatmap.geojson") throw new Error("Served per week");
+    path = backendDataFile(file);
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  const contentType = file.endsWith(".geojson")
+    ? "application/geo+json"
+    : "application/json";
 
   try {
-    const path = backendDataFile(file);
     const { mtimeMs, size } = await stat(path);
     const version = `${mtimeMs}-${size}`;
     if (request.headers.get("if-none-match") === `"${version}"`)
       return cached(request, version, contentType, () => "");
-    const source = await readFile(path);
-    const data =
-      file === "heatmap.geojson" ? await gunzipAsync(source) : source;
+    const data = await readFile(path);
     return cached(request, version, contentType, () => new Uint8Array(data));
   } catch (error) {
     console.error(`Could not read backend data file ${file}`, error);

@@ -1,5 +1,4 @@
 import type { FilterSpecification } from "maplibre-gl";
-import type { Version } from "@/lib/dataset";
 
 export const HOVER_COLOR = "#ffffff";
 export const HOVER_HIGHLIGHT = false;
@@ -14,9 +13,7 @@ export const onlyId = (id: string | number): FilterSpecification => [
 ];
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95];
-export const VERSION_COLORS: Record<Version, string> = {
-  original: "#e4e4e7",
-};
+export const TRACK_COLOR = "#e4e4e7";
 export const RAW_COLOR = "#f59e0b";
 export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
 export const QUERY_RANGE_COLOR = "#fb923c";

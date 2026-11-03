@@ -6,8 +6,8 @@ import type {
 } from "maplibre-gl";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { View } from "@/lib/dataset";
-import { VERSIONS } from "./layers";
-import { useMapContext } from "./map-context";
+import { TRACK_HOVER, TRACK_LINE } from "@/components/map/layers";
+import { useMapContext } from "@/components/map/map-context";
 
 const routesUrl = (dataset: string) =>
   `/api/backend-data/trajectories_${dataset}.json`;
@@ -145,34 +145,15 @@ export function useApplyLayerSettings(
       selectedId === null ? null : ["==", ["get", "id"], -1],
     );
   }, [mapRef, loaded, raw, queryKnn, selectedId]);
-  const shown = "original";
-
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    const versions = shown.split(",");
-    for (const version of VERSIONS) {
-      const main = versions.includes(version);
-      const faint = false;
-      const lineVisible = visibility(
-        !queryKnn &&
-          trajectoryDataset === "original" &&
-          trajectoryDisplay !== "none" &&
-          (trajectoryDisplay === "routes" || trajectoryDisplay === "both") &&
-          (main || faint),
-      );
-      map.setLayoutProperty(`${version}-line`, "visibility", lineVisible);
-      map.setLayoutProperty(`${version}-hover`, "visibility", lineVisible);
-    }
-  }, [
-    mapRef,
-    loaded,
-    shown,
-    queryKnn,
-    selectedId,
-    trajectoryDataset,
-    trajectoryDisplay,
-  ]);
+    const lineVisible = visibility(
+      !queryKnn && trajectoryDataset === "original" && showRoutes,
+    );
+    map.setLayoutProperty(TRACK_LINE, "visibility", lineVisible);
+    map.setLayoutProperty(TRACK_HOVER, "visibility", lineVisible);
+  }, [mapRef, loaded, queryKnn, trajectoryDataset, showRoutes]);
 
   const few = selectedId !== null || trajectoryWeekIds !== null;
   useEffect(() => {
@@ -181,7 +162,7 @@ export function useApplyLayerSettings(
     const width: ExpressionSpecification = few
       ? ["interpolate", ["linear"], ["zoom"], 8, 1.6, 12, 2.4, 16, 4]
       : ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 1, 16, 2];
-    for (const id of [...VERSIONS.map((v) => `${v}-line`), "filtered-line"]) {
+    for (const id of [TRACK_LINE, "filtered-line"]) {
       map.setPaintProperty(id, "line-opacity", few ? 0.95 : 0.2);
       map.setPaintProperty(id, "line-width", width);
     }
@@ -190,11 +171,9 @@ export function useApplyLayerSettings(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    for (const version of VERSIONS) {
-      map.setFilter(
-        `${version}-line`,
-        trajectoryFilter("id") as FilterSpecification | null,
-      );
-    }
+    map.setFilter(
+      TRACK_LINE,
+      trajectoryFilter("id") as FilterSpecification | null,
+    );
   }, [mapRef, loaded, trajectoryFilter]);
 }

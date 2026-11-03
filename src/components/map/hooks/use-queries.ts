@@ -6,13 +6,13 @@ import type {
 } from "maplibre-gl";
 import { Popup } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import type { View } from "@/lib/dataset";
+import { TRAJECTORY_DATASET_LABELS, type View } from "@/lib/dataset";
 import type { Knn } from "@/lib/knn";
 import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
-import { knnOpacity, NONE, onlyId } from "./constants";
-import { heatmapColor } from "./layers";
-import { useMapContext } from "./map-context";
-import { useSetView } from "./use-selection";
+import { knnOpacity, NONE, onlyId } from "@/components/map/constants";
+import { heatmapColor } from "@/components/map/layers";
+import { useMapContext } from "@/components/map/map-context";
+import { useSetView } from "@/components/view/use-selection";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
@@ -31,7 +31,7 @@ export function useQueries(
     queryHeatmapWeek,
     queryRange,
     queryRangeWeek,
-    rangeDataset,
+    trajectoryDataset,
     queryKnn,
   } = view;
   const heatmapUrl = useRef<string | null>(null);
@@ -80,14 +80,14 @@ export function useQueries(
       map.setLayoutProperty(id, "visibility", visibility(queryRange));
     }
     if (!queryRange) return;
-    track("query regions", fetchRange(rangeDataset))
+    track("query regions", fetchRange(trajectoryDataset))
       .then(({ data }) =>
         map.getSource<GeoJSONSource>("query-range")?.setData(data),
       )
       .catch((error) =>
         console.error("Couldn't load the range queries", error),
       );
-  }, [mapRef, loaded, queryRange, rangeDataset, track]);
+  }, [mapRef, loaded, queryRange, trajectoryDataset, track]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -122,15 +122,22 @@ export function useQueries(
       closeOnClick: false,
       offset: 10,
     });
+    let hovering = false;
     const onMove = (event: MapLayerMouseEvent) => {
-      const feature = map.queryRenderedFeatures(event.point, {
-        layers: ["query-range-fill", "query-range-line"],
-      })[0];
+      const feature = viewRef.current.queryRange
+        ? map.queryRenderedFeatures(event.point, {
+            layers: ["query-range-fill", "query-range-line"],
+          })[0]
+        : undefined;
       if (!feature) {
-        popup.remove();
-        map.getCanvas().style.cursor = "";
+        if (hovering) {
+          hovering = false;
+          popup.remove();
+          map.getCanvas().style.cursor = "";
+        }
         return;
       }
+      hovering = true;
       const properties = feature.properties ?? {};
       const idsLength = (value: unknown) => {
         if (Array.isArray(value)) return value.length;
@@ -145,18 +152,22 @@ export function useQueries(
       const original = idsLength(properties.originalIds);
       const selected = idsLength(properties.ids) || original;
       const kept = original === 0 ? 100 : (selected / original) * 100;
+      const title = `<strong>Range query #${Number(properties.query)}</strong>`;
       popup
         .setLngLat(event.lngLat)
         .setHTML(
-          `<strong>Range query #${Number(properties.query)}</strong>` +
-            `<br>Original: ${original.toLocaleString()}` +
-            `<br>Selected: ${selected.toLocaleString()}` +
-            `<br>Kept: ${kept.toFixed(1)}%`,
+          viewRef.current.trajectoryDataset === "original"
+            ? `${title}<br>Matches: ${original.toLocaleString()}`
+            : `${title}` +
+                `<br>Original: ${original.toLocaleString()}` +
+                `<br>${TRAJECTORY_DATASET_LABELS[viewRef.current.trajectoryDataset]}: ${selected.toLocaleString()}` +
+                `<br>Kept: ${kept.toFixed(1)}%`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";
     };
     const onLeave = () => {
+      hovering = false;
       popup.remove();
       map.getCanvas().style.cursor = "";
     };

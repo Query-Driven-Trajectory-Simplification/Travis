@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { activeAnalysis, analysisPatch, type Analysis } from "@/lib/dataset";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,7 @@ const iconProps = {
   "aria-hidden": true,
 };
 
-export const ANALYSES: {
+const ANALYSES: {
   id: Analysis;
   label: string;
   icon: ReactNode;

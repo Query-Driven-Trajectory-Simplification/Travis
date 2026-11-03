@@ -3,11 +3,11 @@
 import type { LngLatBoundsLike } from "maplibre-gl";
 import { useEffect, useState } from "react";
 import { NONE } from "@/components/map/constants";
-import { WeekSlider } from "@/components/map/layer-controls";
+import { WeekSlider } from "@/components/analysis/week-slider";
 import { useMapContext } from "@/components/map/map-context";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Metric, Section } from "@/components/section";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { TRAJECTORY_DATASET_LABELS } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
 import { cn, formatNumber } from "@/lib/utils";
@@ -51,7 +51,7 @@ export function RangeCard() {
 
   useEffect(() => {
     let current = true;
-    fetchRange(view.rangeDataset)
+    fetchRange(view.trajectoryDataset)
       .then((range) => {
         if (!current) return;
         setRangeData(range);
@@ -62,7 +62,7 @@ export function RangeCard() {
     return () => {
       current = false;
     };
-  }, [view.rangeDataset]);
+  }, [view.trajectoryDataset]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -131,8 +131,8 @@ export function RangeCard() {
     queryStats.length === 0 ? 0 : totalOriginal / queryStats.length;
   const maxOriginal = Math.max(1, ...queryStats.map((row) => row.original));
 
-  const label = TRAJECTORY_DATASET_LABELS[view.rangeDataset];
-  const isOriginal = view.rangeDataset === "original";
+  const label = TRAJECTORY_DATASET_LABELS[view.trajectoryDataset];
+  const isOriginal = view.trajectoryDataset === "original";
   const keptOverall = totalOriginal === 0 ? 1 : totalSelected / totalOriginal;
 
   return (

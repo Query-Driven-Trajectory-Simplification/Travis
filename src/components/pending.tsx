@@ -3,7 +3,7 @@
 import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMapContext } from "@/components/map/map-context";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { cn } from "@/lib/utils";
 
 export function PendingBadge() {

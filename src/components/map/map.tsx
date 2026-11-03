@@ -2,17 +2,17 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { LoaderCircle } from "lucide-react";
-import { useSelect, useView } from "@/components/view-context";
+import { useSelect, useView } from "@/components/view/view-context";
 import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import type { Knn } from "@/lib/knn";
-import { useBasemap } from "./use-basemap";
-import { useApplyLayerSettings } from "./use-layer-settings";
-import { useMap } from "./use-map";
-import { useQueries } from "./use-queries";
-import { useSelectedTrack } from "./use-selected-track";
-import { useRawPieces } from "./use-raw-pieces";
+import { useBasemap } from "@/components/map/hooks/use-basemap";
+import { useApplyLayerSettings } from "@/components/map/hooks/use-layer-settings";
+import { useMap } from "@/components/map/hooks/use-map";
+import { useQueries } from "@/components/map/hooks/use-queries";
+import { useSelectedTrack } from "@/components/map/hooks/use-selected-track";
+import { useRawPieces } from "@/components/map/hooks/use-raw-pieces";
 
 export default function MapView({
   view,

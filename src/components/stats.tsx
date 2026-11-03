@@ -3,7 +3,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Section } from "@/components/section";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { datasetPatch, type TrajectoryDataset } from "@/lib/dataset";
 import type { VersionStats } from "@/lib/summaries";
 import { cn, formatNumber } from "@/lib/utils";

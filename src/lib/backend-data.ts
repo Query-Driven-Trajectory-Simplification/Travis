@@ -4,7 +4,7 @@ export const BACKEND_DATA_DIR =
   process.env.BACKEND_DATA_DIR ??
   path.join(process.cwd(), "public", "data", "backend");
 
-export const BACKEND_HEATMAP_FILE =
+const BACKEND_HEATMAP_FILE =
   process.env.BACKEND_HEATMAP_FILE ??
   path.join(path.dirname(BACKEND_DATA_DIR), "geojson", "heatmap.geojson.gz");
 

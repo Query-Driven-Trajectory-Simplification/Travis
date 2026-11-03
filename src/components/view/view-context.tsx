@@ -10,7 +10,7 @@ import {
   type TransitionStartFunction,
 } from "react";
 import type { View } from "@/lib/dataset";
-import { useSelection, useSetView } from "./map/use-selection";
+import { useSelection, useSetView } from "@/components/view/use-selection";
 
 type ViewContextValue = {
   view: View;

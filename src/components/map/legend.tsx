@@ -1,6 +1,6 @@
 "use client";
 
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
 import { activeAnalysis, TRAJECTORY_DATASET_LABELS } from "@/lib/dataset";
 import {
   END_COLOR,
@@ -9,8 +9,8 @@ import {
   QUERY_RANGE_COLOR,
   RAW_COLOR,
   START_COLOR,
-  VERSION_COLORS,
-} from "./constants";
+  TRACK_COLOR,
+} from "@/components/map/constants";
 
 type Swatch = "line" | "dot" | "box";
 
@@ -55,7 +55,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
       <ul className="flex flex-col gap-1">
         {showRoutes && analysis !== "knn" && (
           <Item
-            color={VERSION_COLORS.original}
+            color={TRACK_COLOR}
             swatch="line"
             label={`Trajectories · ${TRAJECTORY_DATASET_LABELS[view.trajectoryDataset]}`}
           />

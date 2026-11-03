@@ -4,7 +4,7 @@ import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
 import { PendingBadge, PendingDim } from "@/components/pending";
-import { SelectionPanel } from "@/components/map/selection-panel";
+import { SelectionPanel } from "@/components/selection/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import {
@@ -25,10 +25,10 @@ import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn } from "@/lib/knn";
 import { Stats } from "@/components/stats";
-import { KnnCard } from "@/components/knn";
-import { RangeCard } from "@/components/range";
-import { HeatmapCard } from "@/components/heatmap";
-import { ViewProvider } from "@/components/view-context";
+import { KnnCard } from "@/components/analysis/knn";
+import { RangeCard } from "@/components/analysis/range";
+import { HeatmapCard } from "@/components/analysis/heatmap";
+import { ViewProvider } from "@/components/view/view-context";
 
 const PAGE_SIZE = 20;
 
@@ -52,7 +52,6 @@ export default async function Home({
     sort?: string;
     dir?: string;
     sel?: string;
-    v?: string;
     raw?: string;
     bg?: string;
     qh?: string;
