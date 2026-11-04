@@ -8,7 +8,7 @@ import { useMapContext } from "@/components/map/map-context";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Metric, Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
-import { TRAJECTORY_DATASET_LABELS } from "@/lib/dataset";
+import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -131,7 +131,7 @@ export function RangeCard() {
     queryStats.length === 0 ? 0 : totalOriginal / queryStats.length;
   const maxOriginal = Math.max(1, ...queryStats.map((row) => row.original));
 
-  const label = TRAJECTORY_DATASET_LABELS[view.trajectoryDataset];
+  const label = datasetLabel(view.trajectoryDataset);
   const isOriginal = view.trajectoryDataset === "original";
   const keptOverall = totalOriginal === 0 ? 1 : totalSelected / totalOriginal;
 

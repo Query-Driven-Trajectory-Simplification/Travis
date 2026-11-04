@@ -1,4 +1,6 @@
+import { readdirSync } from "node:fs";
 import path from "node:path";
+import { SIMPLIFIED, splitDataset } from "./dataset";
 
 export const BACKEND_DATA_DIR =
   process.env.BACKEND_DATA_DIR ??
@@ -14,15 +16,34 @@ const allowedFiles = new Set([
   "knn_queries.json",
 ]);
 
+const resultFile = /^(?:knn|trajectories|range)_(.+)\.json$/;
+
 export function backendDataFile(name: string) {
-  if (
-    !allowedFiles.has(name) &&
-    !/^knn_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name) &&
-    !/^trajectories_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name) &&
-    !/^range_(RDP|SED)_(0\.25|0\.5|1|2)pct\.json$/.test(name)
-  ) {
+  const result = resultFile.exec(name);
+  if (!allowedFiles.has(name) && !(result && SIMPLIFIED.test(result[1]))) {
     throw new Error(`Unsupported backend data file: ${name}`);
   }
   if (name === "heatmap.geojson") return BACKEND_HEATMAP_FILE;
   return path.join(/*turbopackIgnore: true*/ BACKEND_DATA_DIR, name);
+}
+
+export function listDatasets(): string[] {
+  let files: string[];
+  try {
+    files = readdirSync(/*turbopackIgnore: true*/ BACKEND_DATA_DIR);
+  } catch {
+    return [];
+  }
+  return files
+    .flatMap((file) => {
+      const match = /^trajectories_(.+)\.parquet$/.exec(file);
+      return match && SIMPLIFIED.test(match[1]) ? [match[1]] : [];
+    })
+    .sort((a, b) => {
+      const x = splitDataset(a)!;
+      const y = splitDataset(b)!;
+      return (
+        x.method.localeCompare(y.method) || Number(x.rate) - Number(y.rate)
+      );
+    });
 }

@@ -4,22 +4,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
-import { datasetPatch, type TrajectoryDataset } from "@/lib/dataset";
+import { datasetPatch, splitDataset } from "@/lib/dataset";
 import type { VersionStats } from "@/lib/summaries";
 import { cn, formatNumber } from "@/lib/utils";
-
-const RATES = ["0.25", "0.5", "1", "2"] as const;
-type Rate = (typeof RATES)[number];
-type Method = "original" | "RDP" | "SED";
-
-function parseDataset(dataset: TrajectoryDataset): {
-  method: Method;
-  rate: Rate;
-} {
-  if (dataset === "original") return { method: "original", rate: "1" };
-  const [method, rest] = dataset.split("_") as ["RDP" | "SED", string];
-  return { method, rate: rest.replace("pct", "") as Rate };
-}
 
 function LayerToggle({
   label,
@@ -52,16 +39,24 @@ function LayerToggle({
 }
 
 export function Stats({ stats }: { stats: VersionStats[] }) {
-  const { view, change, rawAvailable } = useView();
-  const { method, rate } = parseDataset(view.trajectoryDataset);
-  const setDataset = (nextMethod: Method, nextRate: Rate) =>
-    change(
-      datasetPatch(
-        nextMethod === "original"
-          ? "original"
-          : (`${nextMethod}_${nextRate}pct` as TrajectoryDataset),
-      ),
-    );
+  const { view, change, rawAvailable, datasets } = useView();
+  const parsed = datasets.flatMap((dataset) => {
+    const parts = splitDataset(dataset);
+    return parts ? [parts] : [];
+  });
+  const methods = [...new Set(parsed.map((parts) => parts.method))];
+  const current = splitDataset(view.trajectoryDataset);
+  const method = current?.method ?? "original";
+  const ratesOf = (name: string) =>
+    parsed.filter((parts) => parts.method === name).map(({ rate }) => rate);
+  const rates = ratesOf(method === "original" ? (methods[0] ?? "") : method);
+  const rate = current?.rate ?? rates[0] ?? "";
+  const setDataset = (nextMethod: string, nextRate: string) => {
+    if (nextMethod === "original") return change(datasetPatch("original"));
+    const available = ratesOf(nextMethod);
+    const pick = available.includes(nextRate) ? nextRate : available[0];
+    change(datasetPatch(`${nextMethod}_${pick}pct`));
+  };
 
   const showRoutes =
     view.trajectoryDisplay === "routes" || view.trajectoryDisplay === "both";
@@ -79,11 +74,12 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
               : "none",
     });
 
-  const current = stats[0];
+  const shown = stats[0];
   const removedShare =
-    current && current.originalPoints
-      ? 1 - current.points / current.originalPoints
-      : 0;
+    shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
+  const notSimplified = shown
+    ? shown.originalTrajectories - shown.trajectories
+    : 0;
 
   return (
     <Section
@@ -106,8 +102,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             onChange={(next) => setDataset(next, rate)}
             options={[
               { value: "original", label: "Original" },
-              { value: "RDP", label: "RDP" },
-              { value: "SED", label: "SED" },
+              ...methods.map((value) => ({ value, label: value })),
             ]}
             className="w-full"
           />
@@ -115,14 +110,14 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
             Points kept
-            {method === "original" && " · pick RDP or SED first"}
+            {method === "original" && " · pick a method first"}
           </span>
           <Segmented
             label="Points kept"
             value={rate}
             disabled={method === "original"}
             onChange={(next) => setDataset(method, next)}
-            options={RATES.map((value) => ({
+            options={rates.map((value) => ({
               value,
               label: `${value}%`,
             }))}
@@ -171,24 +166,37 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         </p>
       )}
 
-      {current && (
+      {methods.length === 0 && (
+        <p className="-mt-1 text-xs text-muted-foreground">
+          No simplified data found. Run the backend and check BACKEND_DATA_DIR.
+        </p>
+      )}
+
+      {shown && (
         <p className="border-t pt-3 text-xs text-muted-foreground tabular-nums">
           <span className="font-medium text-foreground">
-            {formatNumber(current.trajectories)}
+            {formatNumber(shown.trajectories)}
           </span>{" "}
           trajectories ·{" "}
           <span className="font-medium text-foreground">
-            {formatNumber(current.points)}
+            {formatNumber(shown.points)}
           </span>{" "}
           points
           {method !== "original" && (
             <>
               {" "}
-              of {formatNumber(current.originalPoints)} ·{" "}
+              of {formatNumber(shown.originalPoints)} ·{" "}
               <span className="font-medium text-foreground">
                 {formatNumber(removedShare * 100, 1)}%
               </span>{" "}
               removed
+              {notSimplified > 0 && (
+                <>
+                  {" "}
+                  · the other {formatNumber(notSimplified)} trajectories are the
+                  backend&apos;s query pool and aren&apos;t simplified
+                </>
+              )}
             </>
           )}
         </p>

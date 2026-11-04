@@ -5,28 +5,22 @@ export const DATASET = process.env.NEXT_PUBLIC_DATASET ?? "geolife";
 export const RAW_DATASET = `${DATASET}_raw`;
 export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 
-export type TrajectoryDataset =
-  | "original"
-  | "RDP_0.25pct"
-  | "RDP_0.5pct"
-  | "RDP_1pct"
-  | "RDP_2pct"
-  | "SED_0.25pct"
-  | "SED_0.5pct"
-  | "SED_1pct"
-  | "SED_2pct";
+export type TrajectoryDataset = string;
 export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
-export const TRAJECTORY_DATASET_LABELS: Record<TrajectoryDataset, string> = {
-  original: "Original",
-  "RDP_0.25pct": "RDP · 0.25%",
-  "RDP_0.5pct": "RDP · 0.5%",
-  RDP_1pct: "RDP · 1%",
-  RDP_2pct: "RDP · 2%",
-  "SED_0.25pct": "SED · 0.25%",
-  "SED_0.5pct": "SED · 0.5%",
-  SED_1pct: "SED · 1%",
-  SED_2pct: "SED · 2%",
-};
+
+export const SIMPLIFIED = /^([A-Za-z0-9-]+)_(\d+(?:\.\d+)?)pct$/;
+
+export function splitDataset(
+  dataset: TrajectoryDataset,
+): { method: string; rate: string } | null {
+  const match = SIMPLIFIED.exec(dataset);
+  return match ? { method: match[1], rate: match[2] } : null;
+}
+
+export function datasetLabel(dataset: TrajectoryDataset) {
+  const parts = splitDataset(dataset);
+  return parts ? `${parts.method} · ${parts.rate}%` : "Original";
+}
 
 export type View = {
   raw: boolean;
@@ -85,19 +79,22 @@ export type TrajectoryRow = {
   startTime: number;
 };
 
-export function parseView(params: {
-  raw?: string;
-  bg?: string;
-  qh?: string;
-  qhw?: string;
-  qr?: string;
-  qrw?: string;
-  qk?: string;
-  qkq?: string;
-  td?: string;
-  dp?: string;
-  tw?: string;
-}): View {
+export function parseView(
+  params: {
+    raw?: string;
+    bg?: string;
+    qh?: string;
+    qhw?: string;
+    qr?: string;
+    qrw?: string;
+    qk?: string;
+    qkq?: string;
+    td?: string;
+    dp?: string;
+    tw?: string;
+  },
+  datasets: TrajectoryDataset[],
+): View {
   return {
     raw: params.raw === "1",
     basemap: params.bg !== "0",
@@ -106,7 +103,10 @@ export function parseView(params: {
     queryRange: params.qr === "1",
     queryRangeWeek: parseIndex(params.qrw),
     queryKnn: params.qk === "1",
-    trajectoryDataset: parseTrajectoryDataset(params.td),
+    trajectoryDataset:
+      params.td !== undefined && datasets.includes(params.td)
+        ? params.td
+        : "original",
     trajectoryDisplay: parseTrajectoryDisplay(params.dp),
     trajectoryWeekOnly: params.tw === "1",
     knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
@@ -115,16 +115,6 @@ export function parseView(params: {
 
 const parseIndex = (param: string | undefined) =>
   param !== undefined && /^\d+$/.test(param) ? Number(param) : null;
-
-const TRAJECTORY_DATASETS = Object.keys(
-  TRAJECTORY_DATASET_LABELS,
-) as TrajectoryDataset[];
-const parseTrajectoryDataset = (
-  value: string | undefined,
-): TrajectoryDataset =>
-  TRAJECTORY_DATASETS.includes(value as TrajectoryDataset)
-    ? (value as TrajectoryDataset)
-    : "original";
 
 const parseTrajectoryDisplay = (
   value: string | undefined,

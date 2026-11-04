@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Section } from "@/components/section";
 import { useSelect, useView } from "@/components/view/view-context";
 import type { Knn } from "@/lib/knn";
-import { TRAJECTORY_DATASET_LABELS } from "@/lib/dataset";
+import { datasetLabel } from "@/lib/dataset";
 import { formatDay } from "@/lib/queries";
 import { formatNumber } from "@/lib/utils";
 import { useMemo, useState } from "react";
@@ -52,7 +52,7 @@ export function KnnCard({ knn }: { knn: Knn | null }) {
   return (
     <Section
       title="Nearest neighbours"
-      description={`Pick a query trajectory to see its nearest neighbours, ranked on ${TRAJECTORY_DATASET_LABELS[view.trajectoryDataset]}.`}
+      description={`Pick a query trajectory to see its nearest neighbours, ranked on ${datasetLabel(view.trajectoryDataset)}.`}
     >
       {!knn || knn.queries.length === 0 ? (
         <p className="text-xs text-muted-foreground">

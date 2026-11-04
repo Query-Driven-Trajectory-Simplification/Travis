@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type TransitionStartFunction,
 } from "react";
-import type { View } from "@/lib/dataset";
+import type { TrajectoryDataset, View } from "@/lib/dataset";
 import { useSelection, useSetView } from "@/components/view/use-selection";
 
 type ViewContextValue = {
@@ -18,6 +18,7 @@ type ViewContextValue = {
   pending: boolean;
   startTransition: TransitionStartFunction;
   rawAvailable: boolean;
+  datasets: TrajectoryDataset[];
 };
 
 const ViewContext = createContext<ViewContextValue | null>(null);
@@ -25,10 +26,12 @@ const ViewContext = createContext<ViewContextValue | null>(null);
 export function ViewProvider({
   view: urlView,
   rawAvailable,
+  datasets,
   children,
 }: {
   view: View;
   rawAvailable: boolean;
+  datasets: TrajectoryDataset[];
   children: ReactNode;
 }) {
   const setUrlView = useSetView();
@@ -48,7 +51,14 @@ export function ViewProvider({
 
   return (
     <ViewContext.Provider
-      value={{ view, change, pending, startTransition, rawAvailable }}
+      value={{
+        view,
+        change,
+        pending,
+        startTransition,
+        rawAvailable,
+        datasets,
+      }}
     >
       {children}
     </ViewContext.Provider>

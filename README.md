@@ -74,8 +74,10 @@ trajectory IDs matched by the same 500 range queries. The frontend compares
 those counts with the original IDs from `range.geojson` and shows per-query
 and aggregate retention statistics.
 The `trajectories_RDP_*.json` and `trajectories_SED_*.json` GeoJSON files are
-also loaded directly from this directory. Use the "Displayed trajectories"
-selector in the Stats panel to show those filtered geometries on the map.
+also loaded directly from this directory. Pick a method and rate under Data to
+show those simplified trajectories on the map. The methods and rates come from
+the `trajectories_<method>_<rate>pct.parquet` files in `BACKEND_DATA_DIR`, so
+new backend results show up without changing the frontend.
 The current range and heatmap files are still computed on the original
 trajectories; the UI labels that distinction explicitly.
 The heatmap generator writes `heatmap.geojson.gz` to the backend repository's

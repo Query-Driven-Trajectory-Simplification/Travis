@@ -96,20 +96,25 @@ export type VersionStats = {
   trajectories: number;
   points: number;
   originalPoints: number;
+  originalTrajectories: number;
 };
 
 const sumPoints = (rows: TrajectoryRow[]) =>
   rows.reduce((sum, row) => sum + row.points, 0);
 
 export async function getStats(view: View): Promise<VersionStats[]> {
-  const originalPoints = sumPoints(await loadAllSummaries("original"));
+  const originals = await loadAllSummaries("original");
   const rows = await loadAllSummaries(view.trajectoryDataset);
   return [
     {
       version: view.trajectoryDataset,
       trajectories: rows.filter(Boolean).length,
       points: sumPoints(rows),
-      originalPoints,
+      originalPoints: rows.reduce(
+        (sum, row) => sum + (originals[row.id]?.points ?? 0),
+        0,
+      ),
+      originalTrajectories: originals.filter(Boolean).length,
     },
   ];
 }
@@ -118,7 +123,9 @@ export async function getSummary(
   view: View,
   id: number,
 ): Promise<TrajectoryRow | null> {
-  return (await loadAllSummaries(tableFile(view)))[id] ?? null;
+  const row = (await loadAllSummaries(tableFile(view)))[id];
+  if (row) return row;
+  return (await loadAllSummaries("original"))[id] ?? null;
 }
 
 export async function getTrajectoryIdsForWeek(

@@ -6,7 +6,7 @@ import type {
 } from "maplibre-gl";
 import { Popup } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import { TRAJECTORY_DATASET_LABELS, type View } from "@/lib/dataset";
+import { datasetLabel, type View } from "@/lib/dataset";
 import type { Knn } from "@/lib/knn";
 import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
 import { knnOpacity, NONE, onlyId } from "@/components/map/constants";
@@ -160,7 +160,7 @@ export function useQueries(
             ? `${title}<br>Matches: ${original.toLocaleString()}`
             : `${title}` +
                 `<br>Original: ${original.toLocaleString()}` +
-                `<br>${TRAJECTORY_DATASET_LABELS[viewRef.current.trajectoryDataset]}: ${selected.toLocaleString()}` +
+                `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${selected.toLocaleString()}` +
                 `<br>Kept: ${kept.toFixed(1)}%`,
         )
         .addTo(map);

@@ -1,6 +1,6 @@
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import path from "node:path";
-import { DATASET } from "./dataset";
+import { DATASET, SIMPLIFIED } from "./dataset";
 import { BACKEND_DATA_DIR } from "./backend-data";
 
 const dir = (folder: string) =>
@@ -12,7 +12,7 @@ export const parquetFile = (name: string, folder = DATASET) => {
       path.join(dir(folder), "original.parquet")
     );
   }
-  if (/^(RDP|SED)_(0\.25|0\.5|1|2)pct$/.test(name)) {
+  if (SIMPLIFIED.test(name)) {
     return path.join(BACKEND_DATA_DIR, `trajectories_${name}.parquet`);
   }
   return path.join(dir(folder), `${name}.parquet`);

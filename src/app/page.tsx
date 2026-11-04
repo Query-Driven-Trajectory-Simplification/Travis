@@ -24,6 +24,7 @@ import {
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn } from "@/lib/knn";
+import { listDatasets } from "@/lib/backend-data";
 import { Stats } from "@/components/stats";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
@@ -67,7 +68,8 @@ export default async function Home({
 }) {
   const params = await searchParams;
 
-  const view = { ...parseView(params) };
+  const datasets = listDatasets();
+  const view = { ...parseView(params, datasets) };
   const hasRaw = rawAvailable();
   if (!hasRaw) view.raw = false;
   const analysis = activeAnalysis(view);
@@ -95,7 +97,7 @@ export default async function Home({
       : null;
 
   return (
-    <ViewProvider view={view} rawAvailable={hasRaw}>
+    <ViewProvider view={view} rawAvailable={hasRaw} datasets={datasets}>
       <Sidebar />
       <MapProvider>
         <main className="flex flex-col pb-16 lg:grid lg:pb-0 lg:pl-18 lg:h-screen lg:grid-cols-2">

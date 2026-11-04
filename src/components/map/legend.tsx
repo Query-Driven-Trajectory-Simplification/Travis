@@ -1,7 +1,7 @@
 "use client";
 
 import { useView } from "@/components/view/view-context";
-import { activeAnalysis, TRAJECTORY_DATASET_LABELS } from "@/lib/dataset";
+import { activeAnalysis, datasetLabel } from "@/lib/dataset";
 import {
   END_COLOR,
   KNN_NEIGHBOUR_COLOR,
@@ -57,7 +57,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
           <Item
             color={TRACK_COLOR}
             swatch="line"
-            label={`Trajectories · ${TRAJECTORY_DATASET_LABELS[view.trajectoryDataset]}`}
+            label={`Trajectories · ${datasetLabel(view.trajectoryDataset)}`}
           />
         )}
         {analysis === "knn" && (
