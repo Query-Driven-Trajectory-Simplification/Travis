@@ -1,5 +1,6 @@
 "use client";
 
+import { useMapContext } from "@/components/map/map-context";
 import { useView } from "@/components/view/view-context";
 import { activeAnalysis, datasetLabel } from "@/lib/dataset";
 import {
@@ -7,6 +8,7 @@ import {
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
+  RANGE_HIT_GRADIENT,
   RAW_COLOR,
   START_COLOR,
   TRACK_COLOR,
@@ -37,7 +39,7 @@ function Item({
         style={
           swatch === "box"
             ? { borderColor: color, backgroundColor: `${color}33` }
-            : { backgroundColor: color }
+            : { background: color }
         }
       />
       {label}
@@ -47,6 +49,7 @@ function Item({
 
 export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   const { view } = useView();
+  const { activeRangeQuery } = useMapContext();
   const analysis = activeAnalysis(view);
   const showRoutes = view.trajectoryDisplay !== "none";
 
@@ -72,6 +75,13 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
         )}
         {analysis === "range" && (
           <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
+        )}
+        {analysis === "range" && activeRangeQuery !== null && (
+          <Item
+            color={RANGE_HIT_GRADIENT}
+            swatch="line"
+            label={`Matches of query #${activeRangeQuery}`}
+          />
         )}
         {view.raw && <Item color={RAW_COLOR} swatch="line" label="Raw GPS" />}
         {(hasSelection || analysis === "knn") && (

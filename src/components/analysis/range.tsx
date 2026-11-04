@@ -1,8 +1,13 @@
 "use client";
 
-import type { LngLatBoundsLike } from "maplibre-gl";
-import { useEffect, useState } from "react";
-import { NONE } from "@/components/map/constants";
+import type { ExpressionSpecification, LngLatBoundsLike } from "maplibre-gl";
+import { useEffect, useMemo, useState } from "react";
+import {
+  NONE,
+  RANGE_HIT_GRADIENT,
+  rangeHitColor,
+} from "@/components/map/constants";
+import { RANGE_HITS, RANGE_HITS_FILTERED } from "@/components/map/layers";
 import { WeekSlider } from "@/components/analysis/week-slider";
 import { useMapContext } from "@/components/map/map-context";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,11 +48,16 @@ const COLUMNS =
 
 export function RangeCard() {
   const { view, change } = useView();
-  const { mapRef } = useMapContext();
+  const [hoveredHit, setHoveredHit] = useState<number | null>(null);
+  const {
+    mapRef,
+    loaded,
+    activeRangeQuery: activeQuery,
+    setActiveRangeQuery: setActiveQuery,
+  } = useMapContext();
   const [weeks, setWeeks] = useState<QueryWeek[] | null>(null);
   const [rangeData, setRangeData] = useState<RangeData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [activeQuery, setActiveQuery] = useState<number | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -64,21 +74,90 @@ export function RangeCard() {
     };
   }, [view.trajectoryDataset]);
 
+  const hitIds = useMemo(
+    () =>
+      activeQuery === null
+        ? null
+        : ((rangeData?.data.features.find(
+            ({ properties }) => properties?.query === activeQuery,
+          )?.properties?.ids as number[] | undefined) ?? []),
+    [activeQuery, rangeData],
+  );
+  const hitColors = useMemo(
+    () =>
+      new Map(
+        (hitIds ?? []).map((id, index) => [
+          id,
+          rangeHitColor(index, hitIds!.length),
+        ]),
+      ),
+    [hitIds],
+  );
+  const onFiltered =
+    view.trajectoryDataset !== "original" && view.trajectoryDisplay !== "none";
+
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.getLayer("query-range-active")) return;
+    if (!loaded || !map?.getLayer("query-range-active")) return;
     map.setFilter(
       "query-range-active",
       activeQuery === null ? NONE : ["==", ["get", "query"], activeQuery],
     );
-  }, [mapRef, activeQuery]);
+    for (const [layer, idProperty, shown] of [
+      [RANGE_HITS, "id", !onFiltered],
+      [RANGE_HITS_FILTERED, "trajectory_id", onFiltered],
+    ] as const) {
+      map.setLayoutProperty(
+        layer,
+        "visibility",
+        hitIds !== null && shown ? "visible" : "none",
+      );
+      map.setFilter(
+        layer,
+        hitIds === null
+          ? NONE
+          : ["in", ["get", idProperty], ["literal", hitIds]],
+      );
+      map.setPaintProperty(
+        layer,
+        "line-color",
+        hitColors.size === 0
+          ? "#ffffff"
+          : ([
+              "match",
+              ["get", idProperty],
+              ...[...hitColors].flat(),
+              "#ffffff",
+            ] as unknown as ExpressionSpecification),
+      );
+      map.setPaintProperty(
+        layer,
+        "line-opacity",
+        hoveredHit === null
+          ? 0.95
+          : ([
+              "case",
+              ["==", ["get", idProperty], hoveredHit],
+              1,
+              0.15,
+            ] as ExpressionSpecification),
+      );
+    }
+  }, [mapRef, loaded, activeQuery, hitIds, hitColors, hoveredHit, onFiltered]);
   useEffect(() => {
     const map = mapRef.current;
     return () => {
+      setActiveQuery(null);
       if (map?.getLayer("query-range-active"))
         map.setFilter("query-range-active", NONE);
+      for (const layer of [RANGE_HITS, RANGE_HITS_FILTERED])
+        if (map?.getLayer(layer))
+          map.setLayoutProperty(layer, "visibility", "none");
     };
-  }, [mapRef]);
+  }, [mapRef, setActiveQuery]);
+  useEffect(() => {
+    setActiveQuery(null);
+  }, [view.trajectoryDataset, setActiveQuery]);
 
   const allFeatures = rangeData?.data.features ?? [];
   const featuresFor = (week: number | null) =>
@@ -265,6 +344,45 @@ export function RangeCard() {
                   })}
                 </ul>
               </div>
+            </div>
+          )}
+          {activeQuery !== null && hitIds !== null && (
+            <div className="flex flex-col gap-1.5 border-t pt-3">
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span
+                  aria-hidden
+                  className="h-0.5 w-4 rounded-full"
+                  style={{ background: RANGE_HIT_GRADIENT }}
+                />
+                Query #{activeQuery} found {formatNumber(hitIds.length)}
+                {isOriginal ? "" : ` with ${label}`} · hover one to find it
+              </span>
+              {hitIds.length > 0 ? (
+                <div className="flex max-h-28 flex-wrap content-start gap-1 overflow-y-auto">
+                  {hitIds.map((id) => (
+                    <span
+                      key={id}
+                      onMouseEnter={() => setHoveredHit(id)}
+                      onMouseLeave={() => setHoveredHit(null)}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums",
+                        hoveredHit === id && "bg-muted",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="size-2 rounded-full"
+                        style={{ backgroundColor: hitColors.get(id) }}
+                      />
+                      #{id}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  No trajectories found.
+                </span>
+              )}
             </div>
           )}
         </div>

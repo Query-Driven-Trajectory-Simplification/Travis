@@ -14,7 +14,7 @@ const protocol = new Protocol();
 protocol.add(original);
 addProtocol("pmtiles", protocol.tile);
 
-export function useMap(onSelect: (id: number) => void, raw: boolean) {
+export function useMap(onSelect: ((id: number) => void) | null, raw: boolean) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { mapRef, loaded, setLoaded } = useMapContext();
 
@@ -72,7 +72,7 @@ export function useMap(onSelect: (id: number) => void, raw: boolean) {
       setLoaded(true);
     });
 
-    bindTrackInteractions(map, (id) => onSelectRef.current(id));
+    bindTrackInteractions(map, () => onSelectRef.current);
 
     map.on("error", (event) => {
       console.error("MapLibre error:", event.error);

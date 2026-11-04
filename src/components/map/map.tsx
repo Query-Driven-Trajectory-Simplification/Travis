@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { LoaderCircle } from "lucide-react";
 import { useSelect, useView } from "@/components/view/view-context";
-import type { TrajectoryRow, View } from "@/lib/dataset";
+import { activeAnalysis, type TrajectoryRow, type View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import type { Knn } from "@/lib/knn";
@@ -33,7 +33,10 @@ export default function MapView({
 }) {
   const select = useSelect();
   const { rawAvailable } = useView();
-  const { containerRef, mapRef, loaded } = useMap(select, rawAvailable);
+  const { containerRef, mapRef, loaded } = useMap(
+    activeAnalysis(view) === "range" ? null : select,
+    rawAvailable,
+  );
 
   useApplyLayerSettings(
     mapRef,

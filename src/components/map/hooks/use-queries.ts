@@ -35,7 +35,7 @@ export function useQueries(
     queryKnn,
   } = view;
   const heatmapUrl = useRef<string | null>(null);
-  const { track, loadSource } = useMapContext();
+  const { track, loadSource, setActiveRangeQuery } = useMapContext();
   const fittedKnn = useRef<number | null>(null);
   const setView = useSetView();
   const viewRef = useRef(view);
@@ -171,16 +171,23 @@ export function useQueries(
       popup.remove();
       map.getCanvas().style.cursor = "";
     };
+    const onClick = (event: MapLayerMouseEvent) => {
+      const query = event.features?.[0]?.properties?.query;
+      if (query === undefined) return;
+      setActiveRangeQuery(Number(query));
+    };
     map.on("mousemove", onMove);
+    map.on("click", "query-range-fill", onClick);
     map.on("mouseleave", "query-range-fill", onLeave);
     map.on("mouseleave", "query-range-line", onLeave);
     return () => {
       map.off("mousemove", onMove);
+      map.off("click", "query-range-fill", onClick);
       map.off("mouseleave", "query-range-fill", onLeave);
       map.off("mouseleave", "query-range-line", onLeave);
       popup.remove();
     };
-  }, [mapRef, loaded]);
+  }, [mapRef, loaded, setActiveRangeQuery]);
 
   useEffect(() => {
     const map = mapRef.current;

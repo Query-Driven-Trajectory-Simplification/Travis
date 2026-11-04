@@ -24,6 +24,8 @@ type MapContextValue = {
   loading: string[];
   track: <T>(what: string, promise: Promise<T>) => Promise<T>;
   loadSource: (what: string, sourceId: string, url: string) => void;
+  activeRangeQuery: number | null;
+  setActiveRangeQuery: (query: number | null) => void;
 };
 
 const MapContext = createContext<MapContextValue | null>(null);
@@ -32,6 +34,7 @@ export function MapProvider({ children }: { children: ReactNode }) {
   const mapRef = useRef<Map | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState<string[]>([]);
+  const [activeRangeQuery, setActiveRangeQuery] = useState<number | null>(null);
 
   const track = useCallback(
     <T,>(what: string, promise: Promise<T>): Promise<T> => {
@@ -86,8 +89,17 @@ export function MapProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ mapRef, loaded, setLoaded, loading, track, loadSource }),
-    [loaded, loading, track, loadSource],
+    () => ({
+      mapRef,
+      loaded,
+      setLoaded,
+      loading,
+      track,
+      loadSource,
+      activeRangeQuery,
+      setActiveRangeQuery,
+    }),
+    [loaded, loading, track, loadSource, activeRangeQuery],
   );
   return <MapContext.Provider value={value}>{children}</MapContext.Provider>;
 }

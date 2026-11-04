@@ -17,6 +17,11 @@ export const TRACK_COLOR = "#e4e4e7";
 export const RAW_COLOR = "#f59e0b";
 export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
 export const QUERY_RANGE_COLOR = "#fb923c";
+export const RANGE_HIT_COLOR = "#38bdf8";
+export const RANGE_HIT_GRADIENT =
+  "linear-gradient(to right, hsl(190, 85%, 62%), hsl(300, 85%, 62%), hsl(60, 85%, 62%))";
+export const rangeHitColor = (index: number, count: number) =>
+  `hsl(${Math.round(190 + (index * 230) / Math.max(1, count - 1)) % 360}, 85%, 62%)`;
 export const KNN_QUERY_COLOR = "#facc15";
 export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
 // rank 0 is the query; neighbours fade from 1 (nearest) to 0.4 (5th)

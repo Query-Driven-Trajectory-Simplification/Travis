@@ -16,10 +16,13 @@ import {
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
+  RANGE_HIT_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
 export const TRACK_HOVER = "original-hover";
+export const RANGE_HITS = "range-hits";
+export const RANGE_HITS_FILTERED = "range-hits-filtered";
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -188,6 +191,35 @@ function addRestOfTrackLayers(map: Map) {
   });
 
   addOriginalLayers(map);
+
+  const hitWidth: ExpressionSpecification = [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    8,
+    1.5,
+    12,
+    2.5,
+    16,
+    4,
+  ];
+  map.addLayer({
+    id: RANGE_HITS,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
+  });
+  map.addLayer({
+    id: RANGE_HITS_FILTERED,
+    type: "line",
+    source: "filtered",
+    filter: NONE,
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
+  });
 
   map.addSource("query-range", {
     type: "geojson",

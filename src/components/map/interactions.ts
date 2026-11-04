@@ -1,12 +1,23 @@
 import { Popup, type Map } from "maplibre-gl";
 import { HOVER_HIGHLIGHT, NONE, onlyId } from "@/components/map/constants";
-import { TRACK_HOVER, TRACK_LINE } from "@/components/map/layers";
+import {
+  RANGE_HITS,
+  RANGE_HITS_FILTERED,
+  TRACK_HOVER,
+  TRACK_LINE,
+} from "@/components/map/layers";
 
-const TRACK_LAYERS = [TRACK_LINE, "filtered-line", "filtered-points"];
+const TRACK_LAYERS = [
+  RANGE_HITS,
+  RANGE_HITS_FILTERED,
+  TRACK_LINE,
+  "filtered-line",
+  "filtered-points",
+];
 
 export function bindTrackInteractions(
   map: Map,
-  onSelect: (id: number) => void,
+  getOnSelect: () => ((id: number) => void) | null,
 ) {
   const popup = new Popup({
     closeButton: false,
@@ -39,7 +50,8 @@ export function bindTrackInteractions(
     if (HOVER_HIGHLIGHT) {
       map.setFilter(TRACK_HOVER, id === null ? NONE : onlyId(id));
     }
-    map.getCanvas().style.cursor = id === null ? "" : "pointer";
+    map.getCanvas().style.cursor =
+      id === null || !getOnSelect() ? "" : "pointer";
     if (id === null) popup.remove();
   };
 
@@ -53,6 +65,7 @@ export function bindTrackInteractions(
 
   map.on("click", (event) => {
     const id = idAt(event.point);
-    if (id !== null) onSelect(id);
+    const onSelect = getOnSelect();
+    if (id !== null && onSelect) onSelect(id);
   });
 }

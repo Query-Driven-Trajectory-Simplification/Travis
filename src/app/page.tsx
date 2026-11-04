@@ -74,7 +74,7 @@ export default async function Home({
   if (!hasRaw) view.raw = false;
   const analysis = activeAnalysis(view);
   const week = trajectoryWeek(view);
-  const sel = parseSel(params.sel);
+  const sel = analysis === "range" ? null : parseSel(params.sel);
   const selected = sel === null ? null : await getSummary(view, sel);
   const selectedTracks = selected
     ? await getSelectedTracks(view, selected.id)
