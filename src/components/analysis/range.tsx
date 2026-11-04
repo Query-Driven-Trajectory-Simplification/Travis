@@ -169,7 +169,7 @@ export function RangeCard() {
                   change({ trajectoryWeekOnly: checked === true })
                 }
               />
-              Only draw trajectories from this week
+              Only draw trajectories these queries found
             </label>
           )}
         </div>

@@ -6,6 +6,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { formatDay, type QueryWeek } from "@/lib/queries";
 
+const DAY = 24 * 60 * 60;
+
 export function WeekSlider({
   weeks,
   week,
@@ -55,7 +57,7 @@ export function WeekSlider({
             </Button>
             <div className="flex-1 text-center text-xs tabular-nums">
               <div className="font-medium">
-                {formatDay(shown.start)} – {formatDay(shown.end)}
+                {formatDay(shown.start)} – {formatDay(shown.end - DAY)}
               </div>
               <div className="text-muted-foreground">
                 Week {position + 1} of {weeks.length}
