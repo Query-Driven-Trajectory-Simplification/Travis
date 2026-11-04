@@ -180,7 +180,6 @@ function addRestOfTrackLayers(map: Map) {
     id: "query-heatmap-fill",
     type: "fill",
     source: "query-heatmap",
-    filter: ["!", ["has", "week"]],
     layout: { visibility: "none" },
     paint: {
       "fill-color": heatmapColor({ min: 1, max: 1 }),
