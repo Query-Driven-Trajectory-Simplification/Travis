@@ -1,20 +1,28 @@
-import { formatNumber } from "./utils";
-
 export type LngLat = [lon: number, lat: number];
 
 export const DATASET = process.env.NEXT_PUBLIC_DATASET ?? "geolife";
 
-export type Rate = string | null;
-
 export const RAW_DATASET = `${DATASET}_raw`;
 export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 
-export type Version = "data" | "original";
+export type TrajectoryDataset = string;
+export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
+
+export const SIMPLIFIED = /^([A-Za-z0-9-]+)_(\d+(?:\.\d+)?)pct$/;
+
+export function splitDataset(
+  dataset: TrajectoryDataset,
+): { method: string; rate: string } | null {
+  const match = SIMPLIFIED.exec(dataset);
+  return match ? { method: match[1], rate: match[2] } : null;
+}
+
+export function datasetLabel(dataset: TrajectoryDataset) {
+  const parts = splitDataset(dataset);
+  return parts ? `${parts.method} · ${parts.rate}%` : "Original";
+}
 
 export type View = {
-  show: boolean;
-  rate: Rate;
-  original: boolean;
   raw: boolean;
   basemap: boolean;
   queryHeatmap: boolean;
@@ -22,33 +30,44 @@ export type View = {
   queryRange: boolean;
   queryRangeWeek: number | null;
   queryKnn: boolean;
+  trajectoryDataset: TrajectoryDataset;
+  trajectoryDisplay: TrajectoryDisplay;
+  trajectoryWeekOnly: boolean;
   // null = the first query, "all" = one dot per query
   knnQuery: number | "all" | null;
-  panelCompression: boolean;
-  panelStats: boolean;
-  panelTrajectories: boolean;
 };
 
-export const shownVersions = ({ show, rate, original }: View): Version[] =>
-  rate === null
-    ? original
-      ? ["original"]
-      : []
-    : [
-        ...(show ? (["data"] as const) : []),
-        ...(original ? (["original"] as const) : []),
-      ];
+export type Analysis = "overview" | "knn" | "range" | "heatmap";
 
-export const tableVersion = (view: View): Version =>
-  shownVersions(view)[0] ?? "original";
+export const activeAnalysis = (view: View): Analysis =>
+  view.queryKnn
+    ? "knn"
+    : view.queryRange
+      ? "range"
+      : view.queryHeatmap
+        ? "heatmap"
+        : "overview";
 
-export const formatRate = (rate: Rate) =>
-  rate === null ? "original only" : `${formatNumber(Number(rate) * 100, 2)}%`;
+export const trajectoryWeek = (view: View): number | null => {
+  if (!view.trajectoryWeekOnly) return null;
+  const analysis = activeAnalysis(view);
+  if (analysis === "range") return view.queryRangeWeek;
+  if (analysis === "heatmap") return view.queryHeatmapWeek;
+  return null;
+};
 
-export const fileName = (version: Version, rate: Rate) =>
-  version === "original" || rate === null ? "original" : rate;
-export const tilesUrl = (version: Version, rate: Rate) =>
-  `pmtiles:///tiles/${DATASET}/${fileName(version, rate)}.pmtiles`;
+export const analysisPatch = (analysis: Analysis): Partial<View> => ({
+  queryKnn: analysis === "knn",
+  queryRange: analysis === "range",
+  queryHeatmap: analysis === "heatmap",
+});
+
+export const datasetPatch = (dataset: TrajectoryDataset): Partial<View> => ({
+  trajectoryDataset: dataset,
+  knnQuery: null,
+});
+
+export const tilesUrl = () => `pmtiles:///tiles/${DATASET}/original.pmtiles`;
 
 export type TrajectoryRow = {
   id: number;
@@ -62,9 +81,6 @@ export type TrajectoryRow = {
 
 export function parseView(
   params: {
-    v?: string;
-    cr?: string;
-    og?: string;
     raw?: string;
     bg?: string;
     qh?: string;
@@ -73,17 +89,13 @@ export function parseView(
     qrw?: string;
     qk?: string;
     qkq?: string;
-    pc?: string;
-    ps?: string;
-    pt?: string;
+    td?: string;
+    dp?: string;
+    tw?: string;
   },
-  rates: string[],
+  datasets: TrajectoryDataset[],
 ): View {
-  const rate = rates.find((r) => r === params.cr) ?? rates[0] ?? null;
   return {
-    show: params.v !== "0",
-    rate,
-    original: rate === null ? params.og !== "0" : params.og === "1",
     raw: params.raw === "1",
     basemap: params.bg !== "0",
     queryHeatmap: params.qh === "1",
@@ -91,22 +103,27 @@ export function parseView(
     queryRange: params.qr === "1",
     queryRangeWeek: parseIndex(params.qrw),
     queryKnn: params.qk === "1",
+    trajectoryDataset:
+      params.td !== undefined && datasets.includes(params.td)
+        ? params.td
+        : "original",
+    trajectoryDisplay: parseTrajectoryDisplay(params.dp),
+    trajectoryWeekOnly: params.tw === "1",
     knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
-    panelCompression: params.pc === "1",
-    panelStats: params.ps === "1",
-    panelTrajectories: params.pt === "1",
   };
 }
 
 const parseIndex = (param: string | undefined) =>
   param !== undefined && /^\d+$/.test(param) ? Number(param) : null;
 
+const parseTrajectoryDisplay = (
+  value: string | undefined,
+): TrajectoryDisplay =>
+  value === "none" || value === "points" || value === "both" ? value : "routes";
+
 export function setViewParams(
   params: URLSearchParams,
   {
-    show,
-    rate,
-    original,
     raw,
     basemap,
     queryHeatmap,
@@ -114,21 +131,12 @@ export function setViewParams(
     queryRange,
     queryRangeWeek,
     queryKnn,
+    trajectoryDataset,
+    trajectoryDisplay,
+    trajectoryWeekOnly,
     knnQuery,
-    panelCompression,
-    panelStats,
-    panelTrajectories,
   }: View,
 ) {
-  if (!show) params.set("v", "0");
-  else params.delete("v");
-  if (rate !== null) params.set("cr", rate);
-  else params.delete("cr");
-  if (rate === null) {
-    if (original) params.delete("og");
-    else params.set("og", "0");
-  } else if (original) params.set("og", "1");
-  else params.delete("og");
   if (raw) params.set("raw", "1");
   else params.delete("raw");
   if (!basemap) params.set("bg", "0");
@@ -143,12 +151,13 @@ export function setViewParams(
   else params.delete("qrw");
   if (queryKnn) params.set("qk", "1");
   else params.delete("qk");
+  if (trajectoryDataset !== "original") params.set("td", trajectoryDataset);
+  else params.delete("td");
+  if (trajectoryDisplay !== "routes") params.set("dp", trajectoryDisplay);
+  else params.delete("dp");
+  if (trajectoryWeekOnly) params.set("tw", "1");
+  else params.delete("tw");
   if (knnQuery !== null) params.set("qkq", String(knnQuery));
   else params.delete("qkq");
-  if (panelCompression) params.set("pc", "1");
-  else params.delete("pc");
-  if (panelStats) params.set("ps", "1");
-  else params.delete("ps");
-  if (panelTrajectories) params.set("pt", "1");
-  else params.delete("pt");
+  for (const old of ["v", "knd", "rd", "ps", "pt"]) params.delete(old);
 }

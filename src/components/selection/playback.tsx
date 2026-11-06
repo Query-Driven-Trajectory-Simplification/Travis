@@ -3,10 +3,11 @@
 import type { GeoJSONSource } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
 import type { SelectedTracks, TrackPoint } from "@/lib/tracks";
 import { formatDuration } from "@/lib/utils";
-import { VERSION_COLORS } from "./constants";
-import { useMapContext } from "./map-context";
+import { TRACK_COLOR } from "@/components/map/constants";
+import { useMapContext } from "@/components/map/map-context";
 
 const PLAYBACK_MS = 20_000;
 
@@ -30,7 +31,7 @@ function positionAt(track: TrackPoint[], time: number): [number, number] {
 
 export function Playback({ tracks }: { tracks: SelectedTracks }) {
   const { mapRef, loaded } = useMapContext();
-  const timeline = tracks[0].points;
+  const timeline = tracks;
   const start = timeline[0][2];
   const duration = timeline[timeline.length - 1][2] - start;
   const [elapsed, setElapsed] = useState(0);
@@ -65,11 +66,13 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
     const time = start + elapsed;
     map.getSource<GeoJSONSource>("playback")?.setData({
       type: "FeatureCollection",
-      features: tracks.map(({ version, points }) => ({
-        type: "Feature",
-        properties: { color: VERSION_COLORS[version] },
-        geometry: { type: "Point", coordinates: positionAt(points, time) },
-      })),
+      features: [
+        {
+          type: "Feature",
+          properties: { color: TRACK_COLOR },
+          geometry: { type: "Point", coordinates: positionAt(tracks, time) },
+        },
+      ],
     });
   }, [mapRef, loaded, tracks, start, elapsed]);
 
@@ -91,15 +94,17 @@ export function Playback({ tracks }: { tracks: SelectedTracks }) {
 
   return (
     <div className="flex items-center gap-3">
-      <button
+      <Button
         type="button"
         onClick={togglePlaying}
         disabled={duration === 0}
         aria-label={playing ? "Pause" : "Play"}
-        className="w-16 rounded-md border px-2 py-1 hover:bg-muted"
+        variant="outline"
+        size="sm"
+        className="w-16"
       >
         {playing ? "Pause" : "Play"}
-      </button>
+      </Button>
       <Slider
         min={0}
         max={duration}

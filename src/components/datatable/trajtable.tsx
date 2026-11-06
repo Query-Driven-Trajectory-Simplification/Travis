@@ -8,12 +8,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  formatRate,
-  setViewParams,
-  tableVersion,
-  type View,
-} from "@/lib/dataset";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { LinkPending } from "@/components/datatable/link-pending";
+import { setViewParams } from "@/lib/dataset";
 import {
   keptShare,
   type SortDir,
@@ -23,21 +21,14 @@ import {
 } from "@/lib/summaries";
 import { cn, formatDuration, formatNumber } from "@/lib/utils";
 
-function tableLabel(view: View) {
-  const version = tableVersion(view);
-  if (version === "original") return "original trajectories";
-  return `trajectories, compressed to ${formatRate(view.rate)}`;
-}
-
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
-
 const formatShare = (share: number) => `${formatNumber(share * 100, 1)}%`;
 
 type ViewState = Pick<
   SummaryPage,
   "view" | "sel" | "page" | "q" | "sort" | "dir"
 >;
+
+type RowContext = { averageKept: number; showKept: boolean };
 
 function hrefFor({ view, sel, page, q, sort, dir }: ViewState): string {
   const params = new URLSearchParams();
@@ -214,13 +205,13 @@ function SearchForm({ state }: { state: ViewState }) {
           <circle cx="7" cy="7" r="4.5" />
           <path d="m10.5 10.5 3 3" strokeLinecap="round" />
         </svg>
-        <input
+        <Input
           type="search"
           name="q"
           defaultValue={state.q}
           placeholder="Search by ID, e.g. 12"
           aria-label="Search by trajectory ID"
-          className="h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="pr-3 pl-8"
         />
       </div>
       {[
@@ -228,12 +219,9 @@ function SearchForm({ state }: { state: ViewState }) {
       ].map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button
-        type="submit"
-        className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-      >
+      <Button type="submit" size="sm">
         Search
-      </button>
+      </Button>
       {state.q && (
         <Link
           href={hrefFor({ ...state, q: "", page: 1 })}
@@ -247,13 +235,47 @@ function SearchForm({ state }: { state: ViewState }) {
   );
 }
 
+function KeptCell({ share, average }: { share: number; average: number }) {
+  const relative = average === 0 ? 0 : share / average - 1;
+  const reach = Math.min(Math.abs(relative), 1) * 50;
+  return (
+    <div className="inline-flex items-center gap-3">
+      <span
+        aria-hidden
+        className="relative hidden h-1.5 w-14 rounded-full bg-muted sm:block"
+      >
+        <span className="absolute inset-y-[-2px] left-1/2 w-px bg-muted-foreground/60" />
+        <span
+          className={cn(
+            "absolute inset-y-0 rounded-full",
+            relative >= 0
+              ? "left-1/2 bg-primary/80"
+              : "right-1/2 bg-primary/40",
+          )}
+          style={{ width: `${reach}%` }}
+        />
+      </span>
+      <span className="w-14">
+        <span className="block">{formatShare(share)}</span>
+        <span className="block text-xs text-muted-foreground">
+          {Math.round(Math.abs(relative) * 100) === 0
+            ? "= avg"
+            : `${relative > 0 ? "+" : "−"}${formatNumber(Math.abs(relative) * 100, 0)}% vs avg`}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function SummaryRow({
   row,
   state,
+  context,
   pinned = false,
 }: {
   row: SummaryRow;
   state: ViewState;
+  context: RowContext;
   pinned?: boolean;
 }) {
   const share = keptShare(row);
@@ -275,6 +297,7 @@ function SummaryRow({
         >
           <span className="text-muted-foreground">#</span>
           {row.id}
+          <LinkPending />
         </Link>
         {pinned && (
           <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium tracking-wide text-primary uppercase">
@@ -285,23 +308,11 @@ function SummaryRow({
       <TableCell className="px-3 text-right tabular-nums">
         {formatNumber(row.points)}
       </TableCell>
-      <TableCell className="px-3 text-right tabular-nums">
-        <div className="inline-flex items-center gap-2">
-          <span
-            className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted sm:block"
-            aria-hidden
-          >
-            <span
-              className="block h-full rounded-full bg-primary/70"
-              style={{ width: `${Math.min(share, 1) * 100}%` }}
-            />
-          </span>
-          <span className="w-12">{formatShare(share)}</span>
-        </div>
-        <div className="text-xs text-muted-foreground">
-          of {formatNumber(row.originalPoints)}
-        </div>
-      </TableCell>
+      {context.showKept && (
+        <TableCell className="px-3 text-right tabular-nums">
+          <KeptCell share={share} average={context.averageKept} />
+        </TableCell>
+      )}
       <TableCell className="px-3 text-right tabular-nums">
         {formatDuration(row.seconds)}
       </TableCell>
@@ -321,28 +332,29 @@ export function TrajTable({
   dir,
   sel,
   view,
+  averageKept,
 }: SummaryPage) {
   const state: ViewState = { view, sel, page, q, sort, dir };
+  const showKept = view.trajectoryDataset !== "original";
+  const context: RowContext = { averageKept, showKept };
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
 
   return (
-    <div className="w-full rounded-xl border bg-card p-5 text-card-foreground shadow-sm">
+    <section className="w-full rounded-xl border bg-card p-4 text-card-foreground">
       <header>
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold tracking-tight">Trajectories</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-            {formatNumber(total)}
-          </span>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {capitalize(tableLabel(view))} · Click a row to select it on the map
+        <h2 className="text-sm font-semibold">Trajectories</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Click a row to show it on the map and replay it.
+          {showKept && (
+            <> On average {formatShare(averageKept)} of points are kept.</>
+          )}
         </p>
       </header>
 
-      <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 mb-3 flex flex-wrap items-center justify-between gap-3">
         <SearchForm state={state} />
-        <p className="text-sm text-muted-foreground" aria-live="polite">
+        <p className="text-xs text-muted-foreground" aria-live="polite">
           {total === 0 ? (
             "No results"
           ) : (
@@ -372,12 +384,14 @@ export function TrajTable({
                 state={state}
                 align="right"
               />
-              <SortHead
-                label="Kept"
-                column="kept"
-                state={state}
-                align="right"
-              />
+              {showKept && (
+                <SortHead
+                  label="Kept"
+                  column="kept"
+                  state={state}
+                  align="right"
+                />
+              )}
               <SortHead
                 label="Duration"
                 column="seconds"
@@ -388,19 +402,29 @@ export function TrajTable({
           </TableHeader>
 
           <TableBody>
-            {pinned && <SummaryRow row={pinned} state={state} pinned />}
+            {pinned && (
+              <SummaryRow row={pinned} state={state} context={context} pinned />
+            )}
             {rows.map((row) => (
-              <SummaryRow key={row.id} row={row} state={state} />
+              <SummaryRow
+                key={row.id}
+                row={row}
+                state={state}
+                context={context}
+              />
             ))}
             {rows.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-12 text-center">
+                <TableCell
+                  colSpan={showKept ? 4 : 3}
+                  className="py-12 text-center"
+                >
                   <p className="font-medium">No trajectories found</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {q ? (
                       <>Nothing matches &quot;{q}&quot;. Try another ID.</>
                     ) : (
-                      "This file has no rows."
+                      "There are no trajectories in this dataset."
                     )}
                   </p>
                 </TableCell>
@@ -411,17 +435,10 @@ export function TrajTable({
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm text-muted-foreground">
-            Page{" "}
-            <span className="font-medium text-foreground tabular-nums">
-              {formatNumber(page)}
-            </span>{" "}
-            of <span className="tabular-nums">{formatNumber(totalPages)}</span>
-          </span>
+        <div className="mt-4 flex justify-center">
           <Pagination state={state} totalPages={totalPages} />
         </div>
       )}
-    </div>
+    </section>
   );
 }

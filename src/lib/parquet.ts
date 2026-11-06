@@ -1,31 +1,26 @@
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
-import { readdir } from "fs/promises";
 import path from "node:path";
-import { DATASET } from "./dataset";
+import { DATASET, SIMPLIFIED } from "./dataset";
+import { BACKEND_DATA_DIR } from "./backend-data";
 
 const dir = (folder: string) =>
   path.join(process.cwd(), "public", "data", "parquet", folder);
-const DIR = dir(DATASET);
-
-export const parquetFile = (name: string, folder = DATASET) =>
-  path.join(dir(folder), `${name}.parquet`);
+export const parquetFile = (name: string, folder = DATASET) => {
+  if (name === "original" && folder === DATASET) {
+    return (
+      process.env.BACKEND_ORIGINAL_PARQUET ??
+      path.join(dir(folder), "original.parquet")
+    );
+  }
+  if (SIMPLIFIED.test(name)) {
+    return path.join(BACKEND_DATA_DIR, `trajectories_${name}.parquet`);
+  }
+  return path.join(dir(folder), `${name}.parquet`);
+};
 
 let connection: Promise<DuckDBConnection> | null = null;
 
 export async function query(sql: string, values: (string | number)[]) {
   connection ??= DuckDBInstance.create().then((db) => db.connect());
   return (await (await connection).runAndReadAll(sql, values)).getRowsJS();
-}
-
-export async function listRates(): Promise<string[]> {
-  const files = await readdir(DIR).catch((error) => {
-    throw new Error(`Could not read ${DIR}. Put the .parquet files there.`, {
-      cause: error,
-    });
-  });
-  return files
-    .filter((file) => file.endsWith(".parquet"))
-    .map((file) => file.slice(0, -".parquet".length))
-    .filter((name) => name !== "original" && !Number.isNaN(Number(name)))
-    .sort((a, b) => Number(a) - Number(b));
 }

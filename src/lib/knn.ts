@@ -1,15 +1,7 @@
 import { readFile } from "fs/promises";
-import path from "node:path";
-import type { LngLat, TrajectoryRow, View } from "./dataset";
+import type { TrajectoryDataset, LngLat, TrajectoryRow, View } from "./dataset";
 import { loadAllSummaries } from "./summaries";
-
-const FILE = path.join(
-  process.cwd(),
-  "public",
-  "data",
-  "queries",
-  "knn_queries.json",
-);
+import { backendDataFile } from "./backend-data";
 
 // rank 0 is the query itself, 1 is its nearest neighbour
 export type KnnTrajectory = Pick<
@@ -18,6 +10,7 @@ export type KnnTrajectory = Pick<
 > & { rank: number };
 
 export type Knn = {
+  dataset: TrajectoryDataset;
   queries: { id: number; start: LngLat }[];
   active: {
     id: number;
@@ -26,13 +19,31 @@ export type Knn = {
   } | null;
 };
 
+type KnnQuery = { id: number; neighbours: number[] };
+
 export async function getKnn(view: View): Promise<Knn | null> {
   if (!view.queryKnn) return null;
-  const file = await readFile(FILE, "utf8").catch(() => null);
+  const fileName =
+    view.trajectoryDataset === "original"
+      ? "knn_queries.json"
+      : `knn_${view.trajectoryDataset}.json`;
+  const file = await readFile(backendDataFile(fileName), "utf8").catch(
+    () => null,
+  );
   if (file === null) return null;
-  const { queries } = JSON.parse(file) as {
-    queries: { id: number; neighbours: number[] }[];
+  const parsed = JSON.parse(file) as {
+    queries?: KnnQuery[];
+    [key: string]: KnnQuery[] | KnnQuery | undefined;
   };
+  const queries: KnnQuery[] = Array.isArray(parsed.queries)
+    ? parsed.queries
+    : Object.values(parsed).filter(
+        (value): value is KnnQuery =>
+          !!value &&
+          !Array.isArray(value) &&
+          typeof value.id === "number" &&
+          Array.isArray(value.neighbours),
+      );
   const rows = await loadAllSummaries("original");
 
   const choice =
@@ -46,6 +57,7 @@ export async function getKnn(view: View): Promise<Knn | null> {
     : [];
 
   return {
+    dataset: view.trajectoryDataset,
     queries: queries.flatMap(({ id }) =>
       rows[id] ? [{ id, start: rows[id].start }] : [],
     ),

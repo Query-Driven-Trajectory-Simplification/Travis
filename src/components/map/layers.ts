@@ -3,10 +3,10 @@ import type {
   ExpressionSpecification,
   Map,
 } from "maplibre-gl";
-import { RAW_TILES, tilesUrl, type Version } from "@/lib/dataset";
+import { RAW_TILES, tilesUrl } from "@/lib/dataset";
 import type { CellRange } from "@/lib/queries";
 import {
-  VERSION_COLORS,
+  TRACK_COLOR,
   END_COLOR,
   HOVER_COLOR,
   NONE,
@@ -16,9 +16,13 @@ import {
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
-} from "./constants";
+  RANGE_HIT_COLOR,
+} from "@/components/map/constants";
 
-export const VERSIONS: Version[] = ["original", "data"];
+export const TRACK_LINE = "original-line";
+export const TRACK_HOVER = "original-hover";
+export const RANGE_HITS = "range-hits";
+export const RANGE_HITS_FILTERED = "range-hits-filtered";
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -49,20 +53,20 @@ const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
   4,
 ];
 
-function addVersionLayers(map: Map, version: Version) {
-  map.addSource(version, {
+function addOriginalLayers(map: Map) {
+  map.addSource("original", {
     type: "vector",
-    url: tilesUrl(version, null),
+    url: tilesUrl(),
   });
 
   map.addLayer({
-    id: `${version}-line`,
+    id: TRACK_LINE,
     type: "line",
-    source: version,
+    source: "original",
     "source-layer": "tracks",
     layout: { "line-join": "round", "line-cap": "round" },
     paint: {
-      "line-color": VERSION_COLORS[version],
+      "line-color": TRACK_COLOR,
       "line-width": [
         "interpolate",
         ["linear"],
@@ -79,9 +83,9 @@ function addVersionLayers(map: Map, version: Version) {
   });
 
   map.addLayer({
-    id: `${version}-hover`,
+    id: TRACK_HOVER,
     type: "line",
-    source: version,
+    source: "original",
     "source-layer": "tracks",
     filter: NONE,
     layout: { "line-join": "round", "line-cap": "round" },
@@ -92,13 +96,18 @@ function addVersionLayers(map: Map, version: Version) {
   });
 }
 
-export function addTrackLayers(map: Map) {
+export function addTrackLayers(map: Map, { raw }: { raw: boolean }) {
   for (const layer of map.getStyle().layers) {
     if (layer.type === "symbol") {
       map.setLayoutProperty(layer.id, "visibility", "none");
     }
   }
 
+  if (raw) addRawLayer(map);
+  addRestOfTrackLayers(map);
+}
+
+function addRawLayer(map: Map) {
   map.addSource("raw", { type: "vector", url: RAW_TILES });
   map.addLayer({
     id: "raw-line",
@@ -122,16 +131,58 @@ export function addTrackLayers(map: Map) {
       "line-opacity": 0.6,
     },
   });
+}
 
+function addRestOfTrackLayers(map: Map) {
   map.addSource("query-heatmap", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
+  });
+  map.addSource("filtered", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addSource("filtered-points", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "filtered-points",
+    type: "circle",
+    source: "filtered-points",
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": TRACK_COLOR,
+      "circle-radius": POINT_RADIUS,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-width": 1,
+    },
+  });
+  map.addLayer({
+    id: "filtered-line",
+    type: "line",
+    source: "filtered",
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: {
+      "line-color": TRACK_COLOR,
+      "line-width": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.6,
+        12,
+        1.2,
+        16,
+        2.5,
+      ],
+      "line-opacity": 0.8,
+    },
   });
   map.addLayer({
     id: "query-heatmap-fill",
     type: "fill",
     source: "query-heatmap",
-    filter: ["!", ["has", "week"]],
     layout: { visibility: "none" },
     paint: {
       "fill-color": heatmapColor({ min: 1, max: 1 }),
@@ -139,7 +190,36 @@ export function addTrackLayers(map: Map) {
     },
   });
 
-  for (const version of VERSIONS) addVersionLayers(map, version);
+  addOriginalLayers(map);
+
+  const hitWidth: ExpressionSpecification = [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    8,
+    1.5,
+    12,
+    2.5,
+    16,
+    4,
+  ];
+  map.addLayer({
+    id: RANGE_HITS,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
+  });
+  map.addLayer({
+    id: RANGE_HITS_FILTERED,
+    type: "line",
+    source: "filtered",
+    filter: NONE,
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
+  });
 
   map.addSource("query-range", {
     type: "geojson",
@@ -150,7 +230,7 @@ export function addTrackLayers(map: Map) {
     type: "fill",
     source: "query-range",
     layout: { visibility: "none" },
-    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.06 },
+    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.015 },
   });
   map.addLayer({
     id: "query-range-line",
@@ -159,8 +239,20 @@ export function addTrackLayers(map: Map) {
     layout: { visibility: "none" },
     paint: {
       "line-color": QUERY_RANGE_COLOR,
-      "line-width": 1.2,
-      "line-opacity": 0.8,
+      "line-width": 1,
+      "line-opacity": 0.35,
+    },
+  });
+  map.addLayer({
+    id: "query-range-active",
+    type: "line",
+    source: "query-range",
+    filter: NONE,
+    layout: { visibility: "none" },
+    paint: {
+      "line-color": QUERY_RANGE_COLOR,
+      "line-width": 3,
+      "line-opacity": 1,
     },
   });
 

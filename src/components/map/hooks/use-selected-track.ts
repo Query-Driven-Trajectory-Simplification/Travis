@@ -1,8 +1,8 @@
 import type { GeoJSONSource, Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
-import { shownVersions, type TrajectoryRow, type View } from "@/lib/dataset";
+import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
-import { VERSION_COLORS } from "./constants";
+import { TRACK_COLOR } from "@/components/map/constants";
 
 const point = (coordinates: number[], properties: Record<string, string>) => ({
   type: "Feature" as const,
@@ -18,12 +18,11 @@ export function useSelectedTrack(
   view: View,
   rawEnds: number[][] | null,
 ) {
-  const shown = shownVersions(view).join(",");
   const { raw } = view;
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    const ends = shown ? (tracks?.[0].points ?? []) : [];
+    const ends = tracks ?? [];
     map.getSource<GeoJSONSource>("selected")?.setData({
       type: "FeatureCollection",
       features: [
@@ -33,11 +32,7 @@ export function useSelectedTrack(
               point(rawEnds[1], { endpoint: "end", raw: "1" }),
             ]
           : []),
-        ...(tracks ?? [])
-          .filter(({ version }) => shown.split(",").includes(version))
-          .flatMap(({ version, points }) =>
-            points.map((p) => point(p, { color: VERSION_COLORS[version] })),
-          ),
+        ...ends.map((p) => point(p, { color: TRACK_COLOR })),
         ...(ends.length > 0
           ? [
               point(ends[0], { endpoint: "start" }),
@@ -46,7 +41,7 @@ export function useSelectedTrack(
           : []),
       ],
     });
-  }, [mapRef, loaded, tracks, shown, raw, rawEnds]);
+  }, [mapRef, loaded, tracks, raw, rawEnds]);
 
   const fittedIdRef = useRef<number | null>(null);
 

@@ -1,22 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useView } from "@/components/view-context";
+import { useView } from "@/components/view/view-context";
+import { activeAnalysis, analysisPatch, type Analysis } from "@/lib/dataset";
 import { cn } from "@/lib/utils";
-
-type NavItem = {
-  id: string;
-  label: string;
-  // the View flag this button toggles; the query cards share theirs with the map layer
-  key:
-    | "panelCompression"
-    | "panelStats"
-    | "panelTrajectories"
-    | "queryKnn"
-    | "queryRange"
-    | "queryHeatmap";
-  icon: ReactNode;
-};
 
 const iconProps = {
   width: 20,
@@ -27,35 +14,17 @@ const iconProps = {
   strokeWidth: 1.75,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
+  "aria-hidden": true,
 };
 
-const NAV_ITEMS: NavItem[] = [
+const ANALYSES: {
+  id: Analysis;
+  label: string;
+  icon: ReactNode;
+}[] = [
   {
-    id: "compression",
-    label: "Compression rate",
-    key: "panelCompression",
-    icon: (
-      <svg {...iconProps}>
-        <path d="M12 3v6M9 6l3 3 3-3" />
-        <path d="M12 21v-6M9 18l3-3 3 3" />
-        <path d="M4 12h16" />
-      </svg>
-    ),
-  },
-  {
-    id: "stats",
-    label: "Stats",
-    key: "panelStats",
-    icon: (
-      <svg {...iconProps}>
-        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-      </svg>
-    ),
-  },
-  {
-    id: "trajectories",
-    label: "Trajectories",
-    key: "panelTrajectories",
+    id: "overview",
+    label: "Overview",
     icon: (
       <svg {...iconProps}>
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -64,9 +33,8 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    id: "kNN",
+    id: "knn",
     label: "kNN",
-    key: "queryKnn",
     icon: (
       <svg {...iconProps}>
         <circle cx="12" cy="12" r="2.5" fill="currentColor" />
@@ -80,7 +48,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "range",
     label: "Range",
-    key: "queryRange",
     icon: (
       <svg {...iconProps}>
         <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
@@ -91,7 +58,6 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "heatmap",
     label: "Heatmap",
-    key: "queryHeatmap",
     icon: (
       <svg {...iconProps} stroke="none" fill="currentColor">
         <rect x="3" y="3" width="5" height="5" rx="1" fillOpacity="0.25" />
@@ -109,13 +75,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const Logo = () => (
-  <svg
-    width="36"
-    height="36"
-    viewBox="0 0 32 32"
-    fill="none"
-    aria-label="Travis"
-  >
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" role="img">
+    <title>Travis</title>
     <rect width="32" height="32" rx="8" className="fill-sidebar-primary" />
     <path
       fill="white"
@@ -124,64 +85,41 @@ const Logo = () => (
   </svg>
 );
 
-const NavLink = ({
-  item,
-  active,
-  onToggle,
-}: {
-  item: NavItem;
-  active: boolean;
-  onToggle: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    aria-label={item.label}
-    aria-pressed={active}
-    className={cn(
-      "group relative flex size-10 items-center justify-center rounded-lg transition-colors",
-      "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-      active && "bg-sidebar-accent text-sidebar-foreground",
-    )}
-  >
-    <span
-      className={cn(
-        "absolute -left-3 h-5 w-0.5 rounded-r-full bg-sidebar-primary transition-opacity",
-        active ? "opacity-100" : "opacity-0",
-      )}
-    />
-    {item.icon}
-    <span
-      className={cn(
-        "pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium",
-        "bg-popover text-popover-foreground shadow-md ring-1 ring-sidebar-border",
-        "-translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100",
-      )}
-    >
-      {item.label}
-    </span>
-  </button>
-);
-
 export const Sidebar = () => {
   const { view, change } = useView();
+  const active = activeAnalysis(view);
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex w-16 flex-col items-center border-r border-sidebar-border bg-sidebar py-4">
-      <div className="mb-6 flex items-center justify-center">
+    <aside className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center border-t border-sidebar-border bg-sidebar px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-18 lg:flex-col lg:border-t-0 lg:border-r lg:px-0 lg:py-4">
+      <div className="mb-6 hidden lg:block">
         <Logo />
       </div>
-
-      <nav className="flex flex-1 flex-col items-center gap-1">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.id}
-            item={item}
-            active={view[item.key]}
-            onToggle={() => change({ [item.key]: !view[item.key] })}
-          />
-        ))}
+      <nav
+        aria-label="Analysis"
+        className="flex flex-1 items-center justify-around gap-1 lg:flex-none lg:flex-col"
+      >
+        {ANALYSES.map((item) => {
+          const current = item.id === active;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={current ? "page" : undefined}
+              onClick={() => change(analysisPatch(item.id))}
+              className={cn(
+                "flex w-15 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                current
+                  ? "bg-sidebar-accent text-sidebar-foreground"
+                  : "text-sidebar-foreground/55 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              )}
+            >
+              <span className={cn(current && "text-sidebar-primary")}>
+                {item.icon}
+              </span>
+              {item.label}
+            </button>
+          );
+        })}
       </nav>
     </aside>
   );

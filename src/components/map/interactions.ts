@@ -1,13 +1,23 @@
 import { Popup, type Map } from "maplibre-gl";
-import { HOVER_HIGHLIGHT, NONE, onlyId } from "./constants";
-import { VERSIONS } from "./layers";
+import { HOVER_HIGHLIGHT, NONE, onlyId } from "@/components/map/constants";
+import {
+  RANGE_HITS,
+  RANGE_HITS_FILTERED,
+  TRACK_HOVER,
+  TRACK_LINE,
+} from "@/components/map/layers";
 
-const LINE_LAYERS = VERSIONS.map((version) => `${version}-line`);
-const HOVER_LAYERS = VERSIONS.map((version) => `${version}-hover`);
+const TRACK_LAYERS = [
+  RANGE_HITS,
+  RANGE_HITS_FILTERED,
+  TRACK_LINE,
+  "filtered-line",
+  "filtered-points",
+];
 
 export function bindTrackInteractions(
   map: Map,
-  onSelect: (id: number) => void,
+  getOnSelect: () => ((id: number) => void) | null,
 ) {
   const popup = new Popup({
     closeButton: false,
@@ -18,14 +28,19 @@ export function bindTrackInteractions(
 
   const idAt = (point: { x: number; y: number }) => {
     const pad = 4;
-    const feature = map.queryRenderedFeatures(
+    const layers = TRACK_LAYERS.filter(
+      (id) =>
+        map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none",
+    );
+    if (layers.length === 0) return null;
+    const properties = map.queryRenderedFeatures(
       [
         [point.x - pad, point.y - pad],
         [point.x + pad, point.y + pad],
       ],
-      { layers: LINE_LAYERS },
-    )[0];
-    const id = feature?.properties?.id;
+      { layers },
+    )[0]?.properties;
+    const id = properties?.id ?? properties?.trajectory_id;
     return id === undefined ? null : Number(id);
   };
 
@@ -33,15 +48,14 @@ export function bindTrackInteractions(
     if (id === hoveredId) return;
     hoveredId = id;
     if (HOVER_HIGHLIGHT) {
-      for (const layer of HOVER_LAYERS)
-        map.setFilter(layer, id === null ? NONE : onlyId(id));
+      map.setFilter(TRACK_HOVER, id === null ? NONE : onlyId(id));
     }
-    map.getCanvas().style.cursor = id === null ? "" : "pointer";
+    map.getCanvas().style.cursor =
+      id === null || !getOnSelect() ? "" : "pointer";
     if (id === null) popup.remove();
   };
 
   map.on("mousemove", (event) => {
-    if (!map.getLayer("original-line")) return;
     const id = idAt(event.point);
     setHover(id);
     if (id !== null) popup.setLngLat(event.lngLat).setText(`#${id}`).addTo(map);
@@ -50,8 +64,8 @@ export function bindTrackInteractions(
   map.on("mouseout", () => setHover(null));
 
   map.on("click", (event) => {
-    if (!map.getLayer("original-line")) return;
     const id = idAt(event.point);
-    if (id !== null) onSelect(id);
+    const onSelect = getOnSelect();
+    if (id !== null && onSelect) onSelect(id);
   });
 }
