@@ -12,15 +12,18 @@ function LayerToggle({
   label,
   checked,
   disabled = false,
+  title,
   onChange,
 }: {
   label: string;
   checked: boolean;
   disabled?: boolean;
+  title?: string;
   onChange: (checked: boolean) => void;
 }) {
   return (
     <label
+      title={title}
       className={cn(
         "flex items-center gap-2 text-xs",
         disabled
@@ -135,7 +138,13 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         />
         <LayerToggle
           label="Points"
-          checked={showPoints}
+          checked={showPoints && method !== "original"}
+          disabled={method === "original"}
+          title={
+            method === "original"
+              ? "Points only show for a simplified dataset. The original data is too large to draw as points."
+              : undefined
+          }
           onChange={(checked) => setDisplay(showRoutes, checked)}
         />
         <LayerToggle
@@ -143,11 +152,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           checked={view.raw}
           disabled={!rawAvailable}
           onChange={(checked) => change({ raw: checked })}
-        />
-        <LayerToggle
-          label="Basemap"
-          checked={view.basemap}
-          onChange={(checked) => change({ basemap: checked })}
         />
       </div>
       {!rawAvailable && (
@@ -157,12 +161,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             bun run import:geolife
           </code>{" "}
           to add it.
-        </p>
-      )}
-      {showPoints && method === "original" && (
-        <p className="-mt-1 text-xs text-muted-foreground">
-          Points only show for RDP or SED. The original data is too large to
-          draw as points.
         </p>
       )}
 

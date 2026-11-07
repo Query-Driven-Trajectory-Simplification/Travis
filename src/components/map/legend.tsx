@@ -5,6 +5,7 @@ import { useView } from "@/components/view/view-context";
 import { activeAnalysis, datasetLabel } from "@/lib/dataset";
 import {
   END_COLOR,
+  KNN_LOST_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
@@ -71,6 +72,13 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
               swatch="line"
               label="Nearest neighbours"
             />
+            {view.trajectoryDataset !== "original" && (
+              <Item
+                color={KNN_LOST_COLOR}
+                swatch="line"
+                label="Lost · neighbour on Original only"
+              />
+            )}
           </>
         )}
         {analysis === "range" && (

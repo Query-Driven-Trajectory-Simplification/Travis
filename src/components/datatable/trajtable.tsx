@@ -345,7 +345,7 @@ export function TrajTable({
       <header>
         <h2 className="text-sm font-semibold">Trajectories</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Click a row to show it on the map and replay it.
+          Click a row to show it on the map.
           {showKept && (
             <> On average {formatShare(averageKept)} of points are kept.</>
           )}

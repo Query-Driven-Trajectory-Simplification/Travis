@@ -13,12 +13,21 @@ import { knnOpacity, NONE, onlyId } from "@/components/map/constants";
 import { heatmapColor } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
 import { useSetView } from "@/components/view/use-selection";
+import { useSelect } from "@/components/view/view-context";
 
 const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
 const RANGE_LAYERS = ["query-range-fill", "query-range-line"];
 const RANGE_ACTIVE = "query-range-active";
-const KNN_LAYERS = ["knn-neighbours", "knn-query", "knn-hover", "knn-points"];
+const KNN_ROUTE_LAYERS = ["knn-query", "knn-hover"];
+// Layers whose trajectories can be hovered and clicked on the map
+const KNN_PICKABLE = [
+  "knn-query",
+  "knn-neighbours",
+  "knn-neighbours-simplified",
+  "knn-lost",
+  "knn-track-points",
+];
 
 export function useQueries(
   mapRef: RefObject<Map | null>,
@@ -32,16 +41,27 @@ export function useQueries(
     queryRange,
     queryRangeWeek,
     trajectoryDataset,
+    trajectoryDisplay,
     queryKnn,
   } = view;
+  const showRoutes =
+    trajectoryDisplay === "routes" || trajectoryDisplay === "both";
+  const showPoints =
+    trajectoryDisplay === "points" || trajectoryDisplay === "both";
   const heatmapUrl = useRef<string | null>(null);
-  const { track, loadSource, setActiveRangeQuery } = useMapContext();
+  const { track, loadSource, setActiveRangeQuery, hoveredKnn, setHoveredKnn } =
+    useMapContext();
+  const select = useSelect();
   const fittedKnn = useRef<number | null>(null);
   const setView = useSetView();
   const viewRef = useRef(view);
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
+  const knnRef = useRef(knn);
+  useEffect(() => {
+    knnRef.current = knn;
+  }, [knn]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -193,29 +213,83 @@ export function useQueries(
     const map = mapRef.current;
     if (!map || !loaded) return;
     const shown = queryKnn ? knn : null;
-    for (const id of KNN_LAYERS) {
-      map.setLayoutProperty(id, "visibility", visibility(shown !== null));
+    for (const id of KNN_ROUTE_LAYERS) {
+      map.setLayoutProperty(
+        id,
+        "visibility",
+        visibility(shown !== null && showRoutes),
+      );
     }
-    const [query, ...neighbours] = shown?.active?.trajectories ?? [];
-    map.setFilter("knn-query", query ? onlyId(query.id) : NONE);
-    map.setFilter("knn-hover", NONE);
-    map.setFilter("knn-neighbours", [
+    // Neighbours come from the simplified routes when a method is picked
+    const simplified = trajectoryDataset !== "original";
+    map.setLayoutProperty(
+      "knn-neighbours",
+      "visibility",
+      visibility(shown !== null && showRoutes && !simplified),
+    );
+    map.setLayoutProperty(
+      "knn-neighbours-simplified",
+      "visibility",
+      visibility(shown !== null && showRoutes && simplified),
+    );
+    map.setLayoutProperty(
+      "knn-lost",
+      "visibility",
+      visibility(shown !== null && trajectoryDisplay !== "none"),
+    );
+    map.setFilter("knn-lost", [
       "in",
       ["get", "id"],
-      ["literal", neighbours.map(({ id }) => id)],
+      ["literal", (shown?.active?.lost ?? []).map(({ id }) => id)],
     ]);
-    map.setPaintProperty(
-      "knn-neighbours",
-      "line-opacity",
-      neighbours.length > 0
-        ? ([
-            "match",
-            ["get", "id"],
-            ...neighbours.flatMap(({ id, rank }) => [id, knnOpacity(rank)]),
-            1,
-          ] as unknown as ExpressionSpecification)
-        : 1,
+    map.setLayoutProperty(
+      "knn-track-points",
+      "visibility",
+      visibility(shown !== null && showPoints),
     );
+    // The query markers stay visible, since they are how a query is picked
+    map.setLayoutProperty(
+      "knn-points",
+      "visibility",
+      visibility(shown !== null),
+    );
+    const trajectories = shown?.active?.trajectories ?? [];
+    map.getSource<GeoJSONSource>("knn-track-points")?.setData({
+      type: "FeatureCollection",
+      // Neighbours first, so the query's points are drawn on top
+      features: [...trajectories].reverse().flatMap(({ id, rank, track }) =>
+        (track ?? []).map((coordinates) => ({
+          type: "Feature" as const,
+          properties: { id, rank, opacity: knnOpacity(rank) },
+          geometry: { type: "Point" as const, coordinates },
+        })),
+      ),
+    });
+    const [query, ...neighbours] = trajectories;
+    map.setFilter("knn-query", query ? onlyId(query.id) : NONE);
+    // The original tiles call the id "id", the simplified routes "trajectory_id"
+    for (const [layer, idProperty] of [
+      ["knn-neighbours", "id"],
+      ["knn-neighbours-simplified", "trajectory_id"],
+    ] as const) {
+      map.setFilter(layer, [
+        "in",
+        ["get", idProperty],
+        ["literal", neighbours.map(({ id }) => id)],
+      ]);
+      map.setPaintProperty(
+        layer,
+        "line-opacity",
+        neighbours.length > 0
+          ? ([
+              "match",
+              ["get", idProperty],
+              ...neighbours.flatMap(({ id, rank }) => [id, knnOpacity(rank)]),
+              1,
+            ] as unknown as ExpressionSpecification)
+          : 1,
+      );
+    }
     const point = (coordinates: number[], kind: string, id: number) => ({
       type: "Feature" as const,
       properties: { kind, id },
@@ -247,7 +321,16 @@ export function useQueries(
         { padding: 60, maxZoom: 16 },
       );
     }
-  }, [mapRef, loaded, queryKnn, knn]);
+  }, [
+    mapRef,
+    loaded,
+    queryKnn,
+    knn,
+    showRoutes,
+    showPoints,
+    trajectoryDisplay,
+    trajectoryDataset,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -272,4 +355,77 @@ export function useQueries(
       map.off("mouseleave", "knn-points", onLeave);
     };
   }, [mapRef, loaded, setView]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    map.setFilter(
+      "knn-hover",
+      queryKnn && hoveredKnn !== null ? onlyId(hoveredKnn) : NONE,
+    );
+  }, [mapRef, loaded, queryKnn, hoveredKnn]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const idOf = (event: MapLayerMouseEvent) => {
+      const props = event.features?.[0]?.properties;
+      const id = props?.id ?? props?.trajectory_id;
+      return id === undefined ? null : Number(id);
+    };
+    const popup = new Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 12,
+    });
+    // Names the trajectory under the mouse, since the lines are hard to tell apart
+    const label = (id: number) => {
+      const active = knnRef.current?.active;
+      const found = active?.trajectories.find((t) => t.id === id);
+      if (found)
+        return found.rank === 0
+          ? `<strong>Query #${id}</strong>`
+          : `<strong>#${found.rank} nearest · #${id}</strong>` +
+              (found.match === false
+                ? "<br>new, not a neighbour on Original"
+                : "") +
+              (found.originalRank !== null
+                ? `<br>was #${found.originalRank} on Original`
+                : "");
+      const lost = active?.lost.find((t) => t.id === id);
+      if (lost)
+        return `<strong>#${lost.rank} on Original · #${id}</strong><br>lost, no longer found`;
+      return null;
+    };
+    const onMove = (event: MapLayerMouseEvent) => {
+      const id = idOf(event);
+      setHoveredKnn(id);
+      map.getCanvas().style.cursor = "pointer";
+      const html = id === null ? null : label(id);
+      if (html) popup.setLngLat(event.lngLat).setHTML(html).addTo(map);
+      else popup.remove();
+    };
+    const onLeave = () => {
+      popup.remove();
+      setHoveredKnn(null);
+      map.getCanvas().style.cursor = "";
+    };
+    const onClick = (event: MapLayerMouseEvent) => {
+      const id = idOf(event);
+      if (id !== null) select(id);
+    };
+    for (const layer of KNN_PICKABLE) {
+      map.on("mousemove", layer, onMove);
+      map.on("mouseleave", layer, onLeave);
+      map.on("click", layer, onClick);
+    }
+    return () => {
+      for (const layer of KNN_PICKABLE) {
+        map.off("mousemove", layer, onMove);
+        map.off("mouseleave", layer, onLeave);
+        map.off("click", layer, onClick);
+      }
+      popup.remove();
+    };
+  }, [mapRef, loaded, setHoveredKnn, select]);
 }

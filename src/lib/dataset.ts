@@ -64,7 +64,6 @@ export const analysisPatch = (analysis: Analysis): Partial<View> => ({
 
 export const datasetPatch = (dataset: TrajectoryDataset): Partial<View> => ({
   trajectoryDataset: dataset,
-  knnQuery: null,
 });
 
 export const tilesUrl = () => `pmtiles:///tiles/${DATASET}/original.pmtiles`;

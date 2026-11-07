@@ -24,6 +24,8 @@ export const rangeHitColor = (index: number, count: number) =>
   `hsl(${Math.round(190 + (index * 230) / Math.max(1, count - 1)) % 360}, 85%, 62%)`;
 export const KNN_QUERY_COLOR = "#facc15";
 export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
+// Neighbours on Original that a simplified dataset no longer finds
+export const KNN_LOST_COLOR = "#a1a1aa";
 // rank 0 is the query; neighbours fade from 1 (nearest) to 0.4 (5th)
 export const knnOpacity = (rank: number) =>
   rank === 0 ? 1 : Math.max(0.4, 1 - (rank - 1) * 0.15);

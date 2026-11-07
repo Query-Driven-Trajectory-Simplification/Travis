@@ -3,8 +3,9 @@ import path from "node:path";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
+import { BasemapToggle } from "@/components/map/basemap-toggle";
+import { SelectionBadge } from "@/components/map/selection-badge";
 import { PendingBadge, PendingDim } from "@/components/pending";
-import { SelectionPanel } from "@/components/selection/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import {
@@ -23,7 +24,7 @@ import {
 } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
-import { getKnn } from "@/lib/knn";
+import { getKnn, getKnnOverview } from "@/lib/knn";
 import { listDatasets } from "@/lib/backend-data";
 import { Stats } from "@/components/stats";
 import { KnnCard } from "@/components/analysis/knn";
@@ -85,6 +86,8 @@ export default async function Home({
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
   const knn = await getKnn(view);
+  const knnOverview =
+    analysis === "knn" ? await getKnnOverview(view, datasets) : null;
   const stats = await getStats(view);
   const summary =
     analysis === "overview"
@@ -120,6 +123,8 @@ export default async function Home({
                 }
               />
               <MapLegend hasSelection={selected !== null} />
+              <BasemapToggle />
+              {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
@@ -128,10 +133,7 @@ export default async function Home({
           </div>
           <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
             <Stats stats={stats} />
-            {selected && (
-              <SelectionPanel selected={selected} tracks={selectedTracks} />
-            )}
-            {analysis === "knn" && <KnnCard knn={knn} />}
+            {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
             {analysis === "range" && <RangeCard />}
             {analysis === "heatmap" && <HeatmapCard />}
             {summary && <TrajTable {...summary} />}

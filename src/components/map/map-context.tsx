@@ -26,6 +26,9 @@ type MapContextValue = {
   loadSource: (what: string, sourceId: string, url: string) => void;
   activeRangeQuery: number | null;
   setActiveRangeQuery: (query: number | null) => void;
+  // The kNN trajectory under the mouse, on the map or in the list
+  hoveredKnn: number | null;
+  setHoveredKnn: (id: number | null) => void;
 };
 
 const MapContext = createContext<MapContextValue | null>(null);
@@ -35,6 +38,7 @@ export function MapProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState<string[]>([]);
   const [activeRangeQuery, setActiveRangeQuery] = useState<number | null>(null);
+  const [hoveredKnn, setHoveredKnn] = useState<number | null>(null);
 
   const track = useCallback(
     <T,>(what: string, promise: Promise<T>): Promise<T> => {
@@ -98,8 +102,10 @@ export function MapProvider({ children }: { children: ReactNode }) {
       loadSource,
       activeRangeQuery,
       setActiveRangeQuery,
+      hoveredKnn,
+      setHoveredKnn,
     }),
-    [loaded, loading, track, loadSource, activeRangeQuery],
+    [loaded, loading, track, loadSource, activeRangeQuery, hoveredKnn],
   );
   return <MapContext.Provider value={value}>{children}</MapContext.Provider>;
 }

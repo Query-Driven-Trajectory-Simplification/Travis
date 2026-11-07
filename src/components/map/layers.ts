@@ -13,6 +13,7 @@ import {
   RAW_COLOR,
   START_COLOR,
   HEATMAP_COLORS,
+  KNN_LOST_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
@@ -256,6 +257,20 @@ function addRestOfTrackLayers(map: Map) {
     },
   });
 
+  map.addLayer({
+    id: "knn-lost",
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": KNN_LOST_COLOR,
+      "line-opacity": 0.8,
+      "line-dasharray": [2, 2],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 16, 3],
+    },
+  });
   for (const [id, color, width] of [
     ["knn-neighbours", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
     ["knn-query", KNN_QUERY_COLOR, [3, 7]],
@@ -282,6 +297,46 @@ function addRestOfTrackLayers(map: Map) {
       },
     });
   }
+
+  // Neighbours on a simplified dataset, drawn from its simplified routes.
+  // Kept under the query, which always comes from the original tiles.
+  map.addLayer(
+    {
+      id: "knn-neighbours-simplified",
+      type: "line",
+      source: "filtered",
+      filter: NONE,
+      layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+      paint: {
+        "line-color": KNN_NEIGHBOUR_COLOR,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 16, 4],
+      },
+    },
+    "knn-query",
+  );
+
+  map.addSource("knn-track-points", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "knn-track-points",
+    type: "circle",
+    source: "knn-track-points",
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": [
+        "case",
+        ["==", ["get", "rank"], 0],
+        KNN_QUERY_COLOR,
+        KNN_NEIGHBOUR_COLOR,
+      ],
+      "circle-opacity": ["get", "opacity"],
+      "circle-radius": POINT_RADIUS,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-width": 1,
+    },
+  });
 
   map.addSource("knn-points", {
     type: "geojson",
@@ -347,22 +402,6 @@ function addRestOfTrackLayers(map: Map) {
       "circle-radius": 7,
       "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
       "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
-    },
-  });
-
-  map.addSource("playback", {
-    type: "geojson",
-    data: { type: "FeatureCollection", features: [] },
-  });
-  map.addLayer({
-    id: "playback-dots",
-    type: "circle",
-    source: "playback",
-    paint: {
-      "circle-color": ["get", "color"],
-      "circle-radius": 7,
-      "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": 2,
     },
   });
 }
