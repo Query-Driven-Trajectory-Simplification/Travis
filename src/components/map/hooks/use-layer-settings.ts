@@ -72,12 +72,14 @@ export function useApplyLayerSettings(
   const showPoints =
     trajectoryDisplay === "points" || trajectoryDisplay === "both";
 
+  // Range queries draw their matches on the simplified routes even with Routes off
+  const needRoutes = showRoutes || view.queryRange;
   useEffect(() => {
-    if (!loaded || trajectoryDataset === "original" || !showRoutes) return;
+    if (!loaded || trajectoryDataset === "original" || !needRoutes) return;
     if (routesLoaded.current === trajectoryDataset) return;
     routesLoaded.current = trajectoryDataset;
     loadSource("routes", "filtered", routesUrl(trajectoryDataset));
-  }, [loaded, trajectoryDataset, showRoutes, loadSource]);
+  }, [loaded, trajectoryDataset, needRoutes, loadSource]);
 
   const routesKey =
     !queryKnn && showRoutes ? `routes:${trajectoryDataset}` : null;

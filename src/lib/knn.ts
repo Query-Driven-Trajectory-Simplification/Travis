@@ -26,11 +26,6 @@ export type KnnTrajectory = Pick<
   match: boolean | null;
   // A matching neighbour's rank on Original, when it differs from its rank here
   originalRank: number | null;
-  // Discrete Fréchet distance to the query in metres, the measure the backend
-  // ranks neighbours by: on the original route, and on the chosen dataset's
-  // route (null on Original). null for the query, or when the route is too long.
-  distance: number | null;
-  simplifiedDistance: number | null;
 };
 
 export type Knn = {
@@ -110,18 +105,16 @@ export async function getKnn(view: View): Promise<Knn | null> {
     ? withRows(truth.neighbours, 1).filter(({ id }) => !foundIds.has(id))
     : [];
   const ids = [...trajectories, ...lost].map(({ id }) => id);
-  const originalTracks = await loadTracks("original", ids);
+  // Original points are only needed to draw them
+  const originalTracks = showPoints
+    ? await loadTracks("original", ids)
+    : new Map<number, LngLat[]>();
   const datasetTracks = simplified
     ? await loadTracks(view.trajectoryDataset, ids)
     : originalTracks;
   // Query trajectories aren't in a simplified dataset, so they fall back to Original
   const shownTrack = (id: number) =>
     datasetTracks.get(id) ?? originalTracks.get(id) ?? null;
-  const queryTrack = query ? originalTracks.get(query.id) : undefined;
-  const distanceTo = (id: number, track: LngLat[] | null, dataset: string) =>
-    query && queryTrack && track && id !== query.id
-      ? frechetMetres(query.id, queryTrack, id, track, dataset)
-      : null;
 
   const toKnn = async (
     { id, points, start, end, startTime, rank }: (typeof trajectories)[number],
@@ -137,10 +130,6 @@ export async function getKnn(view: View): Promise<Knn | null> {
     track: draw && showPoints ? shownTrack(id) : null,
     match,
     originalRank: null,
-    distance: distanceTo(id, originalTracks.get(id) ?? null, "original"),
-    simplifiedDistance: simplified
-      ? distanceTo(id, shownTrack(id), view.trajectoryDataset)
-      : null,
   });
   const all = [...trajectories, ...lost];
 
@@ -201,55 +190,6 @@ async function loadTracks(
     [parquetFile(dataset), `[${ids.join(",")}]`],
   )) as [number, LngLat[]][];
   return new Map(rows);
-}
-
-// Distances for long routes cost too much to work out on every page load
-const MAX_FRECHET_CELLS = 40_000_000;
-const frechetCache = new Map<string, number | null>();
-
-function frechetMetres(
-  queryId: number,
-  query: LngLat[],
-  id: number,
-  track: LngLat[],
-  dataset: string,
-): number | null {
-  const key = `${queryId}:${id}:${dataset}`;
-  if (frechetCache.has(key)) return frechetCache.get(key)!;
-  const result =
-    query.length * track.length > MAX_FRECHET_CELLS
-      ? null
-      : discreteFrechet(query, track);
-  if (frechetCache.size > 10_000) frechetCache.clear();
-  frechetCache.set(key, result);
-  return result;
-}
-
-// Discrete Fréchet distance in metres, on a flat projection around the query
-function discreteFrechet(a: LngLat[], b: LngLat[]): number {
-  const metres = (Math.PI / 180) * 6_371_000;
-  const scale = Math.cos((a[0][1] * Math.PI) / 180);
-  const ax = a.map(([lon]) => lon * metres * scale);
-  const ay = a.map(([, lat]) => lat * metres);
-  const bx = b.map(([lon]) => lon * metres * scale);
-  const by = b.map(([, lat]) => lat * metres);
-  const dist = (i: number, j: number) =>
-    Math.hypot(ax[i] - bx[j], ay[i] - by[j]);
-
-  let prev = new Float64Array(b.length);
-  let curr = new Float64Array(b.length);
-  for (let j = 0; j < b.length; j++)
-    prev[j] = Math.max(j > 0 ? prev[j - 1] : 0, dist(0, j));
-  for (let i = 1; i < a.length; i++) {
-    curr[0] = Math.max(prev[0], dist(i, 0));
-    for (let j = 1; j < b.length; j++)
-      curr[j] = Math.max(
-        Math.min(prev[j], prev[j - 1], curr[j - 1]),
-        dist(i, j),
-      );
-    [prev, curr] = [curr, prev];
-  }
-  return prev[b.length - 1];
 }
 
 // How a simplified dataset's kNN answers compare to Original over every query

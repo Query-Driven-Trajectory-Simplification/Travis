@@ -5,6 +5,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
 import {
+  activeAnalysis,
   alphaLabel,
   datasetPatch,
   DEFAULT_ALPHA,
@@ -94,6 +95,8 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
     );
   };
 
+  // kNN only draws the query and its neighbours, so their original points are fine
+  const pointsBlocked = method === "original" && activeAnalysis(view) !== "knn";
   const showRoutes =
     view.trajectoryDisplay === "routes" || view.trajectoryDisplay === "both";
   const showPoints =
@@ -195,11 +198,11 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         />
         <LayerToggle
           label="Points"
-          checked={showPoints && method !== "original"}
-          disabled={method === "original"}
+          checked={showPoints && !pointsBlocked}
+          disabled={pointsBlocked}
           title={
-            method === "original"
-              ? "Points only show for a simplified dataset. The original data is too large to draw as points."
+            pointsBlocked
+              ? "On Original, points only show in Nearest neighbours. All of the original data is too large to draw as points."
               : undefined
           }
           onChange={(checked) => setDisplay(showRoutes, checked)}

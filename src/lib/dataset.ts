@@ -28,6 +28,13 @@ export function joinDataset({ method, rate, alpha }: DatasetParts) {
   return `${method}_${rate}pct${alpha === DEFAULT_ALPHA ? "" : `_a${alpha}`}`;
 }
 
+// One simplified dataset's score against Original, for the score tables. Higher is better.
+export type DatasetScore = DatasetParts & {
+  dataset: TrajectoryDataset;
+  value: number;
+  title?: string;
+};
+
 export const alphaLabel = (alpha: string) => `α ${alpha}`;
 
 export function datasetLabel(dataset: TrajectoryDataset) {

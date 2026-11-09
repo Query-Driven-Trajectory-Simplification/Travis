@@ -20,7 +20,7 @@ export function SelectionBadge({ selected }: { selected: TrajectoryRow }) {
         type="button"
         onClick={() => select(null)}
         aria-label="Clear selection"
-        title="Clear selection"
+        title="Clear selection (Esc)"
         className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <X className="size-3.5" aria-hidden />

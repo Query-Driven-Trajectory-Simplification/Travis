@@ -9,7 +9,12 @@ import {
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
-  RANGE_HIT_GRADIENT,
+  RANGE_HALF_COLOR,
+  RANGE_KEPT_COLOR,
+  RANGE_LOST_COLOR,
+  RANGE_EXTRA_COLOR,
+  RANGE_HIT_COLOR,
+  RANGE_LOST_LINE_COLOR,
   RAW_COLOR,
   START_COLOR,
   TRACK_COLOR,
@@ -81,16 +86,45 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
             )}
           </>
         )}
-        {analysis === "range" && (
-          <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
-        )}
+        {analysis === "range" &&
+          (view.queryRangeWeek !== null ? (
+            <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
+          ) : view.trajectoryDataset === "original" ? (
+            <Item color={QUERY_RANGE_COLOR} swatch="dot" label="Query" />
+          ) : (
+            <Item
+              color={`linear-gradient(to right, ${RANGE_LOST_COLOR}, ${RANGE_HALF_COLOR}, ${RANGE_KEPT_COLOR})`}
+              swatch="line"
+              label="Query · share of Original's matches kept, 0 → 1"
+            />
+          ))}
         {analysis === "range" && activeRangeQuery !== null && (
           <Item
-            color={RANGE_HIT_GRADIENT}
+            color={RANGE_HIT_COLOR}
             swatch="line"
-            label={`Matches of query #${activeRangeQuery}`}
+            label={
+              view.trajectoryDataset === "original"
+                ? `Matches of query #${activeRangeQuery}`
+                : `Kept · matches of query #${activeRangeQuery}`
+            }
           />
         )}
+        {analysis === "range" &&
+          activeRangeQuery !== null &&
+          view.trajectoryDataset !== "original" && (
+            <>
+              <Item
+                color={`repeating-linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 0 3px, transparent 3px 5px)`}
+                swatch="line"
+                label="Lost · match on Original only"
+              />
+              <Item
+                color={RANGE_EXTRA_COLOR}
+                swatch="line"
+                label="New · not a match on Original"
+              />
+            </>
+          )}
         {view.raw && <Item color={RAW_COLOR} swatch="line" label="Raw GPS" />}
         {(hasSelection || analysis === "knn") && (
           <>

@@ -9,8 +9,16 @@ import { useEffect, useRef, type RefObject } from "react";
 import { datasetLabel, type View } from "@/lib/dataset";
 import type { Knn } from "@/lib/knn";
 import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
-import { knnOpacity, NONE, onlyId } from "@/components/map/constants";
-import { heatmapColor } from "@/components/map/layers";
+import {
+  knnOpacity,
+  NONE,
+  onlyId,
+  QUERY_RANGE_COLOR,
+  RANGE_HALF_COLOR,
+  RANGE_KEPT_COLOR,
+  RANGE_LOST_COLOR,
+} from "@/components/map/constants";
+import { heatmapColor, RANGE_POINTS } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
 import { useSetView } from "@/components/view/use-selection";
 import { useSelect } from "@/components/view/view-context";
@@ -19,6 +27,18 @@ const visibility = (visible: boolean) => (visible ? "visible" : "none");
 
 const RANGE_LAYERS = ["query-range-fill", "query-range-line"];
 const RANGE_ACTIVE = "query-range-active";
+
+// Centre of a range query's box
+function centreOf(feature: GeoJSON.Feature): [number, number] {
+  const ring =
+    feature.geometry.type === "Polygon" ? feature.geometry.coordinates[0] : [];
+  const lons = ring.map(([lon]) => lon);
+  const lats = ring.map(([, lat]) => lat);
+  return [
+    (Math.min(...lons) + Math.max(...lons)) / 2,
+    (Math.min(...lats) + Math.max(...lats)) / 2,
+  ];
+}
 const KNN_ROUTE_LAYERS = ["knn-query", "knn-hover"];
 // Layers whose trajectories can be hovered and clicked on the map
 const KNN_PICKABLE = [
@@ -96,14 +116,38 @@ export function useQueries(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    for (const id of [...RANGE_LAYERS, RANGE_ACTIVE]) {
-      map.setLayoutProperty(id, "visibility", visibility(queryRange));
-    }
+    map.setLayoutProperty(RANGE_ACTIVE, "visibility", visibility(queryRange));
     if (!queryRange) return;
     track("query regions", fetchRange(trajectoryDataset))
-      .then(({ data }) =>
-        map.getSource<GeoJSONSource>("query-range")?.setData(data),
-      )
+      .then(({ data }) => {
+        // The id lists stay out: copying them to the map's worker is slow
+        const slim = data.features.map((feature) => {
+          const { query, week, original, selected, kept } =
+            feature.properties ?? {};
+          return {
+            ...feature,
+            properties: { query, week, original, selected, kept },
+          };
+        });
+        map.getSource<GeoJSONSource>("query-range")?.setData({
+          type: "FeatureCollection",
+          features: slim,
+        });
+        map.getSource<GeoJSONSource>(RANGE_POINTS)?.setData({
+          type: "FeatureCollection",
+          // Least kept last, so those dots are drawn on top
+          features: slim
+            .map((feature) => ({
+              type: "Feature" as const,
+              properties: feature.properties,
+              geometry: {
+                type: "Point" as const,
+                coordinates: centreOf(feature),
+              },
+            }))
+            .sort((a, b) => b.properties.kept - a.properties.kept),
+        });
+      })
       .catch((error) =>
         console.error("Couldn't load the range queries", error),
       );
@@ -112,27 +156,43 @@ export function useQueries(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
+    // One week shows its boxes; all weeks shows a dot per query
+    const oneWeek = queryRangeWeek !== null;
     for (const id of RANGE_LAYERS) {
+      map.setLayoutProperty(
+        id,
+        "visibility",
+        visibility(queryRange && oneWeek),
+      );
       map.setFilter(
         id,
-        queryRangeWeek === null
-          ? null
-          : ["==", ["get", "week"], queryRangeWeek],
+        oneWeek ? ["==", ["get", "week"], queryRangeWeek] : NONE,
       );
     }
-    const oneWeek = queryRangeWeek !== null;
-    map.setPaintProperty(
-      "query-range-fill",
-      "fill-opacity",
-      oneWeek ? 0.08 : 0.015,
+    map.setLayoutProperty(
+      RANGE_POINTS,
+      "visibility",
+      visibility(queryRange && !oneWeek),
     );
+    // On Original every query keeps everything, so the dots get one colour
     map.setPaintProperty(
-      "query-range-line",
-      "line-opacity",
-      oneWeek ? 0.9 : 0.35,
+      RANGE_POINTS,
+      "circle-color",
+      trajectoryDataset === "original"
+        ? QUERY_RANGE_COLOR
+        : ([
+            "interpolate",
+            ["linear"],
+            ["get", "kept"],
+            0,
+            RANGE_LOST_COLOR,
+            0.5,
+            RANGE_HALF_COLOR,
+            1,
+            RANGE_KEPT_COLOR,
+          ] as ExpressionSpecification),
     );
-    map.setPaintProperty("query-range-line", "line-width", oneWeek ? 2 : 1);
-  }, [mapRef, loaded, queryRangeWeek]);
+  }, [mapRef, loaded, queryRange, queryRangeWeek, trajectoryDataset]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -146,7 +206,7 @@ export function useQueries(
     const onMove = (event: MapLayerMouseEvent) => {
       const feature = viewRef.current.queryRange
         ? map.queryRenderedFeatures(event.point, {
-            layers: ["query-range-fill", "query-range-line"],
+            layers: [RANGE_POINTS, "query-range-fill", "query-range-line"],
           })[0]
         : undefined;
       if (!feature) {
@@ -159,19 +219,9 @@ export function useQueries(
       }
       hovering = true;
       const properties = feature.properties ?? {};
-      const idsLength = (value: unknown) => {
-        if (Array.isArray(value)) return value.length;
-        if (typeof value !== "string") return 0;
-        try {
-          const parsed = JSON.parse(value);
-          return Array.isArray(parsed) ? parsed.length : 0;
-        } catch {
-          return 0;
-        }
-      };
-      const original = idsLength(properties.originalIds);
-      const selected = idsLength(properties.ids) || original;
-      const kept = original === 0 ? 100 : (selected / original) * 100;
+      const original = Number(properties.original ?? 0);
+      const selected = Number(properties.selected ?? 0);
+      const kept = Number(properties.kept ?? 1) * 100;
       const title = `<strong>Range query #${Number(properties.query)}</strong>`;
       popup
         .setLngLat(event.lngLat)
@@ -181,7 +231,7 @@ export function useQueries(
             : `${title}` +
                 `<br>Original: ${original.toLocaleString()}` +
                 `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${selected.toLocaleString()}` +
-                `<br>Kept: ${kept.toFixed(1)}%`,
+                `<br>Kept: ${kept.toFixed(1)}% of Original's`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";
@@ -197,14 +247,18 @@ export function useQueries(
       setActiveRangeQuery(Number(query));
     };
     map.on("mousemove", onMove);
-    map.on("click", "query-range-fill", onClick);
+    for (const layer of ["query-range-fill", RANGE_POINTS])
+      map.on("click", layer, onClick);
     map.on("mouseleave", "query-range-fill", onLeave);
     map.on("mouseleave", "query-range-line", onLeave);
+    map.on("mouseleave", RANGE_POINTS, onLeave);
     return () => {
       map.off("mousemove", onMove);
-      map.off("click", "query-range-fill", onClick);
+      for (const layer of ["query-range-fill", RANGE_POINTS])
+        map.off("click", layer, onClick);
       map.off("mouseleave", "query-range-fill", onLeave);
       map.off("mouseleave", "query-range-line", onLeave);
+      map.off("mouseleave", RANGE_POINTS, onLeave);
       popup.remove();
     };
   }, [mapRef, loaded, setActiveRangeQuery]);

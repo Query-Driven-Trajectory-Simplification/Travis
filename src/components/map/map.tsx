@@ -13,6 +13,7 @@ import { useMap } from "@/components/map/hooks/use-map";
 import { useQueries } from "@/components/map/hooks/use-queries";
 import { useSelectedTrack } from "@/components/map/hooks/use-selected-track";
 import { useRawPieces } from "@/components/map/hooks/use-raw-pieces";
+import { useDeselect } from "@/components/map/hooks/use-deselect";
 
 export default function MapView({
   view,
@@ -49,6 +50,7 @@ export default function MapView({
   useRawPieces(mapRef, loaded, rawPieces, selected?.id ?? null);
   useBasemap(mapRef, loaded, view.basemap);
   useQueries(mapRef, loaded, view, knn);
+  useDeselect(selected);
 
   return (
     <div className="relative h-full w-full">

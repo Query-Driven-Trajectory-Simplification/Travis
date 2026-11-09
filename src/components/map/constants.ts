@@ -18,10 +18,15 @@ export const RAW_COLOR = "#f59e0b";
 export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
 export const QUERY_RANGE_COLOR = "#fb923c";
 export const RANGE_HIT_COLOR = "#38bdf8";
-export const RANGE_HIT_GRADIENT =
-  "linear-gradient(to right, hsl(190, 85%, 62%), hsl(300, 85%, 62%), hsl(60, 85%, 62%))";
-export const rangeHitColor = (index: number, count: number) =>
-  `hsl(${Math.round(190 + (index * 230) / Math.max(1, count - 1)) % 360}, 85%, 62%)`;
+// Range query dots across all weeks, by the share of Original's matches kept
+export const RANGE_LOST_COLOR = "#ef4444";
+export const RANGE_HALF_COLOR = "#facc15";
+export const RANGE_KEPT_COLOR = "#22c55e";
+// A range match on Original that the simplified dataset loses. Lighter than
+// KNN_LOST_COLOR, so it stands out over the kept (blue) routes.
+export const RANGE_LOST_LINE_COLOR = "#e4e4e7";
+// A simplified dataset's range match that Original doesn't have
+export const RANGE_EXTRA_COLOR = "#f59e0b";
 export const KNN_QUERY_COLOR = "#facc15";
 export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
 // Neighbours on Original that a simplified dataset no longer finds

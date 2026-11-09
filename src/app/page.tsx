@@ -25,6 +25,7 @@ import {
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn, getKnnOverview } from "@/lib/knn";
+import { getRangeOverview } from "@/lib/range";
 import { listDatasets } from "@/lib/backend-data";
 import { Stats } from "@/components/stats";
 import { KnnCard } from "@/components/analysis/knn";
@@ -88,6 +89,8 @@ export default async function Home({
   const knn = await getKnn(view);
   const knnOverview =
     analysis === "knn" ? await getKnnOverview(view, datasets) : null;
+  const rangeOverview =
+    analysis === "range" ? await getRangeOverview(view, datasets) : null;
   const stats = await getStats(view);
   const summary =
     analysis === "overview"
@@ -134,7 +137,7 @@ export default async function Home({
           <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
             <Stats stats={stats} />
             {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
-            {analysis === "range" && <RangeCard />}
+            {analysis === "range" && <RangeCard overview={rangeOverview} />}
             {analysis === "heatmap" && <HeatmapCard />}
             {summary && <TrajTable {...summary} />}
           </PendingDim>

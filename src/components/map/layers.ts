@@ -14,6 +14,7 @@ import {
   START_COLOR,
   HEATMAP_COLORS,
   KNN_LOST_COLOR,
+  RANGE_LOST_LINE_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
@@ -24,6 +25,8 @@ export const TRACK_LINE = "original-line";
 export const TRACK_HOVER = "original-hover";
 export const RANGE_HITS = "range-hits";
 export const RANGE_HITS_FILTERED = "range-hits-filtered";
+export const RANGE_POINTS = "query-range-points";
+export const RANGE_LOST = "range-lost";
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -221,6 +224,22 @@ function addRestOfTrackLayers(map: Map) {
     layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
     paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
   });
+  // Matches on Original that the simplified dataset no longer finds. Above
+  // the kept ones, since they often share the same roads.
+  map.addLayer({
+    id: RANGE_LOST,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": RANGE_LOST_LINE_COLOR,
+      "line-opacity": 0.95,
+      "line-dasharray": [2, 1.5],
+      "line-width": hitWidth,
+    },
+  });
 
   map.addSource("query-range", {
     type: "geojson",
@@ -231,7 +250,8 @@ function addRestOfTrackLayers(map: Map) {
     type: "fill",
     source: "query-range",
     layout: { visibility: "none" },
-    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.015 },
+    // Boxes only show for one week at a time
+    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.08 },
   });
   map.addLayer({
     id: "query-range-line",
@@ -240,8 +260,35 @@ function addRestOfTrackLayers(map: Map) {
     layout: { visibility: "none" },
     paint: {
       "line-color": QUERY_RANGE_COLOR,
-      "line-width": 1,
-      "line-opacity": 0.35,
+      "line-width": 2,
+      "line-opacity": 0.9,
+    },
+  });
+  // All weeks at once: one dot per query at its box's centre, since 20,000
+  // overlapping boxes are unreadable. Coloured by how much is kept.
+  map.addSource(RANGE_POINTS, {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: RANGE_POINTS,
+    type: "circle",
+    source: RANGE_POINTS,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": QUERY_RANGE_COLOR,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        1.5,
+        12,
+        3.5,
+        16,
+        6,
+      ],
+      "circle-opacity": 0.85,
     },
   });
   map.addLayer({
