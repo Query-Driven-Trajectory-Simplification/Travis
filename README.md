@@ -42,7 +42,10 @@ bun run tiles:build geolife
 ```
 
 This creates `public/tiles/geolife/original.pmtiles` with one line per
-trajectory in layer `tracks`. The selected trajectory's points are drawn from
+trajectory in layer `tracks`. When `BACKEND_ORIGINAL_PARQUET` is set in
+`.env.local`, the tiles are made straight from that file, so the map's
+trajectory ids match the backend output. Run it again after the backend
+regenerates `geolife.parquet`, then restart `bun dev`. The selected trajectory's points are drawn from
 the parquet, not the tiles.
 
 ### Raw data

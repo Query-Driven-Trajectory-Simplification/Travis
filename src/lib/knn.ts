@@ -257,6 +257,7 @@ export type KnnScore = {
   dataset: TrajectoryDataset;
   method: string;
   rate: string;
+  alpha: string;
   // Neighbours per query that are also neighbours on Original, on average
   mean: number;
   // Share of queries that keep all their neighbours

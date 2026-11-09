@@ -14,7 +14,7 @@ import { useSelect, useView } from "@/components/view/view-context";
 import type { Knn, KnnOverview, KnnTrajectory } from "@/lib/knn";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
-import { datasetLabel } from "@/lib/dataset";
+import { alphaLabel, datasetLabel, DEFAULT_ALPHA } from "@/lib/dataset";
 import { formatDay } from "@/lib/queries";
 import { formatNumber } from "@/lib/utils";
 import { useMemo, useState } from "react";
@@ -343,7 +343,19 @@ function KnnScores({
   current: string;
   pick: (dataset: string) => void;
 }) {
-  const methods = [...new Set(scores.map(({ method }) => method))];
+  // One row per method and allocation alpha, the default alpha first
+  const rows = [
+    ...new Map(
+      [...scores]
+        .sort(
+          (a, b) =>
+            a.method.localeCompare(b.method) ||
+            Number(b.alpha) - Number(a.alpha),
+        )
+        .map(({ method, alpha }) => [`${method}|${alpha}`, { method, alpha }]),
+    ).values(),
+  ];
+  const hasAlphas = rows.some(({ alpha }) => alpha !== DEFAULT_ALPHA);
   const rates = [...new Set(scores.map(({ rate }) => rate))].sort(
     (a, b) => Number(a) - Number(b),
   );
@@ -375,12 +387,21 @@ function KnnScores({
           </tr>
         </thead>
         <tbody>
-          {methods.map((method) => (
-            <tr key={method}>
-              <td className="py-0.5 pr-2">{method}</td>
+          {rows.map(({ method, alpha }) => (
+            <tr key={`${method}|${alpha}`}>
+              <td className="py-0.5 pr-2 whitespace-nowrap">
+                {method}
+                {hasAlphas && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    {alphaLabel(alpha)}
+                  </span>
+                )}
+              </td>
               {rates.map((rate) => {
                 const score = scores.find(
-                  (s) => s.method === method && s.rate === rate,
+                  (s) =>
+                    s.method === method && s.rate === rate && s.alpha === alpha,
                 );
                 if (!score) return <td key={rate} />;
                 const active = score.dataset === current;

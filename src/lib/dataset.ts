@@ -8,18 +8,35 @@ export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 export type TrajectoryDataset = string;
 export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
 
-export const SIMPLIFIED = /^([A-Za-z0-9-]+)_(\d+(?:\.\d+)?)pct$/;
+// e.g. RDP_0.5pct or RDP_0.5pct_a0.25. The backend splits each trajectory's
+// point budget by size^alpha, and leaves the suffix off for the default alpha of 1.
+export const SIMPLIFIED =
+  /^([A-Za-z0-9-]+)_(\d+(?:\.\d+)?)pct(?:_a(\d+(?:\.\d+)?))?$/;
 
-export function splitDataset(
-  dataset: TrajectoryDataset,
-): { method: string; rate: string } | null {
+export const DEFAULT_ALPHA = "1";
+
+export type DatasetParts = { method: string; rate: string; alpha: string };
+
+export function splitDataset(dataset: TrajectoryDataset): DatasetParts | null {
   const match = SIMPLIFIED.exec(dataset);
-  return match ? { method: match[1], rate: match[2] } : null;
+  return match
+    ? { method: match[1], rate: match[2], alpha: match[3] ?? DEFAULT_ALPHA }
+    : null;
 }
+
+export function joinDataset({ method, rate, alpha }: DatasetParts) {
+  return `${method}_${rate}pct${alpha === DEFAULT_ALPHA ? "" : `_a${alpha}`}`;
+}
+
+export const alphaLabel = (alpha: string) => `α ${alpha}`;
 
 export function datasetLabel(dataset: TrajectoryDataset) {
   const parts = splitDataset(dataset);
-  return parts ? `${parts.method} · ${parts.rate}%` : "Original";
+  if (!parts) return "Original";
+  const label = `${parts.method} · ${parts.rate}%`;
+  return parts.alpha === DEFAULT_ALPHA
+    ? label
+    : `${label} · ${alphaLabel(parts.alpha)}`;
 }
 
 export type View = {

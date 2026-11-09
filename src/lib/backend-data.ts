@@ -43,7 +43,10 @@ export function listDatasets(): string[] {
       const x = splitDataset(a)!;
       const y = splitDataset(b)!;
       return (
-        x.method.localeCompare(y.method) || Number(x.rate) - Number(y.rate)
+        x.method.localeCompare(y.method) ||
+        Number(x.rate) - Number(y.rate) ||
+        // The default alpha of 1 first
+        Number(y.alpha) - Number(x.alpha)
       );
     });
 }

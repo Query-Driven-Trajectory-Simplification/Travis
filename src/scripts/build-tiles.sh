@@ -3,7 +3,21 @@ set -e
 
 name="$1"
 src="public/data/parquet/$name"
-if [ -z "$name" ] || ! ls "$src"/*.parquet > /dev/null 2>&1; then
+
+# Files to tile. $ORIGINAL (set by build-tiles.ts) replaces $src/original.parquet.
+set --
+for f in "$src"/*.parquet; do
+  [ -e "$f" ] || continue
+  if [ -n "$ORIGINAL" ] && [ "$(basename "$f")" = original.parquet ]; then
+    continue
+  fi
+  set -- "$@" "$f"
+done
+if [ -n "$ORIGINAL" ]; then
+  set -- "$ORIGINAL" "$@"
+fi
+
+if [ -z "$name" ] || [ $# -eq 0 ]; then
   echo "usage: bun run tiles:build <folder>  (needs $src/*.parquet)" >&2
   exit 1
 fi
@@ -17,8 +31,12 @@ step() {
   printf '[%02d:%02d] %s\n' $((elapsed / 60)) $((elapsed % 60)) "$*"
 }
 
-for f in "$src"/*.parquet; do
-  base="$(basename "$f" .parquet)"
+for f in "$@"; do
+  if [ "$f" = "$ORIGINAL" ]; then
+    base=original
+  else
+    base="$(basename "$f" .parquet)"
+  fi
   if [ "$base" = original ]; then
     simplify="--simplify-only-low-zooms"
   else

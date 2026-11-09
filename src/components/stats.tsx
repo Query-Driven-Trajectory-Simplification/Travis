@@ -4,7 +4,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
-import { datasetPatch, splitDataset } from "@/lib/dataset";
+import {
+  alphaLabel,
+  datasetPatch,
+  DEFAULT_ALPHA,
+  joinDataset,
+  splitDataset,
+} from "@/lib/dataset";
 import type { VersionStats } from "@/lib/summaries";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -50,15 +56,42 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
   const methods = [...new Set(parsed.map((parts) => parts.method))];
   const current = splitDataset(view.trajectoryDataset);
   const method = current?.method ?? "original";
+  const unique = (values: string[]) => [...new Set(values)];
   const ratesOf = (name: string) =>
-    parsed.filter((parts) => parts.method === name).map(({ rate }) => rate);
+    unique(
+      parsed.filter((parts) => parts.method === name).map(({ rate }) => rate),
+    );
+  const alphasOf = (name: string, r: string) =>
+    parsed
+      .filter((parts) => parts.method === name && parts.rate === r)
+      .map(({ alpha }) => alpha);
   const rates = ratesOf(method === "original" ? (methods[0] ?? "") : method);
   const rate = current?.rate ?? rates[0] ?? "";
-  const setDataset = (nextMethod: string, nextRate: string) => {
+  const alphas = alphasOf(
+    method === "original" ? (methods[0] ?? "") : method,
+    rate,
+  );
+  const alpha = current?.alpha ?? DEFAULT_ALPHA;
+  const hasAlphas = parsed.some((parts) => parts.alpha !== DEFAULT_ALPHA);
+  const setDataset = (
+    nextMethod: string,
+    nextRate: string,
+    nextAlpha: string,
+  ) => {
     if (nextMethod === "original") return change(datasetPatch("original"));
-    const available = ratesOf(nextMethod);
-    const pick = available.includes(nextRate) ? nextRate : available[0];
-    change(datasetPatch(`${nextMethod}_${pick}pct`));
+    const rateOptions = ratesOf(nextMethod);
+    const pickRate = rateOptions.includes(nextRate) ? nextRate : rateOptions[0];
+    const alphaOptions = alphasOf(nextMethod, pickRate);
+    const pickAlpha = alphaOptions.includes(nextAlpha)
+      ? nextAlpha
+      : alphaOptions.includes(DEFAULT_ALPHA)
+        ? DEFAULT_ALPHA
+        : alphaOptions[0];
+    change(
+      datasetPatch(
+        joinDataset({ method: nextMethod, rate: pickRate, alpha: pickAlpha }),
+      ),
+    );
   };
 
   const showRoutes =
@@ -102,7 +135,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           <Segmented
             label="Simplification method"
             value={method}
-            onChange={(next) => setDataset(next, rate)}
+            onChange={(next) => setDataset(next, rate, alpha)}
             options={[
               { value: "original", label: "Original" },
               ...methods.map((value) => ({ value, label: value })),
@@ -119,7 +152,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             label="Points kept"
             value={rate}
             disabled={method === "original"}
-            onChange={(next) => setDataset(method, next)}
+            onChange={(next) => setDataset(method, next, alpha)}
             options={rates.map((value) => ({
               value,
               label: `${value}%`,
@@ -127,6 +160,30 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             className="w-full"
           />
         </div>
+        {hasAlphas && (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-xs text-muted-foreground">
+              Point budget per trajectory · size^α
+              {method === "original" && " · pick a method first"}
+            </span>
+            <Segmented
+              label="Allocation alpha"
+              value={alpha}
+              disabled={method === "original"}
+              onChange={(next) => setDataset(method, rate, next)}
+              options={alphas.map((value) => ({
+                value,
+                label:
+                  value === DEFAULT_ALPHA
+                    ? `${alphaLabel(value)} · by size`
+                    : value === "0"
+                      ? `${alphaLabel(value)} · equal`
+                      : alphaLabel(value),
+              }))}
+              className="w-full"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
