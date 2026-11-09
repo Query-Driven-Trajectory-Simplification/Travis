@@ -33,6 +33,8 @@ export type DatasetScore = DatasetParts & {
   dataset: TrajectoryDataset;
   value: number;
   title?: string;
+  // From an older backend run, so it can't be compared with Original
+  stale?: boolean;
 };
 
 export const alphaLabel = (alpha: string) => `α ${alpha}`;

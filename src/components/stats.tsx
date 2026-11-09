@@ -49,7 +49,7 @@ function LayerToggle({
 }
 
 export function Stats({ stats }: { stats: VersionStats[] }) {
-  const { view, change, rawAvailable, datasets } = useView();
+  const { view, change, rawAvailable, datasets, staleDatasets } = useView();
   const parsed = datasets.flatMap((dataset) => {
     const parts = splitDataset(dataset);
     return parts ? [parts] : [];
@@ -116,9 +116,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
   const shown = stats[0];
   const removedShare =
     shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
-  const notSimplified = shown
-    ? shown.originalTrajectories - shown.trajectories
-    : 0;
 
   return (
     <Section
@@ -148,7 +145,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
-            Points kept
+            Points kept · simplification rate
             {method === "original" && " · pick a method first"}
           </span>
           <Segmented
@@ -166,7 +163,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         {hasAlphas && (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-xs text-muted-foreground">
-              Point budget per trajectory · size^α
+              How the points are shared out · α
               {method === "original" && " · pick a method first"}
             </span>
             <Segmented
@@ -224,6 +221,14 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         </p>
       )}
 
+      {staleDatasets.includes(view.trajectoryDataset) && (
+        <p className="-mt-1 text-xs text-amber-300">
+          This dataset is from an older backend run, so its trajectory IDs may
+          not match Original and the kNN and range comparisons are left out. Run
+          the backend again to compare it.
+        </p>
+      )}
+
       {methods.length === 0 && (
         <p className="-mt-1 text-xs text-muted-foreground">
           No simplified data found. Run the backend and check BACKEND_DATA_DIR.
@@ -248,13 +253,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
                 {formatNumber(removedShare * 100, 1)}%
               </span>{" "}
               removed
-              {notSimplified > 0 && (
-                <>
-                  {" "}
-                  · the other {formatNumber(notSimplified)} trajectories are the
-                  backend&apos;s query pool and aren&apos;t simplified
-                </>
-              )}
             </>
           )}
         </p>

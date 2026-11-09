@@ -30,7 +30,9 @@ export type KnnTrajectory = Pick<
 
 export type Knn = {
   dataset: TrajectoryDataset;
-  queries: { id: number; start: LngLat }[];
+  // kept: share of the query's neighbours that are the same as on Original,
+  // 1 on Original, null when the dataset is from an older backend run
+  queries: { id: number; start: LngLat; kept: number | null }[];
   active: {
     id: number;
     trajectories: KnnTrajectory[];
@@ -67,7 +69,10 @@ async function readQueries(fileName: string): Promise<KnnQuery[] | null> {
 
 const ORIGINAL_KNN = "knn_queries.json";
 
-export async function getKnn(view: View): Promise<Knn | null> {
+export async function getKnn(
+  view: View,
+  stale: TrajectoryDataset[] = [],
+): Promise<Knn | null> {
   if (!view.queryKnn) return null;
   const simplified = view.trajectoryDataset !== "original";
   const queries = await readQueries(
@@ -87,9 +92,19 @@ export async function getKnn(view: View): Promise<Knn | null> {
         : queries[0]?.id;
   const query = queries.find(({ id }) => id === choice);
   // The same query's neighbours on Original, to compare against
-  const truth = simplified
-    ? (await readQueries(ORIGINAL_KNN))?.find(({ id }) => id === choice)
-    : undefined;
+  const original = simplified ? await readQueries(ORIGINAL_KNN) : null;
+  const truth = original?.find(({ id }) => id === choice);
+  // Same neighbours as Original per query, for colouring the query dots
+  const overlap =
+    original && !stale.includes(view.trajectoryDataset)
+      ? await overlaps(
+          view.trajectoryDataset,
+          new Map(
+            original.map(({ id, neighbours }) => [id, new Set(neighbours)]),
+          ),
+        )
+      : null;
+  const k = Math.max(1, ...queries.map(({ neighbours }) => neighbours.length));
   const truthIds = truth ? new Set(truth.neighbours) : null;
   const foundIds = new Set(query?.neighbours ?? []);
 
@@ -136,7 +151,17 @@ export async function getKnn(view: View): Promise<Knn | null> {
   return {
     dataset: view.trajectoryDataset,
     queries: queries.flatMap(({ id }) =>
-      rows[id] ? [{ id, start: rows[id].start }] : [],
+      rows[id]
+        ? [
+            {
+              id,
+              start: rows[id].start,
+              kept: stale.includes(view.trajectoryDataset)
+                ? null
+                : (overlap?.get(id) ?? k) / k,
+            },
+          ]
+        : [],
     ),
     active:
       query && trajectories.length > 0
@@ -202,6 +227,7 @@ export type KnnScore = {
   mean: number;
   // Share of queries that keep all their neighbours
   perfect: number;
+  stale?: boolean;
 };
 
 export type KnnOverview = {
@@ -247,6 +273,7 @@ async function overlaps(
 export async function getKnnOverview(
   view: View,
   datasets: TrajectoryDataset[],
+  stale: TrajectoryDataset[] = [],
 ): Promise<KnnOverview | null> {
   if (!view.queryKnn) return null;
   const original = await readQueries(ORIGINAL_KNN);
@@ -259,11 +286,14 @@ export async function getKnnOverview(
   const perDataset = await Promise.all(
     datasets.map(async (dataset) => ({
       dataset,
-      matches: await overlaps(dataset, truth),
+      stale: stale.includes(dataset),
+      matches: stale.includes(dataset) ? null : await overlaps(dataset, truth),
     })),
   );
-  const scores = perDataset.flatMap(({ dataset, matches }) => {
+  const scores = perDataset.flatMap(({ dataset, matches, stale }) => {
     const parts = splitDataset(dataset);
+    if (parts && stale)
+      return [{ dataset, ...parts, mean: 0, perfect: 0, stale: true }];
     if (!parts || !matches || matches.size === 0) return [];
     const values = [...matches.values()];
     return [

@@ -19,6 +19,9 @@ import {
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
   RANGE_HIT_COLOR,
+  RANGE_KEPT_COLOR,
+  RANGE_HALF_COLOR,
+  RANGE_LOST_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
@@ -395,6 +398,8 @@ function addRestOfTrackLayers(map: Map) {
     source: "knn-points",
     layout: { visibility: "none" },
     paint: {
+      // Query dots are coloured like the range query dots: red when a
+      // simplification keeps none of the neighbours, green when it keeps all
       "circle-color": [
         "match",
         ["get", "kind"],
@@ -402,11 +407,39 @@ function addRestOfTrackLayers(map: Map) {
         START_COLOR,
         "end",
         END_COLOR,
-        KNN_QUERY_COLOR,
+        // No score (a dataset from an older backend run): neutral grey
+        [
+          "case",
+          ["==", ["typeof", ["get", "kept"]], "number"],
+          [
+            "interpolate",
+            ["linear"],
+            ["get", "kept"],
+            0,
+            RANGE_LOST_COLOR,
+            0.5,
+            RANGE_HALF_COLOR,
+            1,
+            RANGE_KEPT_COLOR,
+          ],
+          KNN_LOST_COLOR,
+        ],
       ],
-      "circle-radius": 7,
+      // Zoom has to be the top-level input, so the kind is checked per stop
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        ["case", ["==", ["get", "kind"], "query"], 2, 7],
+        12,
+        ["case", ["==", ["get", "kind"], "query"], 4, 7],
+        16,
+        7,
+      ],
+      "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
       "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": 2,
+      "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
     },
   });
 

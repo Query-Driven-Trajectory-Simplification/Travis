@@ -19,6 +19,8 @@ type ViewContextValue = {
   startTransition: TransitionStartFunction;
   rawAvailable: boolean;
   datasets: TrajectoryDataset[];
+  // Datasets from an older backend run (see listStaleDatasets)
+  staleDatasets: TrajectoryDataset[];
 };
 
 const ViewContext = createContext<ViewContextValue | null>(null);
@@ -27,11 +29,13 @@ export function ViewProvider({
   view: urlView,
   rawAvailable,
   datasets,
+  staleDatasets,
   children,
 }: {
   view: View;
   rawAvailable: boolean;
   datasets: TrajectoryDataset[];
+  staleDatasets: TrajectoryDataset[];
   children: ReactNode;
 }) {
   const setUrlView = useSetView();
@@ -58,6 +62,7 @@ export function ViewProvider({
         startTransition,
         rawAvailable,
         datasets,
+        staleDatasets,
       }}
     >
       {children}

@@ -7,6 +7,7 @@ import type {
 import { Popup } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
 import { datasetLabel, type View } from "@/lib/dataset";
+import { formatNumber, formatPercent } from "@/lib/utils";
 import type { Knn } from "@/lib/knn";
 import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
 import {
@@ -144,7 +145,9 @@ export function useQueries(
                 coordinates: centreOf(feature),
               },
             }))
-            .sort((a, b) => b.properties.kept - a.properties.kept),
+            .sort(
+              (a, b) => (b.properties.kept ?? 1) - (a.properties.kept ?? 1),
+            ),
         });
       })
       .catch((error) =>
@@ -220,11 +223,11 @@ export function useQueries(
         .setLngLat(event.lngLat)
         .setHTML(
           viewRef.current.trajectoryDataset === "original"
-            ? `${title}<br>Matches: ${original.toLocaleString()}`
+            ? `${title}<br>Matches: ${formatNumber(original)}`
             : `${title}` +
-                `<br>Original: ${original.toLocaleString()}` +
-                `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${selected.toLocaleString()}` +
-                `<br>Kept: ${kept.toFixed(1)}% of Original's`,
+                `<br>Original: ${formatNumber(original)}` +
+                `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${formatNumber(selected)}` +
+                `<br>Kept: ${formatPercent(kept / 100)} of Original's matches`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";
@@ -349,9 +352,15 @@ export function useQueries(
             point(query.start, "start", query.id),
             point(query.end, "end", query.id),
           ]
-        : (shown?.queries ?? []).map(({ id, start }) =>
-            point(start, "query", id),
-          ),
+        : (shown?.queries ?? [])
+            .map(({ id, start, kept }) => ({
+              ...point(start, "query", id),
+              properties: { kind: "query", id, kept },
+            }))
+            // Least kept last, so those dots are drawn on top
+            .sort(
+              (a, b) => (b.properties.kept ?? 1) - (a.properties.kept ?? 1),
+            ),
     });
 
     const active = shown?.active ?? null;

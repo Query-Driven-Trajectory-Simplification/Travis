@@ -17,6 +17,7 @@ import {
 } from "@/components/map/layers";
 import { WeekSlider } from "@/components/analysis/week-slider";
 import { useMapContext } from "@/components/map/map-context";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Metric, Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
@@ -24,7 +25,7 @@ import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
 import type { RangeOverview } from "@/lib/range";
 import { ScoreTable } from "@/components/analysis/score-table";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNumber, formatPercent } from "@/lib/utils";
 
 type Bounds = [west: number, south: number, east: number, north: number];
 
@@ -53,14 +54,27 @@ function boundsOf(features: GeoJSON.Feature[]): Bounds | null {
 }
 
 export function RangeCard({ overview }: { overview: RangeOverview | null }) {
-  const { view, change } = useView();
-  const [hoveredHit, setHoveredHit] = useState<number | null>(null);
+  const { view, change, staleDatasets } = useView();
+  const [pointedHit, setHoveredHit] = useState<number | null>(null);
   const {
     mapRef,
     loaded,
     activeRangeQuery: activeQuery,
     setActiveRangeQuery: setActiveQuery,
   } = useMapContext();
+  // A clicked chip stays highlighted until it is clicked again, or another
+  // query is picked
+  const [pinned, setPinned] = useState<{ query: number; id: number } | null>(
+    null,
+  );
+  const pinnedHit = pinned?.query === activeQuery ? pinned.id : null;
+  const setPinnedHit = (update: (id: number | null) => number | null) => {
+    const id = update(pinnedHit);
+    setPinned(
+      id === null || activeQuery === null ? null : { query: activeQuery, id },
+    );
+  };
+  const hoveredHit = pointedHit ?? pinnedHit;
   const [weeks, setWeeks] = useState<QueryWeek[] | null>(null);
   const [rangeData, setRangeData] = useState<RangeData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -292,36 +306,37 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
               id: row.query,
               score: row.retained,
               bar: row.retained,
-              value: row.retained.toFixed(2),
+              value: formatPercent(row.retained, 0),
               title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
             },
       ),
     [queryStats, isOriginal, maxOriginal],
   );
-  const keptOverall = totalOriginal === 0 ? 1 : totalSelected / totalOriginal;
+  // Original's matches that the dataset still finds, over every query
+  const totalKept = useMemo(
+    () =>
+      queryStats.reduce(
+        (sum, row) => sum + Math.round(row.retained * row.original),
+        0,
+      ),
+    [queryStats],
+  );
 
   return (
-    <Section
-      title="Range queries"
-      description={
-        isOriginal
-          ? "Trajectories found in each query region. Pick a method under Data to see how many a simplification keeps."
-          : `How many trajectories each query region still finds with ${label}, compared to Original.`
-      }
-    >
+    <Section title="Range queries">
       {overview && overview.scores.length > 0 && (
         <ScoreTable
-          caption={`Share of Original's matches still found, from 0 to 1, on average across all ${overview.queryCount.toLocaleString()} queries`}
           scores={overview.scores}
-          format={(value) => value.toFixed(2)}
+          format={(value) => formatPercent(value)}
           current={view.trajectoryDataset}
           pick={(dataset) => change({ trajectoryDataset: dataset })}
         />
       )}
       {failed ? (
         <p className="text-xs text-destructive">
-          Could not load range queries for {label}. Check that the backend
-          output exists, then reload.
+          {staleDatasets.includes(view.trajectoryDataset)
+            ? `${label} is from an older backend run, so its range results don't line up with Original's queries. Run the backend again to compare it.`
+            : `Could not load range_${view.trajectoryDataset}.json from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
         </p>
       ) : (
         !rangeData && (
@@ -354,11 +369,15 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
             <Metric label="Queries" value={formatNumber(queryStats.length)} />
             {isOriginal ? (
               <>
-                <Metric label="Matches" value={formatNumber(totalOriginal)} />
+                <Metric
+                  label="Matches · Original"
+                  value={formatNumber(totalOriginal)}
+                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
+                />
                 <Metric
                   label="Per query"
                   value={formatNumber(averageOriginal, 1)}
-                  note="on average"
+                  note="matches on average"
                 />
               </>
             ) : (
@@ -366,12 +385,14 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                 <Metric
                   label="Matches · Original"
                   value={formatNumber(totalOriginal)}
-                  note={`avg ${formatNumber(averageOriginal, 1)}`}
+                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
                 />
                 <Metric
-                  label={`Matches · ${label}`}
-                  value={formatNumber(totalSelected)}
-                  note={`${formatNumber(keptOverall * 100, 1)}% kept`}
+                  label={`Kept · ${label}`}
+                  value={formatPercent(
+                    totalOriginal === 0 ? 1 : totalKept / totalOriginal,
+                  )}
+                  note={`${formatNumber(totalKept)} matches${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
                 />
               </>
             )}
@@ -383,8 +404,19 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
               rows={rows}
               active={activeQuery}
               onPick={showQuery}
-              barLabel={isOriginal ? "Matches" : "Share of Original's kept"}
-              valueLabel={isOriginal ? "Count" : "0–1"}
+              barLabel={isOriginal ? "Matches" : "Matches kept"}
+              valueLabel={isOriginal ? "Count" : "Kept"}
+              actions={
+                <Button
+                  type="button"
+                  onClick={() => setActiveQuery(null)}
+                  variant={activeQuery === null ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
+                >
+                  Show all queries
+                </Button>
+              }
             />
           )}
           {activeQuery !== null && hits !== null && (
@@ -399,7 +431,6 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                     ` · ${formatNumber(hits.lost.length)} lost`}
                   {hits.extra.length > 0 &&
                     ` · ${formatNumber(hits.extra.length)} new`}
-                  {" · hover one to find it, Esc to close"}
                 </span>
               </span>
               {hits.kept.length + hits.lost.length + hits.extra.length > 0 ? (
@@ -409,10 +440,17 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                     ...hits.lost.map((id) => ({ id, kind: "lost" as const })),
                     ...hits.extra.map((id) => ({ id, kind: "extra" as const })),
                   ].map(({ id, kind }) => (
-                    <span
+                    <button
+                      type="button"
                       key={id}
+                      aria-pressed={pinnedHit === id}
+                      onClick={() =>
+                        setPinnedHit((pinned) => (pinned === id ? null : id))
+                      }
                       onMouseEnter={() => setHoveredHit(id)}
                       onMouseLeave={() => setHoveredHit(null)}
+                      onFocus={() => setHoveredHit(id)}
+                      onBlur={() => setHoveredHit(null)}
                       title={
                         kind === "lost"
                           ? `Found on Original, not with ${label}`
@@ -421,10 +459,11 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                             : undefined
                       }
                       className={cn(
-                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums",
+                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
                         kind === "lost" &&
                           "border-dashed text-muted-foreground",
                         hoveredHit === id && "bg-muted",
+                        pinnedHit === id && "border-foreground",
                       )}
                     >
                       <span
@@ -439,8 +478,14 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                                 : RANGE_HIT_COLOR,
                         }}
                       />
+                      {kind === "lost" && (
+                        <span className="sr-only">lost:</span>
+                      )}
+                      {kind === "extra" && (
+                        <span className="sr-only">new:</span>
+                      )}
                       #{id}
-                    </span>
+                    </button>
                   ))}
                 </div>
               ) : (

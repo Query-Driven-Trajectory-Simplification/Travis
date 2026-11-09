@@ -16,7 +16,7 @@ import { datasetLabel } from "@/lib/dataset";
 import { ScoreTable } from "@/components/analysis/score-table";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import { formatDay } from "@/lib/queries";
-import { formatNumber } from "@/lib/utils";
+import { formatNumber, formatPercent } from "@/lib/utils";
 import { useMemo } from "react";
 
 export function KnnCard({
@@ -57,7 +57,7 @@ export function KnnCard({
               id,
               score: matches,
               bar: k === 0 ? 0 : matches / k,
-              value: `${matches}/${k}`,
+              value: formatPercent(k === 0 ? 0 : matches / k, 0),
               title: `${matches} of its ${k} neighbours are the same as on Original`,
             };
       }),
@@ -65,19 +65,15 @@ export function KnnCard({
   );
 
   return (
-    <Section
-      title="Nearest neighbours"
-      description={`Pick a query trajectory to see its nearest neighbours, ranked on ${datasetLabel(view.trajectoryDataset)}.`}
-    >
+    <Section title="Nearest neighbours">
       {overview && overview.scores.length > 0 && (
         <ScoreTable
-          caption={`Same neighbours as Original, on average out of ${overview.k}, across all ${overview.queryCount.toLocaleString()} queries`}
           scores={overview.scores.map((score) => ({
             ...score,
-            value: score.mean,
-            title: `${Math.round(score.perfect * 100)}% of queries keep all ${overview.k} neighbours`,
+            value: overview.k === 0 ? 0 : score.mean / overview.k,
+            title: `${formatPercent(score.perfect, 0)} of queries keep all ${overview.k} neighbours · ${formatNumber(score.mean, 1)} of ${overview.k} on average`,
           }))}
-          format={(value) => value.toFixed(1)}
+          format={(value) => formatPercent(value)}
           current={view.trajectoryDataset}
           pick={(dataset) => change({ trajectoryDataset: dataset })}
         />
@@ -97,9 +93,9 @@ export function KnnCard({
             />
             {totalSame !== null ? (
               <Metric
-                label={`Same · ${datasetLabel(view.trajectoryDataset)}`}
-                value={formatNumber(totalSame)}
-                note={`avg ${formatNumber(totalSame / knn.queries.length, 1)} · ${formatNumber((totalSame / (knn.queries.length * k)) * 100, 1)}% kept`}
+                label={`Kept · ${datasetLabel(view.trajectoryDataset)}`}
+                value={formatPercent(totalSame / (knn.queries.length * k))}
+                note={`${formatNumber(totalSame)} neighbours · avg ${formatNumber(totalSame / knn.queries.length, 1)} per query`}
               />
             ) : (
               <Metric
@@ -113,10 +109,8 @@ export function KnnCard({
             rows={rows}
             active={typeof activeKnn === "number" ? activeKnn : null}
             onPick={(id) => change({ knnQuery: id })}
-            barLabel={
-              queryMatches === null ? "" : "Same neighbours as Original"
-            }
-            valueLabel={queryMatches === null ? "" : `of ${k}`}
+            barLabel={queryMatches === null ? "" : "Neighbours kept"}
+            valueLabel={queryMatches === null ? "" : "Kept"}
             actions={
               <Button
                 type="button"
@@ -144,8 +138,7 @@ export function KnnCard({
             </p>
           )}
           <span className="text-xs text-muted-foreground">
-            Query #{knn.active.trajectories[0]?.id} and its neighbours · click
-            one to select it
+            Query #{knn.active.trajectories[0]?.id} and its neighbours
           </span>
           <ol className="flex flex-col text-xs">
             {knn.active.trajectories.map((trajectory) => (
@@ -162,8 +155,7 @@ export function KnnCard({
           {knn.active.lost.length > 0 && (
             <>
               <span className="mt-3 text-xs text-muted-foreground">
-                Lost · neighbours on Original that{" "}
-                {datasetLabel(view.trajectoryDataset)} no longer finds
+                Lost · on Original only
               </span>
               <ol className="flex flex-col text-xs">
                 {knn.active.lost.map((trajectory) => (

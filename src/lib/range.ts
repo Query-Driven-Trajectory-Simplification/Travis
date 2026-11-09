@@ -1,5 +1,6 @@
 import { readFile, stat } from "fs/promises";
 import { backendDataFile } from "./backend-data";
+import { formatNumber, formatPercent } from "./utils";
 import {
   splitDataset,
   type DatasetScore,
@@ -40,6 +41,7 @@ const scoreCache = new Map<string, { key: string; scores: DatasetScore[] }>();
 export async function getRangeOverview(
   view: View,
   datasets: TrajectoryDataset[],
+  stale: TrajectoryDataset[] = [],
 ): Promise<RangeOverview | null> {
   if (!view.queryRange) return null;
   const truthMtime = await mtimeOf("range.geojson");
@@ -50,6 +52,8 @@ export async function getRangeOverview(
   const scores = await Promise.all(
     datasets.map(async (dataset): Promise<DatasetScore[]> => {
       const parts = splitDataset(dataset);
+      if (parts && stale.includes(dataset))
+        return [{ dataset, ...parts, value: 0, stale: true }];
       const key = `${truthMtime}:${await mtimeOf(`range_${dataset}.json`)}`;
       const cached = scoreCache.get(dataset);
       if (cached?.key === key) return cached.scores;
@@ -73,9 +77,9 @@ export async function getRangeOverview(
           ...parts,
           value: kept / count,
           title:
-            `${Math.round((complete / count) * 100)}% of queries find all their trajectories` +
+            `${formatPercent(complete / count, 0)} of queries find all their trajectories` +
             (extra > 0
-              ? ` · ${extra.toLocaleString()} matches not on Original`
+              ? ` · ${formatNumber(extra)} matches not on Original`
               : ""),
         },
       ];

@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
+import { scoreColor } from "@/components/map/constants";
 import { cn, formatNumber } from "@/lib/utils";
 
 export type QueryRow = {
@@ -132,8 +133,18 @@ export function QueryList({
                   <span className="h-1.5 overflow-hidden rounded-full bg-muted">
                     {row.bar !== null && (
                       <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${Math.min(100, row.bar * 100)}%` }}
+                        className={cn(
+                          "block h-full rounded-full",
+                          row.score === null && "bg-primary",
+                        )}
+                        style={{
+                          width: `${Math.min(100, row.bar * 100)}%`,
+                          // Scored rows use the map's red-to-green scale
+                          backgroundColor:
+                            row.score === null
+                              ? undefined
+                              : scoreColor(row.bar),
+                        }}
                       />
                     )}
                   </span>
@@ -205,9 +216,7 @@ function Pagination({
           </Button>
           {pageItems(page, pages).map((item, i) =>
             item === "gap" ? (
-              <span key={`gap-${i}`} className="px-1">
-                …
-              </span>
+              <PageJump key={`gap-${i}`} pages={pages} onChange={onChange} />
             ) : (
               <Button
                 key={item}
@@ -235,5 +244,59 @@ function Pagination({
         </nav>
       )}
     </div>
+  );
+}
+
+// The "…" between page numbers: click it to type a page to go to.
+// Enter jumps, Esc or clicking away cancels.
+function PageJump({
+  pages,
+  onChange,
+}: {
+  pages: number;
+  onChange: (page: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  if (!editing)
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        title="Go to page…"
+        aria-label="Go to page"
+        onClick={() => {
+          setText("");
+          setEditing(true);
+        }}
+        className="min-w-6 px-1.5"
+      >
+        …
+      </Button>
+    );
+  const go = () => {
+    const page = Number.parseInt(text, 10);
+    if (Number.isFinite(page)) onChange(Math.min(pages, Math.max(1, page)) - 1);
+    setEditing(false);
+  };
+  return (
+    <Input
+      autoFocus
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={pages}
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") go();
+        if (event.key === "Escape") setEditing(false);
+      }}
+      onBlur={() => setEditing(false)}
+      placeholder={`1–${pages}`}
+      aria-label={`Page number, 1 to ${pages}`}
+      className="h-6 w-16 px-1.5 text-center text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+    />
   );
 }

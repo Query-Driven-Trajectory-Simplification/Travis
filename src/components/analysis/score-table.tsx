@@ -1,24 +1,24 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { alphaLabel, DEFAULT_ALPHA, type DatasetScore } from "@/lib/dataset";
 import { cn } from "@/lib/utils";
 
-// Methods down, shares across; the best method for each share is green.
-// Click a score to switch to that dataset.
+// Methods down, points kept across; the best method for each rate is green.
+// Click a score to switch to that dataset. Datasets from an older backend
+// run are left out, since their numbers can't be compared.
 export function ScoreTable({
-  caption,
-  scores,
+  scores: allScores,
   format,
   current,
   pick,
 }: {
-  caption: ReactNode;
   scores: DatasetScore[];
   format: (value: number) => string;
   current: string;
   pick: (dataset: string) => void;
 }) {
+  // Datasets from an older backend run can't be compared, so they're left out
+  const scores = allScores.filter(({ stale }) => !stale);
   // One row per method and allocation alpha, the default alpha first
   const rows = [
     ...new Map(
@@ -46,8 +46,8 @@ export function ScoreTable({
   return (
     <div className="flex flex-col gap-2 border-b pb-4">
       <span className="text-xs text-muted-foreground">
-        {caption} · <span className="text-emerald-400">green</span> is the best
-        method for each share · click to compare
+        <span className="text-emerald-400">Green</span> is the best method for
+        each rate.
       </span>
       <table className="w-full max-w-md text-xs tabular-nums">
         <thead>
