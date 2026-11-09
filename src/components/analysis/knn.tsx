@@ -8,17 +8,16 @@ import {
 } from "@/components/map/constants";
 import { useMapContext } from "@/components/map/map-context";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Section } from "@/components/section";
+import { Metric, Section } from "@/components/section";
 import { useSelect, useView } from "@/components/view/view-context";
 import type { Knn, KnnOverview, KnnTrajectory } from "@/lib/knn";
-import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { datasetLabel } from "@/lib/dataset";
 import { ScoreTable } from "@/components/analysis/score-table";
+import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import { formatDay } from "@/lib/queries";
 import { formatNumber } from "@/lib/utils";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 export function KnnCard({
   knn,
@@ -28,10 +27,7 @@ export function KnnCard({
   overview: KnnOverview | null;
 }) {
   const { view, change } = useView();
-  const [queryFilter, setQueryFilter] = useState("");
-  const [order, setOrder] = useState<"id" | "worst">("id");
   const queryMatches = overview?.matches ?? null;
-  const sortWorst = order === "worst" && queryMatches !== null;
   const select = useSelect();
   const { hoveredKnn, setHoveredKnn } = useMapContext();
   const { knnQuery } = view;
@@ -42,28 +38,31 @@ export function KnnCard({
         ? knnQuery
         : (knn?.queries[0]?.id ?? null);
   const hoverKnn = setHoveredKnn;
-  const queryIds = useMemo(() => {
-    const filter = queryFilter.trim();
-    const all = knn?.queries ?? [];
-    const sorted = sortWorst
-      ? [...all].sort(
-          (a, b) =>
-            (queryMatches[a.id] ?? 0) - (queryMatches[b.id] ?? 0) ||
-            a.id - b.id,
-        )
-      : all;
-    const matches = filter
-      ? sorted.filter(({ id }) => String(id).includes(filter.replace(/^#/, "")))
-      : sorted.slice(0, 50);
-    if (
-      typeof activeKnn === "number" &&
-      !matches.some(({ id }) => id === activeKnn)
-    ) {
-      const activeQuery = knn?.queries.find(({ id }) => id === activeKnn);
-      if (activeQuery) return [activeQuery, ...matches];
-    }
-    return matches;
-  }, [activeKnn, knn?.queries, queryFilter, sortWorst, queryMatches]);
+  const k = overview?.k ?? 0;
+  // Neighbours that are the same as on Original, over every query
+  const totalSame = useMemo(
+    () =>
+      queryMatches === null
+        ? null
+        : Object.values(queryMatches).reduce((sum, n) => sum + n, 0),
+    [queryMatches],
+  );
+  const rows = useMemo<QueryRow[]>(
+    () =>
+      (knn?.queries ?? []).map(({ id }) => {
+        const matches = queryMatches?.[id];
+        return matches === undefined
+          ? { id, score: null, bar: null, value: "" }
+          : {
+              id,
+              score: matches,
+              bar: k === 0 ? 0 : matches / k,
+              value: `${matches}/${k}`,
+              title: `${matches} of its ${k} neighbours are the same as on Original`,
+            };
+      }),
+    [knn?.queries, queryMatches, k],
+  );
 
   return (
     <Section
@@ -88,78 +87,48 @@ export function KnnCard({
           No kNN results for this dataset.
         </p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Input
-              id="knn-query-filter"
-              type="search"
-              value={queryFilter}
-              onChange={(event) => setQueryFilter(event.target.value)}
-              placeholder={`Find query ID (${knn.queries.length.toLocaleString()})`}
-              aria-label="Find query trajectory by ID"
-              className="h-8 min-w-0 flex-1 text-xs"
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-3 gap-3">
+            <Metric label="Queries" value={formatNumber(knn.queries.length)} />
+            <Metric
+              label="Neighbours · Original"
+              value={formatNumber(knn.queries.length * k)}
+              note={`${k} per query`}
             />
-            {queryMatches !== null && (
-              <Segmented
-                label="Order queries"
-                value={order}
-                onChange={setOrder}
-                options={[
-                  { value: "id", label: "By ID" },
-                  { value: "worst", label: "Worst first" },
-                ]}
+            {totalSame !== null ? (
+              <Metric
+                label={`Same · ${datasetLabel(view.trajectoryDataset)}`}
+                value={formatNumber(totalSame)}
+                note={`avg ${formatNumber(totalSame / knn.queries.length, 1)} · ${formatNumber((totalSame / (knn.queries.length * k)) * 100, 1)}% kept`}
+              />
+            ) : (
+              <Metric
+                label="Per query"
+                value={formatNumber(k)}
+                note="neighbours"
               />
             )}
-            <Button
-              type="button"
-              onClick={() => change({ knnQuery: "all" })}
-              variant={activeKnn === "all" ? "default" : "outline"}
-              size="sm"
-              className="text-xs"
-            >
-              Show all queries
-            </Button>
           </div>
-          <div className="flex max-h-28 flex-wrap content-start gap-1 overflow-y-auto">
-            {queryIds.length > 0 ? (
-              queryIds.map(({ id }) => (
-                <Button
-                  key={id}
-                  type="button"
-                  onClick={() => change({ knnQuery: id })}
-                  variant={activeKnn === id ? "default" : "outline"}
-                  size="xs"
-                  aria-pressed={activeKnn === id}
-                  className="tabular-nums"
-                >
-                  #{id}
-                  {queryMatches?.[id] !== undefined && (
-                    <span
-                      className={cn(
-                        "font-normal",
-                        activeKnn !== id && "text-muted-foreground",
-                      )}
-                    >
-                      {queryMatches[id]}/{overview?.k}
-                    </span>
-                  )}
-                </Button>
-              ))
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                No query matches that ID.
-              </span>
-            )}
-          </div>
-          {!queryFilter.trim() && knn.queries.length > 50 && (
-            <span className="text-xs text-muted-foreground">
-              {sortWorst
-                ? "Showing the 50 queries that lose the most neighbours. Search to find others."
-                : "Showing the first 50. Search to find others."}
-              {queryMatches !== null &&
-                ` The number is how many of its ${overview?.k} neighbours are the same as on Original.`}
-            </span>
-          )}
+          <QueryList
+            rows={rows}
+            active={typeof activeKnn === "number" ? activeKnn : null}
+            onPick={(id) => change({ knnQuery: id })}
+            barLabel={
+              queryMatches === null ? "" : "Same neighbours as Original"
+            }
+            valueLabel={queryMatches === null ? "" : `of ${k}`}
+            actions={
+              <Button
+                type="button"
+                onClick={() => change({ knnQuery: "all" })}
+                variant={activeKnn === "all" ? "default" : "outline"}
+                size="sm"
+                className="text-xs"
+              >
+                Show all queries
+              </Button>
+            }
+          />
         </div>
       )}
       {knn?.active && (

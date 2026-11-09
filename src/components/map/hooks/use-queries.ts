@@ -13,7 +13,6 @@ import {
   knnOpacity,
   NONE,
   onlyId,
-  QUERY_RANGE_COLOR,
   RANGE_HALF_COLOR,
   RANGE_KEPT_COLOR,
   RANGE_LOST_COLOR,
@@ -174,25 +173,19 @@ export function useQueries(
       "visibility",
       visibility(queryRange && !oneWeek),
     );
-    // On Original every query keeps everything, so the dots get one colour
-    map.setPaintProperty(
-      RANGE_POINTS,
-      "circle-color",
-      trajectoryDataset === "original"
-        ? QUERY_RANGE_COLOR
-        : ([
-            "interpolate",
-            ["linear"],
-            ["get", "kept"],
-            0,
-            RANGE_LOST_COLOR,
-            0.5,
-            RANGE_HALF_COLOR,
-            1,
-            RANGE_KEPT_COLOR,
-          ] as ExpressionSpecification),
-    );
-  }, [mapRef, loaded, queryRange, queryRangeWeek, trajectoryDataset]);
+    // Original keeps everything (1), so its dots are all green
+    map.setPaintProperty(RANGE_POINTS, "circle-color", [
+      "interpolate",
+      ["linear"],
+      ["get", "kept"],
+      0,
+      RANGE_LOST_COLOR,
+      0.5,
+      RANGE_HALF_COLOR,
+      1,
+      RANGE_KEPT_COLOR,
+    ] as ExpressionSpecification);
+  }, [mapRef, loaded, queryRange, queryRangeWeek]);
 
   useEffect(() => {
     const map = mapRef.current;

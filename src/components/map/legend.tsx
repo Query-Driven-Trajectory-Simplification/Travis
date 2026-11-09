@@ -89,8 +89,6 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
         {analysis === "range" &&
           (view.queryRangeWeek !== null ? (
             <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
-          ) : view.trajectoryDataset === "original" ? (
-            <Item color={QUERY_RANGE_COLOR} swatch="dot" label="Query" />
           ) : (
             <Item
               color={`linear-gradient(to right, ${RANGE_LOST_COLOR}, ${RANGE_HALF_COLOR}, ${RANGE_KEPT_COLOR})`}

@@ -2,7 +2,7 @@
 
 import type { ExpressionSpecification, LngLatBoundsLike } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Segmented } from "@/components/ui/segmented";
+import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import {
   NONE,
   RANGE_EXTRA_COLOR,
@@ -51,11 +51,6 @@ function boundsOf(features: GeoJSON.Feature[]): Bounds | null {
   }
   return bounds;
 }
-
-const LIST_LIMIT = 100;
-
-const COLUMNS =
-  "grid grid-cols-[minmax(4rem,1fr)_minmax(5rem,2fr)_minmax(3.5rem,auto)] items-center gap-2";
 
 export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   const { view, change } = useView();
@@ -261,6 +256,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   const queryStats = useMemo(
     () =>
       features.map(({ properties }) => ({
+        id: properties?.query as number,
         query: properties?.query as number,
         original: properties?.original as number,
         selected: properties?.selected as number,
@@ -281,20 +277,27 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   }, [queryStats]);
   const averageOriginal =
     queryStats.length === 0 ? 0 : totalOriginal / queryStats.length;
-  // Drawing every row is slow with 20,000 queries, so the list shows the
-  // first ones in the chosen order, plus the picked query
-  const [order, setOrder] = useState<"id" | "worst">("id");
-  const sortWorst = order === "worst" && !isOriginal;
-  const listed = useMemo(() => {
-    const sorted = sortWorst
-      ? [...queryStats].sort(
-          (a, b) => a.retained - b.retained || a.query - b.query,
-        )
-      : queryStats;
-    const shown = sorted.slice(0, LIST_LIMIT);
-    const picked = queryStats.find(({ query }) => query === activeQuery);
-    return picked && !shown.includes(picked) ? [picked, ...shown] : shown;
-  }, [queryStats, sortWorst, activeQuery]);
+  const rows = useMemo<QueryRow[]>(
+    () =>
+      queryStats.map((row) =>
+        isOriginal
+          ? {
+              id: row.query,
+              score: null,
+              bar: row.original / maxOriginal,
+              value: formatNumber(row.original),
+              title: `${formatNumber(row.original)} trajectories`,
+            }
+          : {
+              id: row.query,
+              score: row.retained,
+              bar: row.retained,
+              value: row.retained.toFixed(2),
+              title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
+            },
+      ),
+    [queryStats, isOriginal, maxOriginal],
+  );
   const keptOverall = totalOriginal === 0 ? 1 : totalSelected / totalOriginal;
 
   return (
@@ -374,84 +377,15 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
             )}
           </div>
           {queryStats.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {queryStats.length > LIST_LIMIT
-                    ? `Showing ${sortWorst ? "the " : "the first "}${LIST_LIMIT} of ${formatNumber(queryStats.length)}${sortWorst ? " that keep the least" : ""} · click one to find it, or pick a dot on the map`
-                    : "Click a query to find it on the map."}
-                </span>
-                {!isOriginal && (
-                  <Segmented
-                    label="Order queries"
-                    value={order}
-                    onChange={setOrder}
-                    options={[
-                      { value: "id", label: "By ID" },
-                      { value: "worst", label: "Worst first" },
-                    ]}
-                  />
-                )}
-              </div>
-              <div className="max-h-64 overflow-y-auto rounded-md border">
-                <div
-                  className={cn(
-                    COLUMNS,
-                    "sticky top-0 z-10 border-b bg-card px-2 py-1.5 text-xs text-muted-foreground",
-                  )}
-                >
-                  <span>Query</span>
-                  <span>{isOriginal ? "Matches" : "Matches kept"}</span>
-                  <span className="text-right">
-                    {isOriginal ? "Count" : "Kept"}
-                  </span>
-                </div>
-                <ul>
-                  {listed.map((row) => {
-                    const share = isOriginal
-                      ? row.original / maxOriginal
-                      : row.retained;
-                    const active = row.query === activeQuery;
-                    return (
-                      <li key={row.query}>
-                        <button
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => showQuery(row.query)}
-                          title={
-                            isOriginal
-                              ? `${formatNumber(row.original)} trajectories`
-                              : `${formatNumber(row.selected)} of ${formatNumber(row.original)} original matches`
-                          }
-                          className={cn(
-                            COLUMNS,
-                            "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted",
-                            active
-                              ? "bg-muted font-medium"
-                              : "hover:bg-muted/60",
-                          )}
-                        >
-                          <span>#{row.query}</span>
-                          <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                            <span
-                              className="block h-full rounded-full bg-primary"
-                              style={{
-                                width: `${Math.min(100, share * 100)}%`,
-                              }}
-                            />
-                          </span>
-                          <span className="text-right">
-                            {isOriginal
-                              ? formatNumber(row.original)
-                              : `${formatNumber(row.retained * 100, 1)}%`}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
+            <QueryList
+              // A new week starts the list from the top
+              key={view.queryRangeWeek ?? "all"}
+              rows={rows}
+              active={activeQuery}
+              onPick={showQuery}
+              barLabel={isOriginal ? "Matches" : "Share of Original's kept"}
+              valueLabel={isOriginal ? "Count" : "0–1"}
+            />
           )}
           {activeQuery !== null && hits !== null && (
             <div className="flex flex-col gap-1.5 border-t pt-3">
