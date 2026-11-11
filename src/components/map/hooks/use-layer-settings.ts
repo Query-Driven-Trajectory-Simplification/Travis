@@ -24,7 +24,11 @@ export function useApplyLayerSettings(
   const { raw, queryKnn, trajectoryDataset, trajectoryDisplay } = view;
   const { track, loadSource, activeRangeQuery } = useMapContext();
   // A picked range query shows only its own matches, like a picked kNN query
-  const onlyPicked = queryKnn || (view.queryRange && activeRangeQuery !== null);
+  const onlyPicked =
+    queryKnn ||
+    view.queryJoin ||
+    view.queryClustering ||
+    (view.queryRange && activeRangeQuery !== null);
   const trajectoryFilter = useCallback(
     (idProperty: string): FilterSpecification | null => {
       const filters: FilterSpecification[] = [];

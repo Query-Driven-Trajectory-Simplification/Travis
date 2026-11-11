@@ -1,4 +1,3 @@
-import { readFile, stat } from "fs/promises";
 import {
   splitDataset,
   type TrajectoryDataset,
@@ -7,7 +6,7 @@ import {
   type View,
 } from "./dataset";
 import { loadAllSummaries } from "./summaries";
-import { backendDataFile } from "./backend-data";
+import { knnVersion, readKnn } from "./backend-parquet";
 import { parquetFile, query as runQuery } from "./parquet";
 
 // rank 0 is the query itself, 1 is its nearest neighbour
@@ -45,54 +44,26 @@ export type Knn = {
   } | null;
 };
 
-type KnnQuery = { id: number; neighbours: number[] };
-
-async function readQueries(fileName: string): Promise<KnnQuery[] | null> {
-  const file = await readFile(backendDataFile(fileName), "utf8").catch(
-    () => null,
-  );
-  if (file === null) return null;
-  const parsed = JSON.parse(file) as {
-    queries?: KnnQuery[];
-    [key: string]: KnnQuery[] | KnnQuery | undefined;
-  };
-  return Array.isArray(parsed.queries)
-    ? parsed.queries
-    : Object.values(parsed).filter(
-        (value): value is KnnQuery =>
-          !!value &&
-          !Array.isArray(value) &&
-          typeof value.id === "number" &&
-          Array.isArray(value.neighbours),
-      );
-}
-
-const ORIGINAL_KNN = "knn_queries.json";
-
 export async function getKnn(
   view: View,
   stale: TrajectoryDataset[] = [],
 ): Promise<Knn | null> {
   if (!view.queryKnn) return null;
   const simplified = view.trajectoryDataset !== "original";
-  const queries = await readQueries(
-    simplified ? `knn_${view.trajectoryDataset}.json` : ORIGINAL_KNN,
-  );
+  const queries = await readKnn(view.trajectoryDataset);
   if (queries === null) return null;
   const rows = await loadAllSummaries("original");
   const showPoints =
     view.trajectoryDisplay === "points" || view.trajectoryDisplay === "both";
 
-  // The picked query stays across datasets; fall back to the first if it's missing
+  // The picked query stays across datasets; all queries are shown if it's missing
   const choice =
-    view.knnQuery === "all"
-      ? null
-      : queries.some(({ id }) => id === view.knnQuery)
-        ? view.knnQuery
-        : queries[0]?.id;
+    view.knnQuery !== "all" && queries.some(({ id }) => id === view.knnQuery)
+      ? view.knnQuery
+      : null;
   const query = queries.find(({ id }) => id === choice);
   // The same query's neighbours on Original, to compare against
-  const original = simplified ? await readQueries(ORIGINAL_KNN) : null;
+  const original = simplified ? await readKnn("original") : null;
   const truth = original?.find(({ id }) => id === choice);
   // Same neighbours as Original per query, for colouring the query dots
   const overlap =
@@ -241,22 +212,18 @@ export type KnnOverview = {
 // Overlap per query, cached until the backend rewrites the file
 const overlapCache = new Map<
   string,
-  { mtime: number; matches: Map<number, number> }
+  { version: string; matches: Map<number, number> }
 >();
 
 async function overlaps(
   dataset: TrajectoryDataset,
   truth: Map<number, Set<number>>,
 ): Promise<Map<number, number> | null> {
-  const fileName = `knn_${dataset}.json`;
-  const mtime = await stat(backendDataFile(fileName)).then(
-    (file) => file.mtimeMs,
-    () => null,
-  );
-  if (mtime === null) return null;
+  const version = await knnVersion(dataset);
+  if (version === null) return null;
   const cached = overlapCache.get(dataset);
-  if (cached?.mtime === mtime) return cached.matches;
-  const queries = await readQueries(fileName);
+  if (cached?.version === version) return cached.matches;
+  const queries = await readKnn(dataset);
   if (queries === null) return null;
   const matches = new Map(
     queries.flatMap(({ id, neighbours }) => {
@@ -266,7 +233,7 @@ async function overlaps(
         : [];
     }),
   );
-  overlapCache.set(dataset, { mtime, matches });
+  overlapCache.set(dataset, { version, matches });
   return matches;
 }
 
@@ -276,7 +243,7 @@ export async function getKnnOverview(
   stale: TrajectoryDataset[] = [],
 ): Promise<KnnOverview | null> {
   if (!view.queryKnn) return null;
-  const original = await readQueries(ORIGINAL_KNN);
+  const original = await readKnn("original");
   if (original === null) return null;
   const truth = new Map(
     original.map(({ id, neighbours }) => [id, new Set(neighbours)]),

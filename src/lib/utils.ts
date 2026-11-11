@@ -13,6 +13,13 @@ export function formatPercent(share: number, fractionDigits = 1): string {
   })}%`;
 }
 
+export function formatScore(score: number, fractionDigits = 3): string {
+  return score.toLocaleString("en-US", {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
+
 export function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);

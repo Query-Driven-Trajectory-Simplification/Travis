@@ -1,4 +1,5 @@
 import type {
+  CircleLayerSpecification,
   DataDrivenPropertyValueSpecification,
   ExpressionSpecification,
   Map,
@@ -30,6 +31,69 @@ export const RANGE_HITS = "range-hits";
 export const RANGE_HITS_FILTERED = "range-hits-filtered";
 export const RANGE_POINTS = "query-range-points";
 export const RANGE_LOST = "range-lost";
+export const COMPARE_LOST = "compare-lost";
+export const COMPARE_MEMBERS = "compare-members";
+export const COMPARE_MEMBERS_SIMPLIFIED = "compare-members-simplified";
+export const COMPARE_FOCUS = "compare-focus";
+export const COMPARE_FOCUS_SIMPLIFIED = "compare-focus-simplified";
+export const COMPARE_HOVER = "compare-hover";
+export const COMPARE_POINTS = "compare-points";
+export const COMPARE_TUBES = "compare-tubes";
+
+// Query dots are coloured like the range query dots: red when a
+// simplification keeps none of the answer, green when it keeps all
+const TUBE_METRES = 300;
+const METRES_PER_PIXEL_AT_16 =
+  (156543.03 * Math.cos((40 * Math.PI) / 180)) / 2 ** 16;
+
+const weighted = (from: number, to: number): ExpressionSpecification => [
+  "+",
+  from,
+  ["*", to - from, ["coalesce", ["get", "weight"], 0]],
+];
+
+const queryDotPaint: CircleLayerSpecification["paint"] = {
+  "circle-color": [
+    "match",
+    ["get", "kind"],
+    "start",
+    START_COLOR,
+    "end",
+    END_COLOR,
+    // No score (Original, or a dataset from an older backend run): neutral grey
+    [
+      "case",
+      ["==", ["typeof", ["get", "kept"]], "number"],
+      [
+        "interpolate",
+        ["linear"],
+        ["get", "kept"],
+        0,
+        RANGE_LOST_COLOR,
+        0.5,
+        RANGE_HALF_COLOR,
+        1,
+        RANGE_KEPT_COLOR,
+      ],
+      KNN_LOST_COLOR,
+    ],
+  ],
+  // Zoom has to be the top-level input, so the kind is checked per stop
+  "circle-radius": [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    8,
+    ["case", ["==", ["get", "kind"], "query"], 2, 7],
+    12,
+    ["case", ["==", ["get", "kind"], "query"], 4, 7],
+    16,
+    7,
+  ],
+  "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
+  "circle-stroke-color": "#0f172a",
+  "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
+};
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -397,49 +461,99 @@ function addRestOfTrackLayers(map: Map) {
     type: "circle",
     source: "knn-points",
     layout: { visibility: "none" },
+    paint: queryDotPaint,
+  });
+
+  const lineWidth = (from: number, to: number): ExpressionSpecification => [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    8,
+    from,
+    16,
+    to,
+  ];
+  map.addLayer({
+    id: COMPARE_LOST,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", visibility: "none" },
     paint: {
-      // Query dots are coloured like the range query dots: red when a
-      // simplification keeps none of the neighbours, green when it keeps all
-      "circle-color": [
-        "match",
-        ["get", "kind"],
-        "start",
-        START_COLOR,
-        "end",
-        END_COLOR,
-        // No score (a dataset from an older backend run): neutral grey
-        [
-          "case",
-          ["==", ["typeof", ["get", "kept"]], "number"],
-          [
-            "interpolate",
-            ["linear"],
-            ["get", "kept"],
-            0,
-            RANGE_LOST_COLOR,
-            0.5,
-            RANGE_HALF_COLOR,
-            1,
-            RANGE_KEPT_COLOR,
-          ],
-          KNN_LOST_COLOR,
-        ],
+      "line-color": KNN_LOST_COLOR,
+      "line-opacity": 0.8,
+      "line-dasharray": [2, 2],
+      "line-width": lineWidth(1.2, 3),
+    },
+  });
+  map.addLayer({
+    id: COMPARE_TUBES,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+    paint: {
+      "line-color": KNN_LOST_COLOR,
+      "line-opacity": 0.45,
+      "line-width": [
+        "interpolate",
+        ["exponential", 2],
+        ["zoom"],
+        8,
+        3,
+        10,
+        3,
+        16,
+        TUBE_METRES / METRES_PER_PIXEL_AT_16,
+        22,
+        (TUBE_METRES / METRES_PER_PIXEL_AT_16) * 64,
       ],
-      // Zoom has to be the top-level input, so the kind is checked per stop
+    },
+  });
+  for (const [id, source, color, width] of [
+    [COMPARE_MEMBERS, "original", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
+    [COMPARE_MEMBERS_SIMPLIFIED, "filtered", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
+    [COMPARE_FOCUS, "original", KNN_QUERY_COLOR, [3, 7]],
+    [COMPARE_FOCUS_SIMPLIFIED, "filtered", KNN_QUERY_COLOR, [3, 7]],
+    [COMPARE_HOVER, "original", HOVER_COLOR, [2.5, 6]],
+  ] as const) {
+    map.addLayer({
+      id,
+      type: "line",
+      source,
+      ...(source === "original" ? { "source-layer": "tracks" } : {}),
+      filter: NONE,
+      layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+      paint: {
+        "line-color": color,
+        "line-width": lineWidth(width[0], width[1]),
+      },
+    });
+  }
+  map.addSource(COMPARE_POINTS, {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: COMPARE_POINTS,
+    type: "circle",
+    source: COMPARE_POINTS,
+    layout: { visibility: "none" },
+    paint: {
+      ...queryDotPaint,
       "circle-radius": [
         "interpolate",
         ["linear"],
         ["zoom"],
         8,
-        ["case", ["==", ["get", "kind"], "query"], 2, 7],
+        ["case", ["==", ["get", "kind"], "query"], weighted(2, 6), 7],
         12,
-        ["case", ["==", ["get", "kind"], "query"], 4, 7],
+        ["case", ["==", ["get", "kind"], "query"], weighted(3, 9), 7],
         16,
-        7,
+        ["case", ["==", ["get", "kind"], "query"], weighted(5, 12), 7],
       ],
-      "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
-      "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
     },
   });
 

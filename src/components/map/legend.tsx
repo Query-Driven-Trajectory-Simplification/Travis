@@ -5,6 +5,7 @@ import { useView } from "@/components/view/view-context";
 import { activeAnalysis, datasetLabel } from "@/lib/dataset";
 import {
   END_COLOR,
+  KNN_LOST_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   LOST_DASH,
@@ -55,12 +56,18 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   const { activeRangeQuery } = useMapContext();
   const analysis = activeAnalysis(view);
   const showRoutes = view.trajectoryDisplay !== "none";
+  const simplified = view.trajectoryDataset !== "original";
+  const comparing = analysis === "join" || analysis === "clustering";
+  const picked =
+    (analysis === "join" && view.joinTrajectory !== "all") ||
+    (analysis === "clustering" && view.cluster !== "all");
 
   return (
     <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm">
       <ul className="flex flex-col gap-1">
         {showRoutes &&
           analysis !== "knn" &&
+          !comparing &&
           !(analysis === "range" && activeRangeQuery !== null) && (
             <Item
               color={TRACK_COLOR}
@@ -72,7 +79,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
           <Item
             color={SCORE_GRADIENT}
             swatch="line"
-            label="Query · neighbours kept, 0% → 100%"
+            label="Query · Recall@k, 0 → 1"
           />
         )}
         {analysis === "knn" && view.knnQuery !== "all" && (
@@ -99,7 +106,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
             <Item
               color={SCORE_GRADIENT}
               swatch="line"
-              label="Query · matches kept, 0% → 100%"
+              label="Query · Recall, 0 → 1"
             />
           ))}
         {analysis === "range" && activeRangeQuery !== null && (
@@ -129,8 +136,71 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
               />
             </>
           )}
+        {analysis === "join" && !picked && (
+          <>
+            <Item
+              color={SCORE_GRADIENT}
+              swatch="dot"
+              label="Trajectory · F1, 0 → 1"
+            />
+            <Item
+              color={KNN_LOST_COLOR}
+              swatch="dot"
+              label="Larger dot · more partners on Original"
+            />
+          </>
+        )}
+        {analysis === "clustering" && !picked && (
+          <Item
+            color={simplified ? SCORE_GRADIENT : KNN_LOST_COLOR}
+            swatch="line"
+            label={
+              simplified
+                ? "Cluster · 150 m either side of the medoid route, F1 0 → 1"
+                : "Cluster · 150 m either side of the medoid route"
+            }
+          />
+        )}
+        {comparing && picked && (
+          <>
+            <Item
+              color={KNN_QUERY_COLOR}
+              swatch="line"
+              label={analysis === "join" ? "Trajectory" : "Medoid"}
+            />
+            <Item
+              color={KNN_NEIGHBOUR_COLOR}
+              swatch="line"
+              label={
+                analysis === "join"
+                  ? simplified
+                    ? "Partners · also on Original"
+                    : "Partners · within the join distance"
+                  : simplified
+                    ? "Members · also in Original's cluster"
+                    : "Members"
+              }
+            />
+            {simplified && (
+              <>
+                <Item
+                  color={RANGE_EXTRA_COLOR}
+                  swatch="line"
+                  label="New · not on Original"
+                />
+                <Item
+                  color={LOST_DASH()}
+                  swatch="line"
+                  label="Lost · on Original only"
+                />
+              </>
+            )}
+          </>
+        )}
         {view.raw && <Item color={RAW_COLOR} swatch="line" label="Raw GPS" />}
-        {(hasSelection || (analysis === "knn" && view.knnQuery !== "all")) && (
+        {(hasSelection ||
+          (analysis === "knn" && view.knnQuery !== "all") ||
+          (comparing && picked)) && (
           <>
             <Item color={START_COLOR} swatch="dot" label="Start" />
             <Item color={END_COLOR} swatch="dot" label="End" />

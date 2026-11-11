@@ -16,7 +16,7 @@ import { datasetLabel } from "@/lib/dataset";
 import { ScoreTable } from "@/components/analysis/score-table";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import { formatDay } from "@/lib/queries";
-import { formatNumber, formatPercent } from "@/lib/utils";
+import { formatNumber, formatPercent, formatScore } from "@/lib/utils";
 import { useMemo } from "react";
 
 export function KnnCard({
@@ -32,11 +32,9 @@ export function KnnCard({
   const { hoveredKnn, setHoveredKnn } = useMapContext();
   const { knnQuery } = view;
   const activeKnn =
-    knnQuery === "all"
-      ? "all"
-      : knn?.queries.some(({ id }) => id === knnQuery)
-        ? knnQuery
-        : (knn?.queries[0]?.id ?? null);
+    knnQuery !== "all" && knn?.queries.some(({ id }) => id === knnQuery)
+      ? knnQuery
+      : "all";
   const hoverKnn = setHoveredKnn;
   const k = overview?.k ?? 0;
   // Neighbours that are the same as on Original, over every query
@@ -57,7 +55,7 @@ export function KnnCard({
               id,
               score: matches,
               bar: k === 0 ? 0 : matches / k,
-              value: formatPercent(k === 0 ? 0 : matches / k, 0),
+              value: formatScore(k === 0 ? 0 : matches / k, 2),
               title: `${matches} of its ${k} neighbours are the same as on Original`,
             };
       }),
@@ -68,12 +66,14 @@ export function KnnCard({
     <Section title="Nearest neighbours">
       {overview && overview.scores.length > 0 && (
         <ScoreTable
+          metric="Recall@k"
+          description={`The share of Original's ${overview.k} nearest neighbours that the simplified data also finds, averaged over the queries.`}
           scores={overview.scores.map((score) => ({
             ...score,
             value: overview.k === 0 ? 0 : score.mean / overview.k,
             title: `${formatPercent(score.perfect, 0)} of queries keep all ${overview.k} neighbours · ${formatNumber(score.mean, 1)} of ${overview.k} on average`,
           }))}
-          format={(value) => formatPercent(value)}
+          format={(value) => formatScore(value)}
           current={view.trajectoryDataset}
           pick={(dataset) => change({ trajectoryDataset: dataset })}
         />
@@ -93,8 +93,8 @@ export function KnnCard({
             />
             {totalSame !== null ? (
               <Metric
-                label={`Kept · ${datasetLabel(view.trajectoryDataset)}`}
-                value={formatPercent(totalSame / (knn.queries.length * k))}
+                label={`Recall@k · ${datasetLabel(view.trajectoryDataset)}`}
+                value={formatScore(totalSame / (knn.queries.length * k))}
                 note={`${formatNumber(totalSame)} neighbours · avg ${formatNumber(totalSame / knn.queries.length, 1)} per query`}
               />
             ) : (

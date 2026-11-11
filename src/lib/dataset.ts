@@ -59,20 +59,29 @@ export type View = {
   trajectoryDataset: TrajectoryDataset;
   trajectoryDisplay: TrajectoryDisplay;
   trajectoryWeekOnly: boolean;
-  // null = the first query, "all" = one dot per query
-  knnQuery: number | "all" | null;
+  // "all" = one dot per query
+  knnQuery: number | "all";
+  queryJoin: boolean;
+  joinTrajectory: number | "all";
+  queryClustering: boolean;
+  cluster: number | "all";
 };
 
-export type Analysis = "overview" | "knn" | "range" | "heatmap";
+export type Analysis =
+  "overview" | "knn" | "range" | "join" | "clustering" | "heatmap";
 
 export const activeAnalysis = (view: View): Analysis =>
   view.queryKnn
     ? "knn"
     : view.queryRange
       ? "range"
-      : view.queryHeatmap
-        ? "heatmap"
-        : "overview";
+      : view.queryJoin
+        ? "join"
+        : view.queryClustering
+          ? "clustering"
+          : view.queryHeatmap
+            ? "heatmap"
+            : "overview";
 
 export const trajectoryWeek = (view: View): number | null => {
   if (!view.trajectoryWeekOnly) return null;
@@ -82,9 +91,30 @@ export const trajectoryWeek = (view: View): number | null => {
   return null;
 };
 
-export const analysisPatch = (analysis: Analysis): Partial<View> => ({
+export function pickedTrajectory(view: View): number | null {
+  const analysis = activeAnalysis(view);
+  const pick =
+    analysis === "knn"
+      ? view.knnQuery
+      : analysis === "join"
+        ? view.joinTrajectory
+        : analysis === "clustering"
+          ? view.cluster
+          : "all";
+  return pick === "all" ? null : pick;
+}
+
+export const analysisPatch = (
+  analysis: Analysis,
+  carry: number | null = null,
+): Partial<View> => ({
+  knnQuery: carry ?? "all",
+  joinTrajectory: carry ?? "all",
+  cluster: carry ?? "all",
   queryKnn: analysis === "knn",
   queryRange: analysis === "range",
+  queryJoin: analysis === "join",
+  queryClustering: analysis === "clustering",
   queryHeatmap: analysis === "heatmap",
 });
 
@@ -114,6 +144,10 @@ export function parseView(
     qrw?: string;
     qk?: string;
     qkq?: string;
+    qj?: string;
+    qjt?: string;
+    qc?: string;
+    qcc?: string;
     td?: string;
     dp?: string;
     tw?: string;
@@ -134,7 +168,11 @@ export function parseView(
         : "original",
     trajectoryDisplay: parseTrajectoryDisplay(params.dp),
     trajectoryWeekOnly: params.tw === "1",
-    knnQuery: params.qkq === "all" ? "all" : parseIndex(params.qkq),
+    knnQuery: parseIndex(params.qkq) ?? "all",
+    queryJoin: params.qj === "1",
+    joinTrajectory: parseIndex(params.qjt) ?? "all",
+    queryClustering: params.qc === "1",
+    cluster: parseIndex(params.qcc) ?? "all",
   };
 }
 
@@ -160,6 +198,10 @@ export function setViewParams(
     trajectoryDisplay,
     trajectoryWeekOnly,
     knnQuery,
+    queryJoin,
+    joinTrajectory,
+    queryClustering,
+    cluster,
   }: View,
 ) {
   if (raw) params.set("raw", "1");
@@ -182,7 +224,15 @@ export function setViewParams(
   else params.delete("dp");
   if (trajectoryWeekOnly) params.set("tw", "1");
   else params.delete("tw");
-  if (knnQuery !== null) params.set("qkq", String(knnQuery));
+  if (knnQuery !== "all") params.set("qkq", String(knnQuery));
   else params.delete("qkq");
+  if (queryJoin) params.set("qj", "1");
+  else params.delete("qj");
+  if (joinTrajectory !== "all") params.set("qjt", String(joinTrajectory));
+  else params.delete("qjt");
+  if (queryClustering) params.set("qc", "1");
+  else params.delete("qc");
+  if (cluster !== "all") params.set("qcc", String(cluster));
+  else params.delete("qcc");
   for (const old of ["v", "knd", "rd", "ps", "pt"]) params.delete(old);
 }

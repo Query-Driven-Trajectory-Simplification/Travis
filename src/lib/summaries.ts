@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { backendDataFile } from "./backend-data";
+import { readRangeAnswers, readRangeQueries } from "./backend-parquet";
 import {
   activeAnalysis,
   type TrajectoryDataset,
@@ -145,19 +144,16 @@ export async function getTrajectoryIdsForWeek(
 }
 
 async function rangeIdsForWeek(view: View, week: number): Promise<number[]> {
-  const readJson = async <T>(name: string) =>
-    JSON.parse(await readFile(backendDataFile(name), "utf8")) as T;
-  const { features } =
-    await readJson<GeoJSON.FeatureCollection>("range.geojson");
-  const found =
-    view.trajectoryDataset === "original"
-      ? features.map((feature) => feature.properties?.ids as number[])
-      : await readJson<number[][]>(`range_${view.trajectoryDataset}.json`);
+  const [queries, found] = await Promise.all([
+    readRangeQueries(),
+    readRangeAnswers(view.trajectoryDataset),
+  ]);
+  if (!queries || !found) return [];
   const ids = new Set<number>();
-  features.forEach((feature, index) => {
-    if (weekOf(feature.properties?.t_min as number) !== week) return;
-    for (const id of found[index] ?? []) ids.add(id);
-  });
+  for (const { query, tMin } of queries) {
+    if (weekOf(tMin) !== week) continue;
+    for (const id of found[query] ?? []) ids.add(id);
+  }
   return [...ids].sort((a, b) => a - b);
 }
 

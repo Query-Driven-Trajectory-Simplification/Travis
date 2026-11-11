@@ -6,26 +6,9 @@ export const BACKEND_DATA_DIR =
   process.env.BACKEND_DATA_DIR ??
   path.join(process.cwd(), "public", "data", "backend");
 
-const BACKEND_HEATMAP_FILE =
+export const BACKEND_HEATMAP_FILE =
   process.env.BACKEND_HEATMAP_FILE ??
   path.join(path.dirname(BACKEND_DATA_DIR), "geojson", "heatmap.geojson.gz");
-
-const allowedFiles = new Set([
-  "heatmap.geojson",
-  "range.geojson",
-  "knn_queries.json",
-]);
-
-const resultFile = /^(?:knn|trajectories|range)_(.+)\.json$/;
-
-export function backendDataFile(name: string) {
-  const result = resultFile.exec(name);
-  if (!allowedFiles.has(name) && !(result && SIMPLIFIED.test(result[1]))) {
-    throw new Error(`Unsupported backend data file: ${name}`);
-  }
-  if (name === "heatmap.geojson") return BACKEND_HEATMAP_FILE;
-  return path.join(/*turbopackIgnore: true*/ BACKEND_DATA_DIR, name);
-}
 
 export function listDatasets(): string[] {
   let files: string[];
@@ -62,10 +45,11 @@ const mtimeOf = (name: string) => {
 
 // Datasets written before the backend's latest run. Their trajectory IDs can
 // belong to an older geolife.parquet, so comparing them with Original gives
-// meaningless numbers. One backend run writes knn_queries.json first and the
-// simplified datasets after it.
+// meaningless numbers. One backend run writes knn_original.parquet first and
+// the simplified datasets after it.
 export function listStaleDatasets(datasets: string[]): string[] {
-  const latestRun = mtimeOf("knn_queries.json") ?? mtimeOf("range.geojson");
+  const latestRun =
+    mtimeOf("knn_original.parquet") ?? mtimeOf("range_queries.parquet");
   if (latestRun === null) return [];
   // A minute of slack for clock and file system rounding
   return datasets.filter(

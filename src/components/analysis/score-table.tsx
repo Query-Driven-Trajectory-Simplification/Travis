@@ -7,11 +7,15 @@ import { cn } from "@/lib/utils";
 // Click a score to switch to that dataset. Datasets from an older backend
 // run are left out, since their numbers can't be compared.
 export function ScoreTable({
+  metric,
+  description,
   scores: allScores,
   format,
   current,
   pick,
 }: {
+  metric: string;
+  description: string;
   scores: DatasetScore[];
   format: (value: number) => string;
   current: string;
@@ -45,10 +49,12 @@ export function ScoreTable({
   );
   return (
     <div className="flex flex-col gap-2 border-b pb-4">
-      <span className="text-xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{metric}</span>:{" "}
+        {description} From 0 to 1, higher is better.{" "}
         <span className="text-emerald-400">Green</span> is the best method for
         each rate.
-      </span>
+      </p>
       <table className="w-full max-w-md text-xs tabular-nums">
         <thead>
           <tr className="text-muted-foreground">

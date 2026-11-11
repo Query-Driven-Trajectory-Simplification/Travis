@@ -69,18 +69,25 @@ example, on Windows:
 BACKEND_DATA_DIR=C:/Users/nicol/Documents/GitHub/Backend/data/output/geolife
 ```
 
-The frontend reads `heatmap.geojson`, `range.geojson` and
-`knn_queries.json` directly from that directory at request time. Rerun the
-backend and refresh the frontend to see new results; no copying is needed.
-Range comparison files (`range_RDP_*.json` and `range_SED_*.json`) contain the
-trajectory IDs matched by the same 500 range queries. The frontend compares
-those counts with the original IDs from `range.geojson` and shows per-query
-and aggregate retention statistics.
-The `trajectories_RDP_*.json` and `trajectories_SED_*.json` GeoJSON files are
-also loaded directly from this directory. Pick a method and rate under Data to
+The backend writes only Parquet files, and the frontend reads them with DuckDB
+at request time. Rerun the backend and refresh the frontend to see new
+results; no copying is needed.
+
+| File                                                          | Contents                                                                                  |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `trajectories_<dataset>.parquet`                              | The simplified trajectories (`trajectory_id`, `t`, `lat`, `lon`)                          |
+| `knn_original.parquet`, `knn_<dataset>.parquet`               | Neighbours per query (`query_trajectory_id`, `rank`, `neighbor_trajectory_id`)            |
+| `range_queries.parquet`                                       | The range query boxes (`query_index`, `t_min`, `t_max`, corner `lon` and `lat` lists)     |
+| `range_original.parquet`, `range_<dataset>.parquet`           | Matches per range query (`query_index`, `trajectory_id`)                                  |
+| `join_original.parquet`, `join_<dataset>.parquet`             | Trajectory pairs within the join distance (`first_trajectory_id`, `second_trajectory_id`) |
+| `clustering_original.parquet`, `clustering_<dataset>.parquet` | Route clusters (`cluster`, `trajectory_id`, `medoid`)                                     |
+
+`<dataset>` is `<method>_<rate>pct`, with `_a<alpha>` for allocation exponents
+other than 1. The frontend compares each dataset's answers with `_original`
+and shows per-query and aggregate scores. Pick a method and rate under Data to
 show those simplified trajectories on the map. The methods and rates come from
-the `trajectories_<method>_<rate>pct.parquet` files in `BACKEND_DATA_DIR`, so
-new backend results show up without changing the frontend.
+the `trajectories_<dataset>.parquet` files in `BACKEND_DATA_DIR`, so new
+backend results show up without changing the frontend.
 The current range and heatmap files are still computed on the original
 trajectories; the UI labels that distinction explicitly.
 The heatmap generator writes `heatmap.geojson.gz` to the backend repository's

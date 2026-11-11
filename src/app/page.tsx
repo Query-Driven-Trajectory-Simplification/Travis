@@ -26,10 +26,14 @@ import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn, getKnnOverview } from "@/lib/knn";
 import { getRangeOverview } from "@/lib/range";
+import { getJoin, getJoinOverview } from "@/lib/join";
+import { getClustering, getClusteringOverview } from "@/lib/clustering";
 import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
 import { Stats } from "@/components/stats";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
+import { JoinCard } from "@/components/analysis/join";
+import { ClusteringCard } from "@/components/analysis/clustering";
 import { HeatmapCard } from "@/components/analysis/heatmap";
 import { ViewProvider } from "@/components/view/view-context";
 
@@ -63,6 +67,10 @@ export default async function Home({
     qrw?: string;
     qk?: string;
     qkq?: string;
+    qj?: string;
+    qjt?: string;
+    qc?: string;
+    qcc?: string;
     td?: string;
     dp?: string;
     tw?: string;
@@ -96,6 +104,20 @@ export default async function Home({
     analysis === "range"
       ? await getRangeOverview(view, datasets, staleDatasets)
       : null;
+  const join = analysis === "join" ? await getJoin(view, staleDatasets) : null;
+  const joinOverview =
+    analysis === "join"
+      ? await getJoinOverview(view, datasets, staleDatasets)
+      : null;
+  const clustering =
+    analysis === "clustering" ? await getClustering(view, staleDatasets) : null;
+  const clusteringOverview =
+    analysis === "clustering"
+      ? await getClusteringOverview(view, datasets, staleDatasets)
+      : null;
+  if (knn && !knn.active) view.knnQuery = "all";
+  if (join && !join.active) view.joinTrajectory = "all";
+  if (clustering && !clustering.active) view.cluster = "all";
   const stats = await getStats(view);
   const summary =
     analysis === "overview"
@@ -132,6 +154,7 @@ export default async function Home({
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
                 knn={knn}
+                comparison={join?.comparison ?? clustering?.comparison ?? null}
                 trajectoryWeekIds={
                   week !== null
                     ? await getTrajectoryIdsForWeek(view, week)
@@ -151,6 +174,15 @@ export default async function Home({
             <Stats stats={stats} />
             {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
             {analysis === "range" && <RangeCard overview={rangeOverview} />}
+            {analysis === "join" && (
+              <JoinCard join={join} overview={joinOverview} />
+            )}
+            {analysis === "clustering" && (
+              <ClusteringCard
+                clustering={clustering}
+                overview={clusteringOverview}
+              />
+            )}
             {analysis === "heatmap" && <HeatmapCard />}
             {summary && <TrajTable {...summary} />}
           </PendingDim>
