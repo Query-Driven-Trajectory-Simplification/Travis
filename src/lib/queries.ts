@@ -71,33 +71,50 @@ export const fetchHeatmap = cached(async () => {
   return { ranges, weeks };
 });
 
+// The query boxes and Original's matches, fetched once for every dataset
+const fetchRangeQueries = cached(() =>
+  fetchJson<GeoJSON.FeatureCollection>("range.geojson"),
+);
+
 // Each range query covers one week from its t_min; it's put in the week its
 // t_min falls in.
 export const fetchRange = cachedByKey(async (dataset) => {
-  const data = await fetchJson<GeoJSON.FeatureCollection>("range.geojson");
-  const originalIds = data.features.map(
+  const queries = await fetchRangeQueries();
+  const originalIds = queries.features.map(
     (feature) => feature.properties?.ids as number[],
   );
   const selectedIds =
     dataset === "original"
       ? originalIds
       : await fetchJson<number[][]>(`range_${dataset}.json`);
-  if (selectedIds.length !== data.features.length) {
+  if (selectedIds.length !== queries.features.length) {
     throw new Error(
-      `range_${dataset}.json has ${selectedIds.length} queries; expected ${data.features.length}`,
+      `range_${dataset}.json has ${selectedIds.length} queries; expected ${queries.features.length}`,
     );
   }
-  data.features.forEach((feature, index) => {
-    feature.properties = {
-      ...feature.properties,
-      ids: selectedIds[index],
-      originalIds: originalIds[index],
+  const features = queries.features.map((feature, index) => {
+    const ids = selectedIds[index] ?? [];
+    const original = new Set(originalIds[index]);
+    const hits = ids.filter((id) => original.has(id)).length;
+    return {
+      ...feature,
+      properties: {
+        ...feature.properties,
+        ids,
+        originalIds: originalIds[index],
+        original: original.size,
+        selected: ids.length,
+        // Share of Original's matches still found, 1 when Original found none
+        kept: original.size === 0 ? 1 : hits / original.size,
+        week: weekOf(feature.properties?.t_min as number),
+      },
     };
   });
-  for (const { properties } of data.features) {
-    properties!.week = weekOf(properties!.t_min);
-  }
-  const weeks = toWeeks(data.features.map((f) => f.properties!.week));
+  const data: GeoJSON.FeatureCollection = {
+    type: "FeatureCollection",
+    features,
+  };
+  const weeks = toWeeks(features.map((f) => f.properties.week));
   return { data, weeks } satisfies RangeData;
 });
 

@@ -13,16 +13,23 @@ import {
   RAW_COLOR,
   START_COLOR,
   HEATMAP_COLORS,
+  KNN_LOST_COLOR,
+  RANGE_LOST_LINE_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   QUERY_RANGE_COLOR,
   RANGE_HIT_COLOR,
+  RANGE_KEPT_COLOR,
+  RANGE_HALF_COLOR,
+  RANGE_LOST_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
 export const TRACK_HOVER = "original-hover";
 export const RANGE_HITS = "range-hits";
 export const RANGE_HITS_FILTERED = "range-hits-filtered";
+export const RANGE_POINTS = "query-range-points";
+export const RANGE_LOST = "range-lost";
 
 // Log scale from the fewest (first colour) to the most (last colour)
 // trajectories in a cell
@@ -220,6 +227,22 @@ function addRestOfTrackLayers(map: Map) {
     layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
     paint: { "line-color": RANGE_HIT_COLOR, "line-width": hitWidth },
   });
+  // Matches on Original that the simplified dataset no longer finds. Above
+  // the kept ones, since they often share the same roads.
+  map.addLayer({
+    id: RANGE_LOST,
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": RANGE_LOST_LINE_COLOR,
+      "line-opacity": 0.95,
+      "line-dasharray": [2, 1.5],
+      "line-width": hitWidth,
+    },
+  });
 
   map.addSource("query-range", {
     type: "geojson",
@@ -230,7 +253,8 @@ function addRestOfTrackLayers(map: Map) {
     type: "fill",
     source: "query-range",
     layout: { visibility: "none" },
-    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.015 },
+    // Boxes only show for one week at a time
+    paint: { "fill-color": QUERY_RANGE_COLOR, "fill-opacity": 0.08 },
   });
   map.addLayer({
     id: "query-range-line",
@@ -239,8 +263,35 @@ function addRestOfTrackLayers(map: Map) {
     layout: { visibility: "none" },
     paint: {
       "line-color": QUERY_RANGE_COLOR,
-      "line-width": 1,
-      "line-opacity": 0.35,
+      "line-width": 2,
+      "line-opacity": 0.9,
+    },
+  });
+  // All weeks at once: one dot per query at its box's centre, since 20,000
+  // overlapping boxes are unreadable. Coloured by how much is kept.
+  map.addSource(RANGE_POINTS, {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: RANGE_POINTS,
+    type: "circle",
+    source: RANGE_POINTS,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": QUERY_RANGE_COLOR,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        1.5,
+        12,
+        3.5,
+        16,
+        6,
+      ],
+      "circle-opacity": 0.85,
     },
   });
   map.addLayer({
@@ -256,6 +307,20 @@ function addRestOfTrackLayers(map: Map) {
     },
   });
 
+  map.addLayer({
+    id: "knn-lost",
+    type: "line",
+    source: "original",
+    "source-layer": "tracks",
+    filter: NONE,
+    layout: { "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": KNN_LOST_COLOR,
+      "line-opacity": 0.8,
+      "line-dasharray": [2, 2],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.2, 16, 3],
+    },
+  });
   for (const [id, color, width] of [
     ["knn-neighbours", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
     ["knn-query", KNN_QUERY_COLOR, [3, 7]],
@@ -283,6 +348,46 @@ function addRestOfTrackLayers(map: Map) {
     });
   }
 
+  // Neighbours on a simplified dataset, drawn from its simplified routes.
+  // Kept under the query, which always comes from the original tiles.
+  map.addLayer(
+    {
+      id: "knn-neighbours-simplified",
+      type: "line",
+      source: "filtered",
+      filter: NONE,
+      layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
+      paint: {
+        "line-color": KNN_NEIGHBOUR_COLOR,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 16, 4],
+      },
+    },
+    "knn-query",
+  );
+
+  map.addSource("knn-track-points", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "knn-track-points",
+    type: "circle",
+    source: "knn-track-points",
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": [
+        "case",
+        ["==", ["get", "rank"], 0],
+        KNN_QUERY_COLOR,
+        KNN_NEIGHBOUR_COLOR,
+      ],
+      "circle-opacity": ["get", "opacity"],
+      "circle-radius": POINT_RADIUS,
+      "circle-stroke-color": "#0f172a",
+      "circle-stroke-width": 1,
+    },
+  });
+
   map.addSource("knn-points", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -293,6 +398,8 @@ function addRestOfTrackLayers(map: Map) {
     source: "knn-points",
     layout: { visibility: "none" },
     paint: {
+      // Query dots are coloured like the range query dots: red when a
+      // simplification keeps none of the neighbours, green when it keeps all
       "circle-color": [
         "match",
         ["get", "kind"],
@@ -300,11 +407,39 @@ function addRestOfTrackLayers(map: Map) {
         START_COLOR,
         "end",
         END_COLOR,
-        KNN_QUERY_COLOR,
+        // No score (a dataset from an older backend run): neutral grey
+        [
+          "case",
+          ["==", ["typeof", ["get", "kept"]], "number"],
+          [
+            "interpolate",
+            ["linear"],
+            ["get", "kept"],
+            0,
+            RANGE_LOST_COLOR,
+            0.5,
+            RANGE_HALF_COLOR,
+            1,
+            RANGE_KEPT_COLOR,
+          ],
+          KNN_LOST_COLOR,
+        ],
       ],
-      "circle-radius": 7,
+      // Zoom has to be the top-level input, so the kind is checked per stop
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        ["case", ["==", ["get", "kind"], "query"], 2, 7],
+        12,
+        ["case", ["==", ["get", "kind"], "query"], 4, 7],
+        16,
+        7,
+      ],
+      "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
       "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": 2,
+      "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
     },
   });
 
@@ -347,22 +482,6 @@ function addRestOfTrackLayers(map: Map) {
       "circle-radius": 7,
       "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
       "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
-    },
-  });
-
-  map.addSource("playback", {
-    type: "geojson",
-    data: { type: "FeatureCollection", features: [] },
-  });
-  map.addLayer({
-    id: "playback-dots",
-    type: "circle",
-    source: "playback",
-    paint: {
-      "circle-color": ["get", "color"],
-      "circle-radius": 7,
-      "circle-stroke-color": "#0f172a",
-      "circle-stroke-width": 2,
     },
   });
 }

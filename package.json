@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "tiles:image": "docker build -t tippecanoe -f docker/tippecanoe.Dockerfile docker",
-    "tiles:build": "docker run --rm --init -t -v .:/data tippecanoe sh src/scripts/build-tiles.sh",
+    "tiles:build": "bun src/scripts/build-tiles.ts",
     "import:geolife": "docker run --rm --init -v .:/data tippecanoe sh -c 'mkdir -p public/data/parquet/geolife_raw && duckdb < src/scripts/import-geolife.sql' && bun run tiles:build geolife_raw",
     "predev": "bun run src/scripts/copy-maplibre-worker.mjs",
     "prebuild": "bun run src/scripts/copy-maplibre-worker.mjs",

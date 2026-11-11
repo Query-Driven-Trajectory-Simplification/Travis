@@ -22,7 +22,9 @@ export function useApplyLayerSettings(
   trajectoryWeekIds: number[] | null,
 ) {
   const { raw, queryKnn, trajectoryDataset, trajectoryDisplay } = view;
-  const { track, loadSource } = useMapContext();
+  const { track, loadSource, activeRangeQuery } = useMapContext();
+  // A picked range query shows only its own matches, like a picked kNN query
+  const onlyPicked = queryKnn || (view.queryRange && activeRangeQuery !== null);
   const trajectoryFilter = useCallback(
     (idProperty: string): FilterSpecification | null => {
       const filters: FilterSpecification[] = [];
@@ -49,7 +51,7 @@ export function useApplyLayerSettings(
       "filtered-line",
       "visibility",
       visibility(
-        !queryKnn &&
+        !onlyPicked &&
           trajectoryDataset !== "original" &&
           (trajectoryDisplay === "routes" || trajectoryDisplay === "both"),
       ),
@@ -58,12 +60,12 @@ export function useApplyLayerSettings(
       "filtered-points",
       "visibility",
       visibility(
-        !queryKnn &&
+        !onlyPicked &&
           trajectoryDataset !== "original" &&
           (trajectoryDisplay === "points" || trajectoryDisplay === "both"),
       ),
     );
-  }, [mapRef, loaded, queryKnn, trajectoryDataset, trajectoryDisplay]);
+  }, [mapRef, loaded, onlyPicked, trajectoryDataset, trajectoryDisplay]);
 
   const routesLoaded = useRef<string | null>(null);
   const pointsLoaded = useRef<string | null>(null);
@@ -72,12 +74,14 @@ export function useApplyLayerSettings(
   const showPoints =
     trajectoryDisplay === "points" || trajectoryDisplay === "both";
 
+  // Range queries draw their matches on the simplified routes even with Routes off
+  const needRoutes = showRoutes || view.queryRange;
   useEffect(() => {
-    if (!loaded || trajectoryDataset === "original" || !showRoutes) return;
+    if (!loaded || trajectoryDataset === "original" || !needRoutes) return;
     if (routesLoaded.current === trajectoryDataset) return;
     routesLoaded.current = trajectoryDataset;
     loadSource("routes", "filtered", routesUrl(trajectoryDataset));
-  }, [loaded, trajectoryDataset, showRoutes, loadSource]);
+  }, [loaded, trajectoryDataset, needRoutes, loadSource]);
 
   const routesKey =
     !queryKnn && showRoutes ? `routes:${trajectoryDataset}` : null;
@@ -149,11 +153,11 @@ export function useApplyLayerSettings(
     const map = mapRef.current;
     if (!map || !loaded) return;
     const lineVisible = visibility(
-      !queryKnn && trajectoryDataset === "original" && showRoutes,
+      !onlyPicked && trajectoryDataset === "original" && showRoutes,
     );
     map.setLayoutProperty(TRACK_LINE, "visibility", lineVisible);
     map.setLayoutProperty(TRACK_HOVER, "visibility", lineVisible);
-  }, [mapRef, loaded, queryKnn, trajectoryDataset, showRoutes]);
+  }, [mapRef, loaded, onlyPicked, trajectoryDataset, showRoutes]);
 
   const few = selectedId !== null || trajectoryWeekIds !== null;
   useEffect(() => {

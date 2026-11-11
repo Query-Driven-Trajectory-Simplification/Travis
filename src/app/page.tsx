@@ -3,8 +3,9 @@ import path from "node:path";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
+import { BasemapToggle } from "@/components/map/basemap-toggle";
+import { SelectionBadge } from "@/components/map/selection-badge";
 import { PendingBadge, PendingDim } from "@/components/pending";
-import { SelectionPanel } from "@/components/selection/selection-panel";
 import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import {
@@ -23,8 +24,9 @@ import {
 } from "@/lib/summaries";
 import { getSelectedTracks } from "@/lib/tracks";
 import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
-import { getKnn } from "@/lib/knn";
-import { listDatasets } from "@/lib/backend-data";
+import { getKnn, getKnnOverview } from "@/lib/knn";
+import { getRangeOverview } from "@/lib/range";
+import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
 import { Stats } from "@/components/stats";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
@@ -69,6 +71,7 @@ export default async function Home({
   const params = await searchParams;
 
   const datasets = listDatasets();
+  const staleDatasets = listStaleDatasets(datasets);
   const view = { ...parseView(params, datasets) };
   const hasRaw = rawAvailable();
   if (!hasRaw) view.raw = false;
@@ -84,7 +87,15 @@ export default async function Home({
   const rawPieces =
     rawId !== null && view.raw ? await getRawPieces(rawId) : null;
 
-  const knn = await getKnn(view);
+  const knn = await getKnn(view, staleDatasets);
+  const knnOverview =
+    analysis === "knn"
+      ? await getKnnOverview(view, datasets, staleDatasets)
+      : null;
+  const rangeOverview =
+    analysis === "range"
+      ? await getRangeOverview(view, datasets, staleDatasets)
+      : null;
   const stats = await getStats(view);
   const summary =
     analysis === "overview"
@@ -97,10 +108,18 @@ export default async function Home({
       : null;
 
   return (
-    <ViewProvider view={view} rawAvailable={hasRaw} datasets={datasets}>
+    <ViewProvider
+      view={view}
+      rawAvailable={hasRaw}
+      datasets={datasets}
+      staleDatasets={staleDatasets}
+    >
       <Sidebar />
       <MapProvider>
         <main className="flex flex-col pb-16 lg:grid lg:pb-0 lg:pl-18 lg:h-screen lg:grid-cols-2">
+          <h1 className="sr-only">
+            Travis · query-driven trajectory simplification
+          </h1>
           <div
             id="map"
             className="flex flex-col gap-4 p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0"
@@ -120,6 +139,8 @@ export default async function Home({
                 }
               />
               <MapLegend hasSelection={selected !== null} />
+              <BasemapToggle />
+              {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
@@ -128,11 +149,8 @@ export default async function Home({
           </div>
           <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
             <Stats stats={stats} />
-            {selected && (
-              <SelectionPanel selected={selected} tracks={selectedTracks} />
-            )}
-            {analysis === "knn" && <KnnCard knn={knn} />}
-            {analysis === "range" && <RangeCard />}
+            {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
+            {analysis === "range" && <RangeCard overview={rangeOverview} />}
             {analysis === "heatmap" && <HeatmapCard />}
             {summary && <TrajTable {...summary} />}
           </PendingDim>

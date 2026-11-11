@@ -1,21 +1,31 @@
 "use client";
 
 import type { ExpressionSpecification, LngLatBoundsLike } from "maplibre-gl";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import {
   NONE,
-  RANGE_HIT_GRADIENT,
-  rangeHitColor,
+  RANGE_EXTRA_COLOR,
+  RANGE_HIT_COLOR,
+  RANGE_LOST_LINE_COLOR,
 } from "@/components/map/constants";
-import { RANGE_HITS, RANGE_HITS_FILTERED } from "@/components/map/layers";
+import {
+  RANGE_HITS,
+  RANGE_HITS_FILTERED,
+  RANGE_LOST,
+  RANGE_POINTS,
+} from "@/components/map/layers";
 import { WeekSlider } from "@/components/analysis/week-slider";
 import { useMapContext } from "@/components/map/map-context";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Metric, Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
 import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
-import { cn, formatNumber } from "@/lib/utils";
+import type { RangeOverview } from "@/lib/range";
+import { ScoreTable } from "@/components/analysis/score-table";
+import { cn, formatNumber, formatPercent } from "@/lib/utils";
 
 type Bounds = [west: number, south: number, east: number, north: number];
 
@@ -43,18 +53,28 @@ function boundsOf(features: GeoJSON.Feature[]): Bounds | null {
   return bounds;
 }
 
-const COLUMNS =
-  "grid grid-cols-[minmax(4rem,1fr)_minmax(5rem,2fr)_minmax(3.5rem,auto)] items-center gap-2";
-
-export function RangeCard() {
-  const { view, change } = useView();
-  const [hoveredHit, setHoveredHit] = useState<number | null>(null);
+export function RangeCard({ overview }: { overview: RangeOverview | null }) {
+  const { view, change, staleDatasets } = useView();
+  const [pointedHit, setHoveredHit] = useState<number | null>(null);
   const {
     mapRef,
     loaded,
     activeRangeQuery: activeQuery,
     setActiveRangeQuery: setActiveQuery,
   } = useMapContext();
+  // A clicked chip stays highlighted until it is clicked again, or another
+  // query is picked
+  const [pinned, setPinned] = useState<{ query: number; id: number } | null>(
+    null,
+  );
+  const pinnedHit = pinned?.query === activeQuery ? pinned.id : null;
+  const setPinnedHit = (update: (id: number | null) => number | null) => {
+    const id = update(pinnedHit);
+    setPinned(
+      id === null || activeQuery === null ? null : { query: activeQuery, id },
+    );
+  };
+  const hoveredHit = pointedHit ?? pinnedHit;
   const [weeks, setWeeks] = useState<QueryWeek[] | null>(null);
   const [rangeData, setRangeData] = useState<RangeData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,34 +94,66 @@ export function RangeCard() {
     };
   }, [view.trajectoryDataset]);
 
-  const hitIds = useMemo(
-    () =>
-      activeQuery === null
-        ? null
-        : ((rangeData?.data.features.find(
-            ({ properties }) => properties?.query === activeQuery,
-          )?.properties?.ids as number[] | undefined) ?? []),
-    [activeQuery, rangeData],
-  );
-  const hitColors = useMemo(
-    () =>
-      new Map(
-        (hitIds ?? []).map((id, index) => [
-          id,
-          rangeHitColor(index, hitIds!.length),
-        ]),
-      ),
-    [hitIds],
-  );
-  const onFiltered =
-    view.trajectoryDataset !== "original" && view.trajectoryDisplay !== "none";
+  // The picked query's matches: kept (found on both), lost (Original only)
+  // and extra (the simplified dataset only). On Original everything is kept.
+  const hits = useMemo(() => {
+    if (activeQuery === null) return null;
+    const properties = rangeData?.data.features.find(
+      ({ properties }) => properties?.query === activeQuery,
+    )?.properties;
+    const found = (properties?.ids as number[] | undefined) ?? [];
+    const original = (properties?.originalIds as number[] | undefined) ?? [];
+    const foundSet = new Set(found);
+    const originalSet = new Set(original);
+    return {
+      found,
+      kept: original.filter((id) => foundSet.has(id)),
+      lost: original.filter((id) => !foundSet.has(id)),
+      extra: found.filter((id) => !originalSet.has(id)),
+    };
+  }, [activeQuery, rangeData]);
+  const hitIds = hits?.found ?? null;
+  const lostIds = useMemo(() => hits?.lost ?? [], [hits]);
+  const extraIds = useMemo(() => hits?.extra ?? [], [hits]);
+  // With a method picked, matches are drawn on their simplified routes
+  const onFiltered = view.trajectoryDataset !== "original";
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!loaded || !map?.getLayer("query-range-active")) return;
+    // Layers are made when the map loads: reload after adding one
+    if (
+      !loaded ||
+      !map?.getLayer("query-range-active") ||
+      !map.getLayer(RANGE_LOST)
+    )
+      return;
     map.setFilter(
       "query-range-active",
       activeQuery === null ? NONE : ["==", ["get", "query"], activeQuery],
+    );
+    // With a query picked, only its box and trajectories show
+    if (map.getLayer(RANGE_POINTS))
+      map.setFilter(RANGE_POINTS, activeQuery === null ? null : NONE);
+    map.setLayoutProperty(
+      RANGE_LOST,
+      "visibility",
+      lostIds.length > 0 ? "visible" : "none",
+    );
+    map.setFilter(
+      RANGE_LOST,
+      lostIds.length > 0 ? ["in", ["get", "id"], ["literal", lostIds]] : NONE,
+    );
+    map.setPaintProperty(
+      RANGE_LOST,
+      "line-opacity",
+      hoveredHit === null
+        ? 0.8
+        : ([
+            "case",
+            ["==", ["get", "id"], hoveredHit],
+            1,
+            0.15,
+          ] as ExpressionSpecification),
     );
     for (const [layer, idProperty, shown] of [
       [RANGE_HITS, "id", !onFiltered],
@@ -121,14 +173,14 @@ export function RangeCard() {
       map.setPaintProperty(
         layer,
         "line-color",
-        hitColors.size === 0
-          ? "#ffffff"
+        extraIds.length === 0
+          ? RANGE_HIT_COLOR
           : ([
-              "match",
-              ["get", idProperty],
-              ...[...hitColors].flat(),
-              "#ffffff",
-            ] as unknown as ExpressionSpecification),
+              "case",
+              ["in", ["get", idProperty], ["literal", extraIds]],
+              RANGE_EXTRA_COLOR,
+              RANGE_HIT_COLOR,
+            ] as ExpressionSpecification),
       );
       map.setPaintProperty(
         layer,
@@ -143,28 +195,43 @@ export function RangeCard() {
             ] as ExpressionSpecification),
       );
     }
-  }, [mapRef, loaded, activeQuery, hitIds, hitColors, hoveredHit, onFiltered]);
+  }, [
+    mapRef,
+    loaded,
+    activeQuery,
+    hitIds,
+    extraIds,
+    hoveredHit,
+    onFiltered,
+    lostIds,
+  ]);
   useEffect(() => {
     const map = mapRef.current;
     return () => {
       setActiveQuery(null);
       if (map?.getLayer("query-range-active"))
         map.setFilter("query-range-active", NONE);
-      for (const layer of [RANGE_HITS, RANGE_HITS_FILTERED])
+      for (const layer of [RANGE_HITS, RANGE_HITS_FILTERED, RANGE_LOST])
         if (map?.getLayer(layer))
           map.setLayoutProperty(layer, "visibility", "none");
     };
   }, [mapRef, setActiveQuery]);
-  useEffect(() => {
-    setActiveQuery(null);
-  }, [view.trajectoryDataset, setActiveQuery]);
 
-  const allFeatures = rangeData?.data.features ?? [];
-  const featuresFor = (week: number | null) =>
-    allFeatures.filter(
-      ({ properties }) => week === null || properties?.week === week,
-    );
-  const features = featuresFor(view.queryRangeWeek);
+  const allFeatures = useMemo(
+    () => rangeData?.data.features ?? [],
+    [rangeData],
+  );
+  const featuresFor = useCallback(
+    (week: number | null) =>
+      allFeatures.filter(
+        ({ properties }) => week === null || properties?.week === week,
+      ),
+    [allFeatures],
+  );
+  const features = useMemo(
+    () => featuresFor(view.queryRangeWeek),
+    [featuresFor, view.queryRangeWeek],
+  );
 
   const fitTo = (target: GeoJSON.Feature[], maxZoom: number) => {
     const bounds = boundsOf(target);
@@ -190,43 +257,86 @@ export function RangeCard() {
 
   const setWeek = (week: number | null) => {
     change({ queryRangeWeek: week });
-    setActiveQuery(null);
+    // Keep the picked query if the new week still shows it
+    const activeWeek = allFeatures.find(
+      ({ properties }) => properties?.query === activeQuery,
+    )?.properties?.week;
+    if (week !== null && activeWeek !== week) setActiveQuery(null);
     if (week !== null) fitTo(featuresFor(week), 14);
   };
 
-  const queryStats = features.map(({ properties }) => {
-    const original = (properties?.originalIds as number[]).length;
-    const selected = (properties?.ids as number[]).length;
-    return {
-      query: properties?.query as number,
-      original,
-      selected,
-      retained: original === 0 ? 1 : selected / original,
-    };
-  });
-  const totalOriginal = queryStats.reduce((sum, row) => sum + row.original, 0);
-  const totalSelected = queryStats.reduce((sum, row) => sum + row.selected, 0);
-  const averageOriginal =
-    queryStats.length === 0 ? 0 : totalOriginal / queryStats.length;
-  const maxOriginal = Math.max(1, ...queryStats.map((row) => row.original));
-
   const label = datasetLabel(view.trajectoryDataset);
   const isOriginal = view.trajectoryDataset === "original";
-  const keptOverall = totalOriginal === 0 ? 1 : totalSelected / totalOriginal;
+  const queryStats = useMemo(
+    () =>
+      features.map(({ properties }) => ({
+        id: properties?.query as number,
+        query: properties?.query as number,
+        original: properties?.original as number,
+        selected: properties?.selected as number,
+        retained: properties?.kept as number,
+      })),
+    [features],
+  );
+  const { totalOriginal, totalSelected, maxOriginal } = useMemo(() => {
+    let totalOriginal = 0;
+    let totalSelected = 0;
+    let maxOriginal = 1;
+    for (const row of queryStats) {
+      totalOriginal += row.original;
+      totalSelected += row.selected;
+      maxOriginal = Math.max(maxOriginal, row.original);
+    }
+    return { totalOriginal, totalSelected, maxOriginal };
+  }, [queryStats]);
+  const averageOriginal =
+    queryStats.length === 0 ? 0 : totalOriginal / queryStats.length;
+  const rows = useMemo<QueryRow[]>(
+    () =>
+      queryStats.map((row) =>
+        isOriginal
+          ? {
+              id: row.query,
+              score: null,
+              bar: row.original / maxOriginal,
+              value: formatNumber(row.original),
+              title: `${formatNumber(row.original)} trajectories`,
+            }
+          : {
+              id: row.query,
+              score: row.retained,
+              bar: row.retained,
+              value: formatPercent(row.retained, 0),
+              title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
+            },
+      ),
+    [queryStats, isOriginal, maxOriginal],
+  );
+  // Original's matches that the dataset still finds, over every query
+  const totalKept = useMemo(
+    () =>
+      queryStats.reduce(
+        (sum, row) => sum + Math.round(row.retained * row.original),
+        0,
+      ),
+    [queryStats],
+  );
 
   return (
-    <Section
-      title="Range queries"
-      description={
-        isOriginal
-          ? "Trajectories found in each query region. Pick RDP or SED under Data to see how many a simplification keeps."
-          : `How many trajectories each query region still finds with ${label}, compared to Original.`
-      }
-    >
+    <Section title="Range queries">
+      {overview && overview.scores.length > 0 && (
+        <ScoreTable
+          scores={overview.scores}
+          format={(value) => formatPercent(value)}
+          current={view.trajectoryDataset}
+          pick={(dataset) => change({ trajectoryDataset: dataset })}
+        />
+      )}
       {failed ? (
         <p className="text-xs text-destructive">
-          Could not load range queries for {label}. Check that the backend
-          output exists, then reload.
+          {staleDatasets.includes(view.trajectoryDataset)
+            ? `${label} is from an older backend run, so its range results don't line up with Original's queries. Run the backend again to compare it.`
+            : `Could not load range_${view.trajectoryDataset}.json from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
         </p>
       ) : (
         !rangeData && (
@@ -259,11 +369,15 @@ export function RangeCard() {
             <Metric label="Queries" value={formatNumber(queryStats.length)} />
             {isOriginal ? (
               <>
-                <Metric label="Matches" value={formatNumber(totalOriginal)} />
+                <Metric
+                  label="Matches · Original"
+                  value={formatNumber(totalOriginal)}
+                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
+                />
                 <Metric
                   label="Per query"
                   value={formatNumber(averageOriginal, 1)}
-                  note="on average"
+                  note="matches on average"
                 />
               </>
             ) : (
@@ -271,111 +385,107 @@ export function RangeCard() {
                 <Metric
                   label="Matches · Original"
                   value={formatNumber(totalOriginal)}
-                  note={`avg ${formatNumber(averageOriginal, 1)}`}
+                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
                 />
                 <Metric
-                  label={`Matches · ${label}`}
-                  value={formatNumber(totalSelected)}
-                  note={`${formatNumber(keptOverall * 100, 1)}% kept`}
+                  label={`Kept · ${label}`}
+                  value={formatPercent(
+                    totalOriginal === 0 ? 1 : totalKept / totalOriginal,
+                  )}
+                  note={`${formatNumber(totalKept)} matches${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
                 />
               </>
             )}
           </div>
           {queryStats.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-muted-foreground">
-                Click a query to find it on the map.
-              </span>
-              <div className="max-h-64 overflow-y-auto rounded-md border">
-                <div
-                  className={cn(
-                    COLUMNS,
-                    "sticky top-0 z-10 border-b bg-card px-2 py-1.5 text-xs text-muted-foreground",
-                  )}
+            <QueryList
+              // A new week starts the list from the top
+              key={view.queryRangeWeek ?? "all"}
+              rows={rows}
+              active={activeQuery}
+              onPick={showQuery}
+              barLabel={isOriginal ? "Matches" : "Matches kept"}
+              valueLabel={isOriginal ? "Count" : "Kept"}
+              actions={
+                <Button
+                  type="button"
+                  onClick={() => setActiveQuery(null)}
+                  variant={activeQuery === null ? "default" : "outline"}
+                  size="sm"
+                  className="text-xs"
                 >
-                  <span>Query</span>
-                  <span>{isOriginal ? "Matches" : "Matches kept"}</span>
-                  <span className="text-right">
-                    {isOriginal ? "Count" : "Kept"}
-                  </span>
-                </div>
-                <ul>
-                  {queryStats.map((row) => {
-                    const share = isOriginal
-                      ? row.original / maxOriginal
-                      : row.retained;
-                    const active = row.query === activeQuery;
-                    return (
-                      <li key={row.query}>
-                        <button
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => showQuery(row.query)}
-                          title={
-                            isOriginal
-                              ? `${formatNumber(row.original)} trajectories`
-                              : `${formatNumber(row.selected)} of ${formatNumber(row.original)} original matches`
-                          }
-                          className={cn(
-                            COLUMNS,
-                            "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted",
-                            active
-                              ? "bg-muted font-medium"
-                              : "hover:bg-muted/60",
-                          )}
-                        >
-                          <span>#{row.query}</span>
-                          <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                            <span
-                              className="block h-full rounded-full bg-primary"
-                              style={{
-                                width: `${Math.min(100, share * 100)}%`,
-                              }}
-                            />
-                          </span>
-                          <span className="text-right">
-                            {isOriginal
-                              ? formatNumber(row.original)
-                              : `${formatNumber(row.retained * 100, 1)}%`}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
+                  Show all queries
+                </Button>
+              }
+            />
           )}
-          {activeQuery !== null && hitIds !== null && (
+          {activeQuery !== null && hits !== null && (
             <div className="flex flex-col gap-1.5 border-t pt-3">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span
-                  aria-hidden
-                  className="h-0.5 w-4 rounded-full"
-                  style={{ background: RANGE_HIT_GRADIENT }}
-                />
-                Query #{activeQuery} found {formatNumber(hitIds.length)}
-                {isOriginal ? "" : ` with ${label}`} · hover one to find it
+              <span className="text-xs">
+                <span className="font-medium">Query #{activeQuery}</span>{" "}
+                <span className="text-muted-foreground">
+                  {isOriginal
+                    ? `· ${formatNumber(hits.found.length)} trajectories pass through it`
+                    : `· ${label} keeps ${formatNumber(hits.kept.length)} of Original's ${formatNumber(hits.kept.length + hits.lost.length)}`}
+                  {hits.lost.length > 0 &&
+                    ` · ${formatNumber(hits.lost.length)} lost`}
+                  {hits.extra.length > 0 &&
+                    ` · ${formatNumber(hits.extra.length)} new`}
+                </span>
               </span>
-              {hitIds.length > 0 ? (
-                <div className="flex max-h-28 flex-wrap content-start gap-1 overflow-y-auto">
-                  {hitIds.map((id) => (
-                    <span
+              {hits.kept.length + hits.lost.length + hits.extra.length > 0 ? (
+                <div className="flex max-h-40 flex-wrap content-start gap-1 overflow-y-auto">
+                  {[
+                    ...hits.kept.map((id) => ({ id, kind: "kept" as const })),
+                    ...hits.lost.map((id) => ({ id, kind: "lost" as const })),
+                    ...hits.extra.map((id) => ({ id, kind: "extra" as const })),
+                  ].map(({ id, kind }) => (
+                    <button
+                      type="button"
                       key={id}
+                      aria-pressed={pinnedHit === id}
+                      onClick={() =>
+                        setPinnedHit((pinned) => (pinned === id ? null : id))
+                      }
                       onMouseEnter={() => setHoveredHit(id)}
                       onMouseLeave={() => setHoveredHit(null)}
+                      onFocus={() => setHoveredHit(id)}
+                      onBlur={() => setHoveredHit(null)}
+                      title={
+                        kind === "lost"
+                          ? `Found on Original, not with ${label}`
+                          : kind === "extra"
+                            ? `Found with ${label}, not on Original`
+                            : undefined
+                      }
                       className={cn(
-                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums",
+                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
+                        kind === "lost" &&
+                          "border-dashed text-muted-foreground",
                         hoveredHit === id && "bg-muted",
+                        pinnedHit === id && "border-foreground",
                       )}
                     >
                       <span
                         aria-hidden
-                        className="size-2 rounded-full"
-                        style={{ backgroundColor: hitColors.get(id) }}
+                        className="h-0.5 w-3"
+                        style={{
+                          background:
+                            kind === "lost"
+                              ? `repeating-linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 0 2px, transparent 2px 4px)`
+                              : kind === "extra"
+                                ? RANGE_EXTRA_COLOR
+                                : RANGE_HIT_COLOR,
+                        }}
                       />
+                      {kind === "lost" && (
+                        <span className="sr-only">lost:</span>
+                      )}
+                      {kind === "extra" && (
+                        <span className="sr-only">new:</span>
+                      )}
                       #{id}
-                    </span>
+                    </button>
                   ))}
                 </div>
               ) : (

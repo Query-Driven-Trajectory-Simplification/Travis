@@ -7,9 +7,12 @@ import {
   END_COLOR,
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
+  LOST_DASH,
   QUERY_RANGE_COLOR,
-  RANGE_HIT_GRADIENT,
+  RANGE_EXTRA_COLOR,
+  RANGE_HIT_COLOR,
   RAW_COLOR,
+  SCORE_GRADIENT,
   START_COLOR,
   TRACK_COLOR,
 } from "@/components/map/constants";
@@ -56,14 +59,23 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   return (
     <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm">
       <ul className="flex flex-col gap-1">
-        {showRoutes && analysis !== "knn" && (
+        {showRoutes &&
+          analysis !== "knn" &&
+          !(analysis === "range" && activeRangeQuery !== null) && (
+            <Item
+              color={TRACK_COLOR}
+              swatch="line"
+              label={`Trajectories · ${datasetLabel(view.trajectoryDataset)}`}
+            />
+          )}
+        {analysis === "knn" && view.knnQuery === "all" && (
           <Item
-            color={TRACK_COLOR}
+            color={SCORE_GRADIENT}
             swatch="line"
-            label={`Trajectories · ${datasetLabel(view.trajectoryDataset)}`}
+            label="Query · neighbours kept, 0% → 100%"
           />
         )}
-        {analysis === "knn" && (
+        {analysis === "knn" && view.knnQuery !== "all" && (
           <>
             <Item color={KNN_QUERY_COLOR} swatch="line" label="Query" />
             <Item
@@ -71,20 +83,54 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
               swatch="line"
               label="Nearest neighbours"
             />
+            {view.trajectoryDataset !== "original" && (
+              <Item
+                color={LOST_DASH()}
+                swatch="line"
+                label="Lost · neighbour on Original only"
+              />
+            )}
           </>
         )}
-        {analysis === "range" && (
-          <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
-        )}
+        {analysis === "range" &&
+          (view.queryRangeWeek !== null || activeRangeQuery !== null ? (
+            <Item color={QUERY_RANGE_COLOR} swatch="box" label="Query region" />
+          ) : (
+            <Item
+              color={SCORE_GRADIENT}
+              swatch="line"
+              label="Query · matches kept, 0% → 100%"
+            />
+          ))}
         {analysis === "range" && activeRangeQuery !== null && (
           <Item
-            color={RANGE_HIT_GRADIENT}
+            color={RANGE_HIT_COLOR}
             swatch="line"
-            label={`Matches of query #${activeRangeQuery}`}
+            label={
+              view.trajectoryDataset === "original"
+                ? `Matches of query #${activeRangeQuery}`
+                : `Kept · matches of query #${activeRangeQuery}`
+            }
           />
         )}
+        {analysis === "range" &&
+          activeRangeQuery !== null &&
+          view.trajectoryDataset !== "original" && (
+            <>
+              <Item
+                color={LOST_DASH()}
+                swatch="line"
+                label="Lost · match on Original only"
+              />
+              <Item
+                color={RANGE_EXTRA_COLOR}
+                swatch="line"
+                label="New · not a match on Original"
+              />
+            </>
+          )}
         {view.raw && <Item color={RAW_COLOR} swatch="line" label="Raw GPS" />}
-        {(hasSelection || analysis === "knn") && (
+        {(hasSelection || (analysis === "knn" && view.knnQuery !== "all")) && (
           <>
             <Item color={START_COLOR} swatch="dot" label="Start" />
             <Item color={END_COLOR} swatch="dot" label="End" />

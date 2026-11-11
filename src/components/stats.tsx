@@ -4,7 +4,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Section } from "@/components/section";
 import { useView } from "@/components/view/view-context";
-import { datasetPatch, splitDataset } from "@/lib/dataset";
+import {
+  activeAnalysis,
+  alphaLabel,
+  datasetPatch,
+  DEFAULT_ALPHA,
+  joinDataset,
+  splitDataset,
+} from "@/lib/dataset";
 import type { VersionStats } from "@/lib/summaries";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -12,15 +19,18 @@ function LayerToggle({
   label,
   checked,
   disabled = false,
+  title,
   onChange,
 }: {
   label: string;
   checked: boolean;
   disabled?: boolean;
+  title?: string;
   onChange: (checked: boolean) => void;
 }) {
   return (
     <label
+      title={title}
       className={cn(
         "flex items-center gap-2 text-xs",
         disabled
@@ -39,7 +49,7 @@ function LayerToggle({
 }
 
 export function Stats({ stats }: { stats: VersionStats[] }) {
-  const { view, change, rawAvailable, datasets } = useView();
+  const { view, change, rawAvailable, datasets, staleDatasets } = useView();
   const parsed = datasets.flatMap((dataset) => {
     const parts = splitDataset(dataset);
     return parts ? [parts] : [];
@@ -47,17 +57,46 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
   const methods = [...new Set(parsed.map((parts) => parts.method))];
   const current = splitDataset(view.trajectoryDataset);
   const method = current?.method ?? "original";
+  const unique = (values: string[]) => [...new Set(values)];
   const ratesOf = (name: string) =>
-    parsed.filter((parts) => parts.method === name).map(({ rate }) => rate);
+    unique(
+      parsed.filter((parts) => parts.method === name).map(({ rate }) => rate),
+    );
+  const alphasOf = (name: string, r: string) =>
+    parsed
+      .filter((parts) => parts.method === name && parts.rate === r)
+      .map(({ alpha }) => alpha);
   const rates = ratesOf(method === "original" ? (methods[0] ?? "") : method);
   const rate = current?.rate ?? rates[0] ?? "";
-  const setDataset = (nextMethod: string, nextRate: string) => {
+  const alphas = alphasOf(
+    method === "original" ? (methods[0] ?? "") : method,
+    rate,
+  );
+  const alpha = current?.alpha ?? DEFAULT_ALPHA;
+  const hasAlphas = parsed.some((parts) => parts.alpha !== DEFAULT_ALPHA);
+  const setDataset = (
+    nextMethod: string,
+    nextRate: string,
+    nextAlpha: string,
+  ) => {
     if (nextMethod === "original") return change(datasetPatch("original"));
-    const available = ratesOf(nextMethod);
-    const pick = available.includes(nextRate) ? nextRate : available[0];
-    change(datasetPatch(`${nextMethod}_${pick}pct`));
+    const rateOptions = ratesOf(nextMethod);
+    const pickRate = rateOptions.includes(nextRate) ? nextRate : rateOptions[0];
+    const alphaOptions = alphasOf(nextMethod, pickRate);
+    const pickAlpha = alphaOptions.includes(nextAlpha)
+      ? nextAlpha
+      : alphaOptions.includes(DEFAULT_ALPHA)
+        ? DEFAULT_ALPHA
+        : alphaOptions[0];
+    change(
+      datasetPatch(
+        joinDataset({ method: nextMethod, rate: pickRate, alpha: pickAlpha }),
+      ),
+    );
   };
 
+  // kNN only draws the query and its neighbours, so their original points are fine
+  const pointsBlocked = method === "original" && activeAnalysis(view) !== "knn";
   const showRoutes =
     view.trajectoryDisplay === "routes" || view.trajectoryDisplay === "both";
   const showPoints =
@@ -77,9 +116,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
   const shown = stats[0];
   const removedShare =
     shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
-  const notSimplified = shown
-    ? shown.originalTrajectories - shown.trajectories
-    : 0;
 
   return (
     <Section
@@ -99,7 +135,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           <Segmented
             label="Simplification method"
             value={method}
-            onChange={(next) => setDataset(next, rate)}
+            onChange={(next) => setDataset(next, rate, alpha)}
             options={[
               { value: "original", label: "Original" },
               ...methods.map((value) => ({ value, label: value })),
@@ -109,14 +145,14 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
-            Points kept
+            Points kept · simplification rate
             {method === "original" && " · pick a method first"}
           </span>
           <Segmented
             label="Points kept"
             value={rate}
             disabled={method === "original"}
-            onChange={(next) => setDataset(method, next)}
+            onChange={(next) => setDataset(method, next, alpha)}
             options={rates.map((value) => ({
               value,
               label: `${value}%`,
@@ -124,6 +160,30 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             className="w-full"
           />
         </div>
+        {hasAlphas && (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-xs text-muted-foreground">
+              How the points are shared out · α
+              {method === "original" && " · pick a method first"}
+            </span>
+            <Segmented
+              label="Allocation alpha"
+              value={alpha}
+              disabled={method === "original"}
+              onChange={(next) => setDataset(method, rate, next)}
+              options={alphas.map((value) => ({
+                value,
+                label:
+                  value === DEFAULT_ALPHA
+                    ? `${alphaLabel(value)} · by size`
+                    : value === "0"
+                      ? `${alphaLabel(value)} · equal`
+                      : alphaLabel(value),
+              }))}
+              className="w-full"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -135,7 +195,13 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         />
         <LayerToggle
           label="Points"
-          checked={showPoints}
+          checked={showPoints && !pointsBlocked}
+          disabled={pointsBlocked}
+          title={
+            pointsBlocked
+              ? "On Original, points only show in Nearest neighbours. All of the original data is too large to draw as points."
+              : undefined
+          }
           onChange={(checked) => setDisplay(showRoutes, checked)}
         />
         <LayerToggle
@@ -143,11 +209,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           checked={view.raw}
           disabled={!rawAvailable}
           onChange={(checked) => change({ raw: checked })}
-        />
-        <LayerToggle
-          label="Basemap"
-          checked={view.basemap}
-          onChange={(checked) => change({ basemap: checked })}
         />
       </div>
       {!rawAvailable && (
@@ -159,10 +220,12 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           to add it.
         </p>
       )}
-      {showPoints && method === "original" && (
-        <p className="-mt-1 text-xs text-muted-foreground">
-          Points only show for RDP or SED. The original data is too large to
-          draw as points.
+
+      {staleDatasets.includes(view.trajectoryDataset) && (
+        <p className="-mt-1 text-xs text-amber-300">
+          This dataset is from an older backend run, so its trajectory IDs may
+          not match Original and the kNN and range comparisons are left out. Run
+          the backend again to compare it.
         </p>
       )}
 
@@ -190,13 +253,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
                 {formatNumber(removedShare * 100, 1)}%
               </span>{" "}
               removed
-              {notSimplified > 0 && (
-                <>
-                  {" "}
-                  · the other {formatNumber(notSimplified)} trajectories are the
-                  backend&apos;s query pool and aren&apos;t simplified
-                </>
-              )}
             </>
           )}
         </p>
