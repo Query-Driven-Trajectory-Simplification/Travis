@@ -161,7 +161,14 @@ export default async function Home({
                     : null
                 }
               />
-              <MapLegend hasSelection={selected !== null} />
+              <MapLegend
+                hasSelection={selected !== null}
+                hasTaken={
+                  clustering?.comparison.members.some(
+                    ({ kind }) => kind === "taken",
+                  ) ?? false
+                }
+              />
               <BasemapToggle />
               {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />

@@ -20,7 +20,7 @@ type Adjacency = Map<number, Set<number>>;
 const EMPTY = new Set<number>();
 
 const adjacencyCache = new WeakMap<[number, number][], Adjacency>();
-function adjacency(pairs: [number, number][]): Adjacency {
+export function adjacency(pairs: [number, number][]): Adjacency {
   let partners = adjacencyCache.get(pairs);
   if (!partners) {
     partners = new Map();

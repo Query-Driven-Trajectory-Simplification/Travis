@@ -23,6 +23,7 @@ import {
   RANGE_KEPT_COLOR,
   RANGE_HALF_COLOR,
   RANGE_LOST_COLOR,
+  FOCUS_CASING_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
@@ -36,6 +37,9 @@ export const COMPARE_MEMBERS = "compare-members";
 export const COMPARE_MEMBERS_SIMPLIFIED = "compare-members-simplified";
 export const COMPARE_FOCUS = "compare-focus";
 export const COMPARE_FOCUS_SIMPLIFIED = "compare-focus-simplified";
+export const COMPARE_FOCUS_CASING = "compare-focus-casing";
+export const COMPARE_FOCUS_SIMPLIFIED_CASING =
+  "compare-focus-simplified-casing";
 export const COMPARE_HOVER = "compare-hover";
 export const COMPARE_POINTS = "compare-points";
 export const COMPARE_TUBES = "compare-tubes";
@@ -515,6 +519,8 @@ function addRestOfTrackLayers(map: Map) {
   for (const [id, source, color, width] of [
     [COMPARE_MEMBERS, "original", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
     [COMPARE_MEMBERS_SIMPLIFIED, "filtered", KNN_NEIGHBOUR_COLOR, [1.5, 4]],
+    [COMPARE_FOCUS_CASING, "original", FOCUS_CASING_COLOR, [6, 12]],
+    [COMPARE_FOCUS_SIMPLIFIED_CASING, "filtered", FOCUS_CASING_COLOR, [6, 12]],
     [COMPARE_FOCUS, "original", KNN_QUERY_COLOR, [3, 7]],
     [COMPARE_FOCUS_SIMPLIFIED, "filtered", KNN_QUERY_COLOR, [3, 7]],
     [COMPARE_HOVER, "original", HOVER_COLOR, [2.5, 6]],

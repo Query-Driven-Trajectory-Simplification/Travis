@@ -16,10 +16,13 @@ import {
   KNN_LOST_COLOR,
   RANGE_EXTRA_COLOR,
   scoreColor,
+  TAKEN_COLOR,
 } from "@/components/map/constants";
 import {
   COMPARE_FOCUS,
+  COMPARE_FOCUS_CASING,
   COMPARE_FOCUS_SIMPLIFIED,
+  COMPARE_FOCUS_SIMPLIFIED_CASING,
   COMPARE_HOVER,
   COMPARE_LOST,
   COMPARE_MEMBERS,
@@ -41,10 +44,26 @@ const PICKABLE = [
   COMPARE_LOST,
 ];
 
+const SIDES = [
+  {
+    simplified: false,
+    property: "id",
+    focus: [COMPARE_FOCUS_CASING, COMPARE_FOCUS],
+    members: COMPARE_MEMBERS,
+  },
+  {
+    simplified: true,
+    property: "trajectory_id",
+    focus: [COMPARE_FOCUS_SIMPLIFIED_CASING, COMPARE_FOCUS_SIMPLIFIED],
+    members: COMPARE_MEMBERS_SIMPLIFIED,
+  },
+] as const;
+
 const KIND_LABEL: Record<MemberKind, string> = {
   kept: "",
   new: "<br>new, not on Original",
   lost: "<br>lost, on Original only",
+  taken: "<br>neighbour of the medoid, taken by the cluster around",
 };
 
 const withIds = (property: string, ids: number[]): FilterSpecification =>
@@ -79,26 +98,6 @@ export function useComparison(
     const focus = shown?.focus ?? null;
     const lines = shown !== null && showRoutes;
     map.setLayoutProperty(
-      COMPARE_FOCUS,
-      "visibility",
-      visibility(lines && !simplified),
-    );
-    map.setLayoutProperty(
-      COMPARE_FOCUS_SIMPLIFIED,
-      "visibility",
-      visibility(lines && simplified),
-    );
-    map.setLayoutProperty(
-      COMPARE_MEMBERS,
-      "visibility",
-      visibility(lines && !simplified),
-    );
-    map.setLayoutProperty(
-      COMPARE_MEMBERS_SIMPLIFIED,
-      "visibility",
-      visibility(lines && simplified),
-    );
-    map.setLayoutProperty(
       COMPARE_LOST,
       "visibility",
       visibility(shown !== null && trajectoryDisplay !== "none"),
@@ -112,26 +111,52 @@ export function useComparison(
     const members = shown?.members ?? [];
     const ids = (kinds: MemberKind[]) =>
       members.filter(({ kind }) => kinds.includes(kind)).map(({ id }) => id);
-    const found = ids(["kept", "new"]);
+    const found = ids(["kept", "new", "taken"]);
     const added = ids(["new"]);
+    const taken = ids(["taken"]);
     map.setFilter(COMPARE_LOST, withIds("id", ids(["lost"])));
-    for (const [layer, property] of [
-      [COMPARE_MEMBERS, "id"],
-      [COMPARE_MEMBERS_SIMPLIFIED, "trajectory_id"],
-    ] as const) {
-      map.setFilter(layer, withIds(property, found));
-      map.setPaintProperty(
-        layer,
-        "line-color",
-        added.length > 0
+    for (const side of SIDES) {
+      const show = visibility(lines && side.simplified === simplified);
+      const byId = <T extends string | number>(
+        branches: [number[], T][],
+        fallback: T,
+      ): T | ExpressionSpecification => {
+        const used = branches.filter(([list]) => list.length > 0);
+        return used.length > 0
           ? ([
               "match",
-              ["get", property],
-              added,
-              RANGE_EXTRA_COLOR,
-              KNN_NEIGHBOUR_COLOR,
-            ] as ExpressionSpecification)
-          : KNN_NEIGHBOUR_COLOR,
+              ["get", side.property],
+              ...used.flat(),
+              fallback,
+            ] as unknown as ExpressionSpecification)
+          : fallback;
+      };
+      for (const layer of side.focus) {
+        map.setLayoutProperty(layer, "visibility", show);
+        map.setFilter(layer, focus ? withIds(side.property, [focus.id]) : NONE);
+      }
+      map.setLayoutProperty(side.members, "visibility", show);
+      map.setFilter(side.members, withIds(side.property, found));
+      map.setLayoutProperty(
+        side.members,
+        "line-sort-key",
+        byId([[taken, 0]], 1),
+      );
+      map.setPaintProperty(
+        side.members,
+        "line-color",
+        byId(
+          [
+            [added, RANGE_EXTRA_COLOR],
+            [taken, TAKEN_COLOR],
+          ],
+          KNN_NEIGHBOUR_COLOR,
+        ),
+      );
+      map.setPaintProperty(
+        side.members,
+        "line-opacity",
+        byId([[taken, 0.55]], 1),
       );
     }
     const tubes = shown?.tubes ?? [];
@@ -162,12 +187,6 @@ export function useComparison(
           ] as unknown as ExpressionSpecification)
         : KNN_LOST_COLOR,
     );
-    map.setFilter(COMPARE_FOCUS, focus ? onlyId(focus.id) : NONE);
-    map.setFilter(
-      COMPARE_FOCUS_SIMPLIFIED,
-      focus ? withIds("trajectory_id", [focus.id]) : NONE,
-    );
-
     const point = (coordinates: number[], kind: string, id: number) => ({
       type: "Feature" as const,
       properties: { kind, id },
@@ -263,7 +282,7 @@ export function useComparison(
         return `<strong>${viewRef.current.queryJoin ? "Trajectory" : "Medoid"} #${id}</strong>`;
       const member = current?.members.find((m) => m.id === id);
       return member
-        ? `<strong>#${id}</strong>${KIND_LABEL[member.kind]}`
+        ? `<strong>#${id}</strong>${KIND_LABEL[member.kind]}${member.by === undefined ? "" : ` #${member.by}`}`
         : null;
     };
     const onMove = (event: MapLayerMouseEvent) => {

@@ -1,11 +1,11 @@
 import type { LngLat, TrajectoryRow } from "./dataset";
 
-export type MemberKind = "kept" | "lost" | "new";
+export type MemberKind = "kept" | "lost" | "new" | "taken";
 
 export type ComparedTrajectory = Pick<
   TrajectoryRow,
   "id" | "points" | "startTime"
-> & { kind: MemberKind };
+> & { kind: MemberKind; by?: number };
 
 export type Comparison = {
   focus: Pick<TrajectoryRow, "id" | "start" | "end"> | null;

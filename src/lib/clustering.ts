@@ -1,4 +1,4 @@
-import { readClusters } from "./backend-parquet";
+import { readClusters, readJoinPairs } from "./backend-parquet";
 import {
   boundsOf,
   compared,
@@ -12,6 +12,7 @@ import {
   type TrajectoryDataset,
   type View,
 } from "./dataset";
+import { adjacency } from "./join";
 import { loadAllSummaries } from "./summaries";
 import { formatNumber } from "./utils";
 
@@ -53,15 +54,33 @@ function bestMatches(from: Clusters, to: Clusters): Match[] {
 const average = (matches: Match[]) =>
   matches.reduce((sum, { f1 }) => sum + f1, 0) / matches.length;
 
-type ClusteringScores = { score: number; matches: Match[] };
+type ClusteringScores = {
+  score: number;
+  matches: Match[];
+  gained: number;
+  dropped: number;
+};
+
+const onlyIn = (clusters: Clusters, other: Clusters) => {
+  const label = labels(other);
+  let count = 0;
+  for (const members of clusters)
+    for (const id of members) if (!label.has(id)) count++;
+  return count;
+};
 
 function compare(reference: Clusters, predicted: Clusters): ClusteringScores {
   const matches = bestMatches(predicted, reference);
-  if (reference.length === 0) return { score: NaN, matches };
-  if (predicted.length === 0) return { score: 0, matches };
+  const moved = {
+    gained: onlyIn(predicted, reference),
+    dropped: onlyIn(reference, predicted),
+  };
+  if (reference.length === 0) return { score: NaN, matches, ...moved };
+  if (predicted.length === 0) return { score: 0, matches, ...moved };
   return {
     score: (average(bestMatches(reference, predicted)) + average(matches)) / 2,
     matches,
+    ...moved,
   };
 }
 
@@ -90,7 +109,13 @@ async function scoresFor(
 
 export type ClusteringOverview = {
   original: { clusters: number; covered: number };
-  dataset: { clusters: number; covered: number; score: number } | null;
+  dataset: {
+    clusters: number;
+    covered: number;
+    score: number;
+    gained: number;
+    dropped: number;
+  } | null;
   scores: DatasetScore[];
 };
 
@@ -137,13 +162,42 @@ export async function getClusteringOverview(
             clusters: found.length,
             covered: covered(found),
             score: current.score,
+            gained: current.gained,
+            dropped: current.dropped,
           }
         : null,
     scores: scores.flat(),
   };
 }
 
-export type ClusterRow = { id: number; size: number; score: number | null };
+async function takenNeighbours(
+  dataset: TrajectoryDataset | "original",
+  clusters: Clusters,
+  index: number,
+): Promise<{ id: number; by: number }[]> {
+  const pairs = await readJoinPairs(dataset);
+  if (!pairs) return [];
+  const members = clusters[index];
+  const neighbours = adjacency(pairs).get(members[0]);
+  if (!neighbours || members.slice(1).some((id) => !neighbours.has(id)))
+    return [];
+  const label = labels(clusters);
+  const taken: { id: number; by: number }[] = [];
+  for (const id of neighbours) {
+    const other = label.get(id);
+    if (other === index) continue;
+    if (other === undefined || other > index) return [];
+    taken.push({ id, by: clusters[other][0] });
+  }
+  return taken.sort((a, b) => a.id - b.id);
+}
+
+export type ClusterRow = {
+  id: number;
+  size: number;
+  score: number | null;
+  isNew: boolean;
+};
 
 export type Clustering = {
   dataset: TrajectoryDataset;
@@ -152,6 +206,7 @@ export type Clustering = {
     medoid: number;
     size: number;
     score: number | null;
+    isNew: boolean;
     matchMedoid: number | null;
     members: ComparedTrajectory[];
   } | null;
@@ -178,12 +233,18 @@ export async function getClustering(
       id: members[0],
       size: members.length,
       score: scores?.matches[index].f1 ?? null,
+      isNew: scores !== null && scores.matches[index].index === null,
     }))
     .sort((a, b) => a.id - b.id);
   const picked = view.cluster;
   const index = picked !== "all" ? (labels(shown).get(picked) ?? null) : null;
 
-  const summaries = await loadAllSummaries("original");
+  const [summaries, taken] = await Promise.all([
+    loadAllSummaries("original"),
+    index === null
+      ? []
+      : takenNeighbours(found ? dataset : "original", shown, index),
+  ]);
   if (index === null) {
     return {
       dataset,
@@ -202,6 +263,11 @@ export async function getClustering(
   const match = new Set(matchIndex === null ? [] : truth[matchIndex]);
   const inCluster = new Set(members);
   const rest = members.slice(1);
+  const lost = [...match].filter((id) => !inCluster.has(id));
+  const lostSet = new Set(lost);
+  const takenBy = new Map(
+    taken.filter(({ id }) => !lostSet.has(id)).map(({ id, by }) => [id, by]),
+  );
   const partners = [
     ...compared(
       summaries,
@@ -213,11 +279,11 @@ export async function getClustering(
       rest.filter((id) => !match.has(id)),
       "new",
     ),
-    ...compared(
-      summaries,
-      [...match].filter((id) => !inCluster.has(id)),
-      "lost",
-    ),
+    ...compared(summaries, lost, "lost"),
+    ...compared(summaries, [...takenBy.keys()], "taken").map((member) => ({
+      ...member,
+      by: takenBy.get(member.id),
+    })),
   ];
   const focus = summaries[medoid];
   return {
@@ -227,6 +293,7 @@ export async function getClustering(
       medoid,
       size: members.length,
       score: scores?.matches[index].f1 ?? null,
+      isNew: matchIndex === null,
       matchMedoid: matchIndex === null ? null : truth[matchIndex][0],
       members: partners,
     },

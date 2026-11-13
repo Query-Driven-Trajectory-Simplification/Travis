@@ -49,6 +49,9 @@ export const RANGE_LOST_LINE_COLOR = LOST_COLOR;
 export const RANGE_EXTRA_COLOR = "#c084fc";
 export const KNN_QUERY_COLOR = "#facc15";
 export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
+export const FOCUS_CASING_COLOR = "#09090b";
+// Neighbours of a cluster's medoid that an earlier cluster claimed first
+export const TAKEN_COLOR = "#fb923c";
 // Neighbours on Original that a simplified dataset no longer finds
 export const KNN_LOST_COLOR = LOST_COLOR;
 // rank 0 is the query; neighbours fade from 1 (nearest) to 0.4 (5th)

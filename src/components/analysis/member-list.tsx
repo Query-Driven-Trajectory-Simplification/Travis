@@ -5,6 +5,7 @@ import {
   KNN_QUERY_COLOR,
   LOST_DASH,
   RANGE_EXTRA_COLOR,
+  TAKEN_COLOR,
 } from "@/components/map/constants";
 import { useMapContext } from "@/components/map/map-context";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,10 @@ export const KIND_STYLE: Record<MemberKind, { background: string }> = {
   kept: { background: KNN_NEIGHBOUR_COLOR },
   new: { background: RANGE_EXTRA_COLOR },
   lost: { background: LOST_DASH() },
+  taken: { background: TAKEN_COLOR },
 };
+
+const LISTED = ["kept", "new", "lost"] as const;
 
 export function MemberList({
   focus,
@@ -30,9 +34,9 @@ export function MemberList({
   focus: number;
   focusLabel: string;
   members: ComparedTrajectory[];
-  labels: Record<MemberKind, string>;
+  labels: Record<(typeof LISTED)[number], string>;
 }) {
-  const groups = (["kept", "new", "lost"] as const).flatMap((kind) => {
+  const groups = LISTED.flatMap((kind) => {
     const items = members.filter((member) => member.kind === kind);
     return items.length > 0 ? [{ kind, items }] : [];
   });

@@ -15,6 +15,7 @@ import {
   RAW_COLOR,
   SCORE_GRADIENT,
   START_COLOR,
+  TAKEN_COLOR,
   TRACK_COLOR,
 } from "@/components/map/constants";
 
@@ -51,7 +52,13 @@ function Item({
   );
 }
 
-export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
+export function MapLegend({
+  hasSelection,
+  hasTaken,
+}: {
+  hasSelection: boolean;
+  hasTaken: boolean;
+}) {
   const { view } = useView();
   const { activeRangeQuery } = useMapContext();
   const analysis = activeAnalysis(view);
@@ -194,6 +201,13 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
                   label="Lost · on Original only"
                 />
               </>
+            )}
+            {analysis === "clustering" && hasTaken && (
+              <Item
+                color={TAKEN_COLOR}
+                swatch="line"
+                label="Neighbour of the medoid · in an earlier cluster"
+              />
             )}
           </>
         )}
