@@ -2,7 +2,7 @@ import { Map, addProtocol, setWorkerUrl } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
 import { DATASET } from "@/lib/dataset";
-import { MAP_CENTER } from "@/components/map/constants";
+import { MAP_CENTER, MAP_ZOOM } from "@/components/map/constants";
 import { bindTrackInteractions } from "@/components/map/interactions";
 import { addTrackLayers } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
@@ -30,7 +30,7 @@ export function useMap(onSelect: ((id: number) => void) | null, raw: boolean) {
     const map = new Map({
       container: containerRef.current,
       center: MAP_CENTER,
-      zoom: 10,
+      zoom: MAP_ZOOM,
       attributionControl: false,
     });
     map.setStyle("https://styles.maptoolkit.org/dark.json", {

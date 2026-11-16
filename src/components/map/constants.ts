@@ -14,6 +14,10 @@ export const onlyId = (id: string | number): FilterSpecification => [
 ];
 
 export const MAP_CENTER: [number, number] = [116.35, 39.95];
+export const MAP_ZOOM = 10;
+// The floating buttons in the map's corner
+export const MAP_BUTTON =
+  "flex items-center gap-1.5 rounded-lg border bg-background/85 px-2.5 py-1.5 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50";
 export const TRACK_COLOR = "#e4e4e7";
 export const RAW_COLOR = "#f59e0b";
 export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
