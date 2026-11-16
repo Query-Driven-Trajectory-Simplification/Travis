@@ -3,7 +3,7 @@ import path from "node:path";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
-import { BasemapToggle } from "@/components/map/basemap-toggle";
+import { MapControls } from "@/components/map/map-controls";
 import { SelectionBadge } from "@/components/map/selection-badge";
 import { PendingBadge, PendingDim } from "@/components/pending";
 import { TrajTable } from "@/components/datatable/trajtable";
@@ -169,7 +169,7 @@ export default async function Home({
                   ) ?? false
                 }
               />
-              <BasemapToggle />
+              <MapControls hasSelection={selected !== null} />
               {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
