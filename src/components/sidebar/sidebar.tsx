@@ -1,8 +1,14 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useView } from "@/components/view/view-context";
-import { activeAnalysis, analysisPatch, type Analysis } from "@/lib/dataset";
+import {
+  activeAnalysis,
+  analysisPatch,
+  pickedTrajectory,
+  type Analysis,
+} from "@/lib/dataset";
 import { cn } from "@/lib/utils";
 
 const iconProps = {
@@ -56,6 +62,31 @@ const ANALYSES: {
     ),
   },
   {
+    id: "join",
+    label: "Join",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M3 8c4 0 6 3 9 3s5-3 9-3" />
+        <path d="M3 16c4 0 6-3 9-3s5 3 9 3" />
+      </svg>
+    ),
+  },
+  {
+    id: "clustering",
+    label: "Clusters",
+    icon: (
+      <svg {...iconProps}>
+        <circle cx="7" cy="8" r="1.5" fill="currentColor" />
+        <circle cx="10" cy="5.5" r="1.5" fill="currentColor" />
+        <circle cx="5" cy="5" r="1.5" fill="currentColor" />
+        <circle cx="16" cy="17" r="1.5" fill="currentColor" />
+        <circle cx="19" cy="14" r="1.5" fill="currentColor" />
+        <circle cx="18.5" cy="19.5" r="1.5" fill="currentColor" />
+        <circle cx="7" cy="17" r="1.5" />
+      </svg>
+    ),
+  },
+  {
     id: "heatmap",
     label: "Heatmap",
     icon: (
@@ -88,6 +119,9 @@ const Logo = () => (
 export const Sidebar = () => {
   const { view, change } = useView();
   const active = activeAnalysis(view);
+  const sel = useSearchParams().get("sel");
+  const carry =
+    pickedTrajectory(view) ?? (sel && /^\d+$/.test(sel) ? Number(sel) : null);
 
   return (
     <aside className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center border-t border-sidebar-border bg-sidebar px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-18 lg:flex-col lg:border-t-0 lg:border-r lg:px-0 lg:py-4">
@@ -105,7 +139,7 @@ export const Sidebar = () => {
               key={item.id}
               type="button"
               aria-current={current ? "page" : undefined}
-              onClick={() => change(analysisPatch(item.id))}
+              onClick={() => change(analysisPatch(item.id, carry))}
               className={cn(
                 "flex w-15 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                 current

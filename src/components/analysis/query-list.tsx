@@ -33,6 +33,7 @@ export function QueryList({
   valueLabel,
   actions,
   pageSize = 50,
+  noun = "query",
 }: {
   rows: QueryRow[];
   active: number | null;
@@ -42,6 +43,7 @@ export function QueryList({
   // Extra controls next to the search, e.g. "Show all queries"
   actions?: ReactNode;
   pageSize?: number;
+  noun?: string;
 }) {
   const [filter, setFilter] = useState("");
   const [order, setOrder] = useState<Order>("id");
@@ -80,8 +82,8 @@ export function QueryList({
             setFilter(event.target.value);
             setPage(0);
           }}
-          placeholder={`Find query ID (${formatNumber(rows.length)})`}
-          aria-label="Find query by ID"
+          placeholder={`Find ${noun} ID (${formatNumber(rows.length)})`}
+          aria-label={`Find ${noun} by ID`}
           className="h-8 min-w-32 flex-1 text-xs"
         />
         {scored && (
@@ -108,7 +110,7 @@ export function QueryList({
             "sticky top-0 z-10 border-b bg-card px-2 py-1.5 text-xs text-muted-foreground",
           )}
         >
-          <span>Query</span>
+          <span className="capitalize">{noun}</span>
           <span>{barLabel}</span>
           <span className="text-right">{valueLabel}</span>
         </div>
@@ -155,7 +157,7 @@ export function QueryList({
           </ul>
         ) : (
           <p className="px-2 py-2 text-xs text-muted-foreground">
-            No query matches that ID.
+            No {noun} matches that ID.
           </p>
         )}
       </div>

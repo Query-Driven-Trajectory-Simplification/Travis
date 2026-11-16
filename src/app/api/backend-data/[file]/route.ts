@@ -1,7 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import { gunzip } from "node:zlib";
 import { promisify } from "node:util";
-import { backendDataFile } from "@/lib/backend-data";
+import { BACKEND_HEATMAP_FILE } from "@/lib/backend-data";
+import { backendResponse } from "@/lib/backend-parquet";
 
 const gunzipAsync = promisify(gunzip);
 
@@ -14,7 +15,7 @@ let heatmapCache: Promise<HeatmapIndex> | null = null;
 let heatmapVersion: string | null = null;
 
 async function heatmapIndex(): Promise<HeatmapIndex> {
-  const file = backendDataFile("heatmap.geojson");
+  const file = BACKEND_HEATMAP_FILE;
   const { mtimeMs, size } = await stat(file);
   const version = `${mtimeMs}-${size}`;
   if (!heatmapCache || heatmapVersion !== version) {
@@ -102,24 +103,17 @@ export async function GET(
     }
   }
 
-  let path: string;
   try {
-    if (file === "heatmap.geojson") throw new Error("Served per week");
-    path = backendDataFile(file);
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
-  const contentType = file.endsWith(".geojson")
-    ? "application/geo+json"
-    : "application/json";
-
-  try {
-    const { mtimeMs, size } = await stat(path);
-    const version = `${mtimeMs}-${size}`;
-    if (request.headers.get("if-none-match") === `"${version}"`)
-      return cached(request, version, contentType, () => "");
-    const data = await readFile(path);
-    return cached(request, version, contentType, () => new Uint8Array(data));
+    const response = await backendResponse(file);
+    if (response === undefined)
+      return new Response("Not found", { status: 404 });
+    if (response === null) return unavailable();
+    return cached(
+      request,
+      response.version,
+      response.contentType,
+      () => response.body,
+    );
   } catch (error) {
     console.error(`Could not read backend data file ${file}`, error);
     return unavailable();

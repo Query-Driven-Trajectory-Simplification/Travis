@@ -25,7 +25,7 @@ import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
 import type { RangeOverview } from "@/lib/range";
 import { ScoreTable } from "@/components/analysis/score-table";
-import { cn, formatNumber, formatPercent } from "@/lib/utils";
+import { cn, formatNumber, formatScore } from "@/lib/utils";
 
 type Bounds = [west: number, south: number, east: number, north: number];
 
@@ -306,7 +306,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
               id: row.query,
               score: row.retained,
               bar: row.retained,
-              value: formatPercent(row.retained, 0),
+              value: formatScore(row.retained, 2),
               title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
             },
       ),
@@ -326,8 +326,10 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
     <Section title="Range queries">
       {overview && overview.scores.length > 0 && (
         <ScoreTable
+          metric="Recall"
+          description="The share of Original's matching trajectories that a range query still finds on the simplified data, averaged over the queries."
           scores={overview.scores}
-          format={(value) => formatPercent(value)}
+          format={(value) => formatScore(value)}
           current={view.trajectoryDataset}
           pick={(dataset) => change({ trajectoryDataset: dataset })}
         />
@@ -336,7 +338,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         <p className="text-xs text-destructive">
           {staleDatasets.includes(view.trajectoryDataset)
             ? `${label} is from an older backend run, so its range results don't line up with Original's queries. Run the backend again to compare it.`
-            : `Could not load range_${view.trajectoryDataset}.json from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
+            : `Could not load range_${view.trajectoryDataset}.parquet from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
         </p>
       ) : (
         !rangeData && (
@@ -388,8 +390,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                   note={`avg ${formatNumber(averageOriginal, 1)} per query`}
                 />
                 <Metric
-                  label={`Kept · ${label}`}
-                  value={formatPercent(
+                  label={`Recall · ${label}`}
+                  value={formatScore(
                     totalOriginal === 0 ? 1 : totalKept / totalOriginal,
                   )}
                   note={`${formatNumber(totalKept)} matches${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}

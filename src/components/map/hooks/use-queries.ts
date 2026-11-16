@@ -7,7 +7,7 @@ import type {
 import { Popup } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
 import { datasetLabel, type View } from "@/lib/dataset";
-import { formatNumber, formatPercent } from "@/lib/utils";
+import { formatNumber, formatScore } from "@/lib/utils";
 import type { Knn } from "@/lib/knn";
 import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
 import {
@@ -217,7 +217,7 @@ export function useQueries(
       const properties = feature.properties ?? {};
       const original = Number(properties.original ?? 0);
       const selected = Number(properties.selected ?? 0);
-      const kept = Number(properties.kept ?? 1) * 100;
+      const kept = Number(properties.kept ?? 1);
       const title = `<strong>Range query #${Number(properties.query)}</strong>`;
       popup
         .setLngLat(event.lngLat)
@@ -227,7 +227,7 @@ export function useQueries(
             : `${title}` +
                 `<br>Original: ${formatNumber(original)}` +
                 `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${formatNumber(selected)}` +
-                `<br>Kept: ${formatPercent(kept / 100)} of Original's matches`,
+                `<br>Recall: ${formatScore(kept)}`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";

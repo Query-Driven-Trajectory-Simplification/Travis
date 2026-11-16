@@ -7,6 +7,8 @@ import { activeAnalysis, type TrajectoryRow, type View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
 import type { RawPiece } from "@/lib/raw";
 import type { Knn } from "@/lib/knn";
+import type { Comparison } from "@/lib/comparison";
+import { useComparison } from "@/components/map/hooks/use-comparison";
 import { useBasemap } from "@/components/map/hooks/use-basemap";
 import { useApplyLayerSettings } from "@/components/map/hooks/use-layer-settings";
 import { useMap } from "@/components/map/hooks/use-map";
@@ -22,6 +24,7 @@ export default function MapView({
   rawEnds,
   rawPieces,
   knn,
+  comparison,
   trajectoryWeekIds,
 }: {
   view: View;
@@ -30,6 +33,7 @@ export default function MapView({
   rawEnds: number[][] | null;
   rawPieces: RawPiece[] | null;
   knn: Knn | null;
+  comparison: Comparison | null;
   trajectoryWeekIds: number[] | null;
 }) {
   const select = useSelect();
@@ -50,6 +54,7 @@ export default function MapView({
   useRawPieces(mapRef, loaded, rawPieces, selected?.id ?? null);
   useBasemap(mapRef, loaded, view.basemap);
   useQueries(mapRef, loaded, view, knn);
+  useComparison(mapRef, loaded, view, comparison);
   useDeselect(selected);
 
   return (
