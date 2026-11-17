@@ -141,10 +141,10 @@ export const Sidebar = () => {
               aria-current={current ? "page" : undefined}
               onClick={() => change(analysisPatch(item.id, carry))}
               className={cn(
-                "flex w-15 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                "flex w-15 flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                 current
                   ? "bg-sidebar-accent text-sidebar-foreground"
-                  : "text-sidebar-foreground/55 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
               )}
             >
               <span className={cn(current && "text-sidebar-primary")}>

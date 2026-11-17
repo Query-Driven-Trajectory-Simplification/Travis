@@ -19,6 +19,11 @@ type Adjacency = Map<number, Set<number>>;
 
 const EMPTY = new Set<number>();
 
+const round = (value: number, digits: number) => {
+  const scale = 10 ** digits;
+  return Math.round(value * scale) / scale;
+};
+
 const adjacencyCache = new WeakMap<[number, number][], Adjacency>();
 export function adjacency(pairs: [number, number][]): Adjacency {
   let partners = adjacencyCache.get(pairs);
@@ -213,9 +218,12 @@ export async function getJoin(
             ? [
                 {
                   id,
-                  start: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2],
-                  score,
-                  weight: Math.sqrt(partners / mostPartners),
+                  start: [
+                    round((box[0] + box[2]) / 2, 5),
+                    round((box[1] + box[3]) / 2, 5),
+                  ],
+                  score: score === null ? null : round(score, 3),
+                  weight: round(Math.sqrt(partners / mostPartners), 3),
                 },
               ]
             : [];

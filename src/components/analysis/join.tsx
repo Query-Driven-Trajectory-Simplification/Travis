@@ -92,8 +92,8 @@ export function JoinCard({
             active={join.active?.id ?? null}
             onPick={(id) => change({ joinTrajectory: id })}
             noun="trajectory"
-            barLabel={scored ? "F1" : "Partners"}
-            valueLabel={scored ? "F1" : "Partners"}
+            barLabel={scored ? "Partners kept" : "Partners"}
+            valueLabel={scored ? "F1" : "Count"}
             actions={
               <Button
                 type="button"

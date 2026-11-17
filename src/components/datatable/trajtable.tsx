@@ -300,7 +300,7 @@ function SummaryRow({
           <LinkPending />
         </Link>
         {pinned && (
-          <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium tracking-wide text-primary uppercase">
+          <span className="ml-2 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium tracking-wide text-primary uppercase">
             Selected
           </span>
         )}
@@ -333,9 +333,10 @@ export function TrajTable({
   sel,
   view,
   averageKept,
-}: SummaryPage) {
+  stale,
+}: SummaryPage & { stale: boolean }) {
   const state: ViewState = { view, sel, page, q, sort, dir };
-  const showKept = view.trajectoryDataset !== "original";
+  const showKept = view.trajectoryDataset !== "original" && !stale;
   const context: RowContext = { averageKept, showKept };
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
@@ -418,8 +419,8 @@ export function TrajTable({
                   colSpan={showKept ? 4 : 3}
                   className="py-12 text-center"
                 >
-                  <p className="font-medium">No trajectories found</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mx-auto font-medium">No trajectories found</p>
+                  <p className="mx-auto mt-1 text-sm text-muted-foreground">
                     {q ? (
                       <>Nothing matches &quot;{q}&quot;. Try another ID.</>
                     ) : (
