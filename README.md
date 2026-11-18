@@ -50,7 +50,7 @@ the parquet, not the tiles.
 
 ### Raw data
 
-The map's "Show raw data" toggle draws `public/data/parquet/<DATASET>_raw/original.parquet` (same columns, tiled with `tiles:build <DATASET>_raw`) under everything else. With a trajectory selected, it shows only the raw trajectory that one was cut from, split into the pieces the backend kept and dropped (see `raw-pieces-note.md`). Raw trajectories are only drawn: they aren't in the table and can't be selected.
+The map's "Show raw data" toggle draws `public/data/parquet/<DATASET>_raw/original.parquet` (same columns, tiled with `tiles:build <DATASET>_raw`) under everything else. With a trajectory selected, it shows only the raw trajectory that one was cut from, split into the pieces the backend kept and dropped. Raw trajectories are only drawn: they aren't in the table and can't be selected.
 
 For GeoLife, extract it to `public/data/Geolife/Data` and run:
 

@@ -19,18 +19,15 @@ function LayerToggle({
   label,
   checked,
   disabled = false,
-  title,
   onChange,
 }: {
   label: string;
   checked: boolean;
   disabled?: boolean;
-  title?: string;
   onChange: (checked: boolean) => void;
 }) {
   return (
     <label
-      title={title}
       className={cn(
         "flex items-center gap-2 text-xs",
         disabled
@@ -113,6 +110,13 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
               : "none",
     });
 
+  const stale = staleDatasets.includes(view.trajectoryDataset);
+  const staleMethods = methods.filter((name) =>
+    datasets
+      .filter((dataset) => splitDataset(dataset)?.method === name)
+      .every((dataset) => staleDatasets.includes(dataset)),
+  );
+
   const shown = stats[0];
   const removedShare =
     shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
@@ -138,7 +142,12 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             onChange={(next) => setDataset(next, rate, alpha)}
             options={[
               { value: "original", label: "Original" },
-              ...methods.map((value) => ({ value, label: value })),
+              ...methods.map((value) => ({
+                value,
+                label: staleMethods.includes(value)
+                  ? `${value} · stale`
+                  : value,
+              })),
             ]}
             className="w-full"
           />
@@ -197,11 +206,6 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           label="Points"
           checked={showPoints && !pointsBlocked}
           disabled={pointsBlocked}
-          title={
-            pointsBlocked
-              ? "On Original, points only show in Nearest neighbours. All of the original data is too large to draw as points."
-              : undefined
-          }
           onChange={(checked) => setDisplay(showRoutes, checked)}
         />
         <LayerToggle
@@ -211,6 +215,12 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
           onChange={(checked) => change({ raw: checked })}
         />
       </div>
+      {pointsBlocked && (
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Points need a simplified dataset or the kNN tab. All of Original is
+          too large to draw as points.
+        </p>
+      )}
       {!rawAvailable && (
         <p className="-mt-1 text-xs text-muted-foreground">
           Raw GPS isn&apos;t imported yet. Run{" "}
@@ -221,11 +231,11 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
         </p>
       )}
 
-      {staleDatasets.includes(view.trajectoryDataset) && (
-        <p className="-mt-1 text-xs text-amber-300">
+      {stale && (
+        <p className="-mt-1 text-xs text-warning">
           This dataset is from an older backend run, so its trajectory IDs may
-          not match Original and the kNN and range comparisons are left out. Run
-          the backend again to compare it.
+          not match Original. Points kept and the kNN, range, join and cluster
+          scores are left out. Run the backend again to compare it.
         </p>
       )}
 
@@ -245,7 +255,7 @@ export function Stats({ stats }: { stats: VersionStats[] }) {
             {formatNumber(shown.points)}
           </span>{" "}
           points
-          {method !== "original" && (
+          {method !== "original" && !stale && (
             <>
               {" "}
               of {formatNumber(shown.originalPoints)} ·{" "}

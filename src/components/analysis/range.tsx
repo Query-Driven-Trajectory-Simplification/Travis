@@ -327,7 +327,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
       {overview && overview.scores.length > 0 && (
         <ScoreTable
           metric="Recall"
-          description="The share of Original's matching trajectories that a range query still finds on the simplified data, averaged over the queries."
+          description="The share of Original's matching trajectories that a range query still finds on the simplified data, averaged over the queries. The query boxes are built from Original's trajectories."
           scores={overview.scores}
           format={(value) => formatScore(value)}
           current={view.trajectoryDataset}
@@ -390,9 +390,12 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                   note={`avg ${formatNumber(averageOriginal, 1)} per query`}
                 />
                 <Metric
-                  label={`Recall · ${label}`}
+                  label={`Recall · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
                   value={formatScore(
-                    totalOriginal === 0 ? 1 : totalKept / totalOriginal,
+                    queryStats.length === 0
+                      ? 1
+                      : queryStats.reduce((sum, row) => sum + row.retained, 0) /
+                          queryStats.length,
                   )}
                   note={`${formatNumber(totalKept)} matches${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
                 />
@@ -407,7 +410,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
               active={activeQuery}
               onPick={showQuery}
               barLabel={isOriginal ? "Matches" : "Matches kept"}
-              valueLabel={isOriginal ? "Count" : "Kept"}
+              valueLabel={isOriginal ? "Count" : "Recall"}
               actions={
                 <Button
                   type="button"

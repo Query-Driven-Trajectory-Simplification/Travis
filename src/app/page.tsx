@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { Suspense } from "react";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
@@ -35,6 +36,10 @@ import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
 import { ClusteringCard } from "@/components/analysis/clustering";
 import { HeatmapCard } from "@/components/analysis/heatmap";
+import {
+  DatasetScores,
+  DatasetScoresPending,
+} from "@/components/analysis/dataset-scores";
 import { ViewProvider } from "@/components/view/view-context";
 
 const PAGE_SIZE = 20;
@@ -179,6 +184,21 @@ export default async function Home({
           </div>
           <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
             <Stats stats={stats} />
+            {analysis === "overview" &&
+              view.trajectoryDataset !== "original" &&
+              !staleDatasets.includes(view.trajectoryDataset) && (
+                <Suspense
+                  fallback={
+                    <DatasetScoresPending dataset={view.trajectoryDataset} />
+                  }
+                >
+                  <DatasetScores
+                    view={view}
+                    datasets={datasets}
+                    staleDatasets={staleDatasets}
+                  />
+                </Suspense>
+              )}
             {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
             {analysis === "range" && <RangeCard overview={rangeOverview} />}
             {analysis === "join" && (
@@ -191,7 +211,12 @@ export default async function Home({
               />
             )}
             {analysis === "heatmap" && <HeatmapCard />}
-            {summary && <TrajTable {...summary} />}
+            {summary && (
+              <TrajTable
+                {...summary}
+                stale={staleDatasets.includes(view.trajectoryDataset)}
+              />
+            )}
           </PendingDim>
         </main>
       </MapProvider>

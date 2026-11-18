@@ -176,7 +176,7 @@ export function useQueries(
       "visibility",
       visibility(queryRange && !oneWeek),
     );
-    // Original keeps everything (1), so its dots are all green
+    // Original keeps everything (1), so its dots are all yellow
     map.setPaintProperty(RANGE_POINTS, "circle-color", [
       "interpolate",
       ["linear"],

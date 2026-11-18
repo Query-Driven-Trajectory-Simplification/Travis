@@ -110,7 +110,7 @@ export function KnnCard({
             active={typeof activeKnn === "number" ? activeKnn : null}
             onPick={(id) => change({ knnQuery: id })}
             barLabel={queryMatches === null ? "" : "Neighbours kept"}
-            valueLabel={queryMatches === null ? "" : "Kept"}
+            valueLabel={queryMatches === null ? "" : "Recall"}
             actions={
               <Button
                 type="button"
@@ -232,10 +232,7 @@ function KnnRow({
           </span>
         )}
         {match === true && (
-          <span
-            className="text-emerald-400"
-            title="Also a neighbour on Original"
-          >
+          <span className="text-success" title="Also a neighbour on Original">
             ✓
           </span>
         )}
@@ -244,7 +241,7 @@ function KnnRow({
         )}
         {match === false && !lost && (
           <span
-            className="rounded bg-muted px-1 text-[10px] text-muted-foreground"
+            className="rounded bg-muted px-1 text-[11px] text-muted-foreground"
             title="Not a neighbour on Original"
           >
             new

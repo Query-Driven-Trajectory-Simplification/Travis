@@ -46,7 +46,7 @@ export function QueryList({
   noun?: string;
 }) {
   const [filter, setFilter] = useState("");
-  const [order, setOrder] = useState<Order>("id");
+  const [order, setOrder] = useState<Order>("worst");
   const [page, setPage] = useState(0);
   const scored = rows.some(({ score }) => score !== null);
   const sortOrder: Order = scored ? order : "id";
@@ -115,12 +115,36 @@ export function QueryList({
           <span className="text-right">{valueLabel}</span>
         </div>
         {shown.length > 0 ? (
-          <ul>
+          <ul
+            onKeyDown={(event) => {
+              const step =
+                event.key === "ArrowDown"
+                  ? 1
+                  : event.key === "ArrowUp"
+                    ? -1
+                    : 0;
+              if (step === 0) return;
+              const buttons = [
+                ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  "button",
+                ),
+              ];
+              const next =
+                buttons[
+                  buttons.indexOf(event.target as HTMLButtonElement) + step
+                ];
+              if (!next) return;
+              event.preventDefault();
+              next.focus();
+              next.click();
+            }}
+          >
             {shown.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
                   aria-pressed={row.id === active}
+                  aria-label={`${noun} #${row.id}${row.value ? `, ${valueLabel || barLabel} ${row.value}` : ""}`}
                   onClick={() => onPick(row.id)}
                   title={row.title}
                   className={cn(
@@ -141,7 +165,7 @@ export function QueryList({
                         )}
                         style={{
                           width: `${Math.min(100, row.bar * 100)}%`,
-                          // Scored rows use the map's red-to-green scale
+                          // Scored rows use the map's red-to-yellow scale
                           backgroundColor:
                             row.score === null
                               ? undefined
