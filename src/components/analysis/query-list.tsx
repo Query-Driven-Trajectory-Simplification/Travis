@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { scoreColor } from "@/components/map/constants";
+import { Tip } from "@/components/tip";
 import { cn, formatNumber } from "@/lib/utils";
 
 export type QueryRow = {
@@ -103,7 +104,12 @@ export function QueryList({
         )}
         {actions}
       </div>
-      <div className="max-h-72 overflow-y-auto rounded-md border">
+      <div
+        className={cn(
+          "overflow-y-auto rounded-md border",
+          active === null ? "max-h-[50vh]" : "max-h-72",
+        )}
+      >
         <div
           className={cn(
             COLUMNS,
@@ -118,40 +124,41 @@ export function QueryList({
           <ul>
             {shown.map((row) => (
               <li key={row.id}>
-                <button
-                  type="button"
-                  aria-pressed={row.id === active}
-                  onClick={() => onPick(row.id)}
-                  title={row.title}
-                  className={cn(
-                    COLUMNS,
-                    "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted",
-                    row.id === active
-                      ? "bg-muted font-medium"
-                      : "hover:bg-muted/60",
-                  )}
-                >
-                  <span>#{row.id}</span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    {row.bar !== null && (
-                      <span
-                        className={cn(
-                          "block h-full rounded-full",
-                          row.score === null && "bg-primary",
-                        )}
-                        style={{
-                          width: `${Math.min(100, row.bar * 100)}%`,
-                          // Scored rows use the map's red-to-green scale
-                          backgroundColor:
-                            row.score === null
-                              ? undefined
-                              : scoreColor(row.bar),
-                        }}
-                      />
+                <Tip content={row.title} side="left">
+                  <button
+                    type="button"
+                    aria-pressed={row.id === active}
+                    onClick={() => onPick(row.id)}
+                    className={cn(
+                      COLUMNS,
+                      "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted",
+                      row.id === active
+                        ? "bg-muted font-medium"
+                        : "hover:bg-muted/60",
                     )}
-                  </span>
-                  <span className="text-right">{row.value}</span>
-                </button>
+                  >
+                    <span>#{row.id}</span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      {row.bar !== null && (
+                        <span
+                          className={cn(
+                            "block h-full rounded-full",
+                            row.score === null && "bg-primary",
+                          )}
+                          style={{
+                            width: `${Math.min(100, row.bar * 100)}%`,
+                            // Scored rows use the map's red-to-green scale
+                            backgroundColor:
+                              row.score === null
+                                ? undefined
+                                : scoreColor(row.bar),
+                          }}
+                        />
+                      )}
+                    </span>
+                    <span className="text-right">{row.value}</span>
+                  </button>
+                </Tip>
               </li>
             ))}
           </ul>
@@ -262,20 +269,21 @@ function PageJump({
   const [text, setText] = useState("");
   if (!editing)
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        title="Go to page…"
-        aria-label="Go to page"
-        onClick={() => {
-          setText("");
-          setEditing(true);
-        }}
-        className="min-w-6 px-1.5"
-      >
-        …
-      </Button>
+      <Tip content="Go to page…">
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-label="Go to page"
+          onClick={() => {
+            setText("");
+            setEditing(true);
+          }}
+          className="min-w-6 px-1.5"
+        >
+          …
+        </Button>
+      </Tip>
     );
   const go = () => {
     const page = Number.parseInt(text, 10);

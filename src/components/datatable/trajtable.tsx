@@ -341,17 +341,8 @@ export function TrajTable({
   const to = Math.min(page * pageSize, total);
 
   return (
-    <section className="w-full rounded-xl border bg-card p-4 text-card-foreground">
-      <header>
-        <h2 className="text-sm font-semibold">Trajectories</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {showKept && (
-            <>On average {formatShare(averageKept)} of points are kept.</>
-          )}
-        </p>
-      </header>
-
-      <div className="mt-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchForm state={state} />
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {total === 0 ? (
@@ -369,6 +360,9 @@ export function TrajTable({
             </>
           )}
           {q && <> matching &quot;{q}&quot;</>}
+          {showKept && (
+            <> · {formatShare(averageKept)} of points kept on average</>
+          )}
         </p>
       </div>
 
@@ -410,6 +404,7 @@ export function TrajTable({
                 row={row}
                 state={state}
                 context={context}
+                pinned={row.id === sel}
               />
             ))}
             {rows.length === 0 && (
@@ -434,10 +429,10 @@ export function TrajTable({
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-1 flex justify-center">
           <Pagination state={state} totalPages={totalPages} />
         </div>
       )}
-    </section>
+    </div>
   );
 }

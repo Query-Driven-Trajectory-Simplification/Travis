@@ -29,12 +29,14 @@ import { getRangeOverview } from "@/lib/range";
 import { getJoin, getJoinOverview } from "@/lib/join";
 import { getClustering, getClusteringOverview } from "@/lib/clustering";
 import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
-import { Stats } from "@/components/stats";
+import { DataBar } from "@/components/data-bar";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
 import { ClusteringCard } from "@/components/analysis/clustering";
 import { HeatmapCard } from "@/components/analysis/heatmap";
+import { OverviewCard } from "@/components/analysis/overview";
+import { getScorecard } from "@/lib/scorecard";
 import { ViewProvider } from "@/components/view/view-context";
 
 const PAGE_SIZE = 20;
@@ -74,6 +76,8 @@ export default async function Home({
     td?: string;
     dp?: string;
     tw?: string;
+    he?: string;
+    r?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -119,6 +123,10 @@ export default async function Home({
   if (join && !join.active) view.joinTrajectory = "all";
   if (clustering && !clustering.active) view.cluster = "all";
   const stats = await getStats(view);
+  const scorecard =
+    analysis === "overview"
+      ? await getScorecard(view, datasets, staleDatasets)
+      : null;
   const summary =
     analysis === "overview"
       ? await getSummaryPage({
@@ -138,15 +146,16 @@ export default async function Home({
     >
       <Sidebar />
       <MapProvider>
-        <main className="flex flex-col pb-16 lg:grid lg:pb-0 lg:pl-18 lg:h-screen lg:grid-cols-2">
+        <main className="flex flex-col gap-4 p-4 pb-20 lg:h-screen lg:pb-4 lg:pl-22">
           <h1 className="sr-only">
             Travis · query-driven trajectory simplification
           </h1>
-          <div
-            id="map"
-            className="flex flex-col gap-4 p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0"
-          >
-            <div className="relative h-[60vh] rounded-2xl bg-card shadow-sm lg:h-auto lg:min-h-0 lg:flex-1">
+          <DataBar stats={stats} />
+          <div className="flex flex-col gap-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+            <div
+              id="map"
+              className="relative h-[60vh] rounded-2xl bg-card shadow-sm lg:h-auto lg:min-h-0"
+            >
               <MapView
                 view={view}
                 selected={selected}
@@ -176,23 +185,30 @@ export default async function Home({
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
               </div>
             </div>
+            <PendingDim className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
+              {analysis === "knn" && (
+                <KnnCard knn={knn} overview={knnOverview} />
+              )}
+              {analysis === "range" && <RangeCard overview={rangeOverview} />}
+              {analysis === "join" && (
+                <JoinCard join={join} overview={joinOverview} />
+              )}
+              {analysis === "clustering" && (
+                <ClusteringCard
+                  clustering={clustering}
+                  overview={clusteringOverview}
+                />
+              )}
+              {analysis === "heatmap" && <HeatmapCard />}
+              {analysis === "overview" && (
+                <OverviewCard
+                  scorecard={scorecard}
+                  selected={selected?.id ?? null}
+                  trajectories={summary && <TrajTable {...summary} />}
+                />
+              )}
+            </PendingDim>
           </div>
-          <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
-            <Stats stats={stats} />
-            {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
-            {analysis === "range" && <RangeCard overview={rangeOverview} />}
-            {analysis === "join" && (
-              <JoinCard join={join} overview={joinOverview} />
-            )}
-            {analysis === "clustering" && (
-              <ClusteringCard
-                clustering={clustering}
-                overview={clusteringOverview}
-              />
-            )}
-            {analysis === "heatmap" && <HeatmapCard />}
-            {summary && <TrajTable {...summary} />}
-          </PendingDim>
         </main>
       </MapProvider>
     </ViewProvider>

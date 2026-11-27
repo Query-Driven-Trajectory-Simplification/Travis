@@ -9,12 +9,19 @@ import {
   type ReactNode,
   type TransitionStartFunction,
 } from "react";
-import type { TrajectoryDataset, View } from "@/lib/dataset";
+import { useSearchParams } from "next/navigation";
+import {
+  analysisPatch,
+  pickedTrajectory,
+  type Analysis,
+  type TrajectoryDataset,
+  type View,
+} from "@/lib/dataset";
 import { useSelection, useSetView } from "@/components/view/use-selection";
 
 type ViewContextValue = {
   view: View;
-  change: (patch: Partial<View>) => void;
+  change: (patch: Partial<View>, sel?: number | null) => void;
   pending: boolean;
   startTransition: TransitionStartFunction;
   rawAvailable: boolean;
@@ -47,10 +54,10 @@ export function ViewProvider({
     setView(urlView);
   }
 
-  const change = (patch: Partial<View>) => {
+  const change = (patch: Partial<View>, sel?: number | null) => {
     const next = { ...view, ...patch };
     setView(next);
-    startTransition(() => setUrlView(next));
+    startTransition(() => setUrlView(next, sel));
   };
 
   return (
@@ -74,6 +81,19 @@ export function useView() {
   const context = useContext(ViewContext);
   if (!context) throw new Error("useView needs a <ViewProvider>");
   return context;
+}
+
+export function useSwitchAnalysis() {
+  const { view, change } = useView();
+  const sel = useSearchParams().get("sel");
+  return (analysis: Analysis) => {
+    const selected = sel && /^\d+$/.test(sel) ? Number(sel) : null;
+    const sharesSelection = analysis === "overview" || analysis === "heatmap";
+    change(
+      analysisPatch(analysis, pickedTrajectory(view) ?? selected),
+      sharesSelection ? selected : null,
+    );
+  };
 }
 
 export function useSelect() {

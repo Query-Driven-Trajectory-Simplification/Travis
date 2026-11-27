@@ -162,20 +162,20 @@ export async function getSummaryPage(
 ): Promise<SummaryPage> {
   const all = await loadRows(query.view);
   const { sel, pageSize, q, sort, dir } = query;
-  const pinned =
+  const selected =
     sel === null ? null : (all.find((row) => row.id === sel) ?? null);
 
   const needle = q.trim();
-  const matchesSearch = (row: SummaryRow) => String(row.id).startsWith(needle);
-  const matches = all.filter((row) => row !== pinned && matchesSearch(row));
+  const matches = all.filter((row) => String(row.id).startsWith(needle));
 
   const sign = dir === "asc" ? 1 : -1;
   matches.sort((a, b) => sign * compare[sort](a, b) || compare.id(a, b));
 
-  const total = matches.length + (pinned && matchesSearch(pinned) ? 1 : 0);
-  const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
+  const total = matches.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, query.page), totalPages);
   const start = (page - 1) * pageSize;
+  const rows = matches.slice(start, start + pageSize);
 
   const kept = all.reduce((sum, row) => sum + row.points, 0);
   const original = all.reduce((sum, row) => sum + row.originalPoints, 0);
@@ -183,9 +183,9 @@ export async function getSummaryPage(
   return {
     ...query,
     page,
-    pinned,
+    pinned: selected && !rows.includes(selected) ? selected : null,
     averageKept: original === 0 ? 1 : kept / original,
-    rows: matches.slice(start, start + pageSize),
+    rows,
     total,
     totalPages,
   };

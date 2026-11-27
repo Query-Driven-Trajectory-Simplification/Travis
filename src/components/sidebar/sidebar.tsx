@@ -1,14 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useView } from "@/components/view/view-context";
-import {
-  activeAnalysis,
-  analysisPatch,
-  pickedTrajectory,
-  type Analysis,
-} from "@/lib/dataset";
+import { useSwitchAnalysis, useView } from "@/components/view/view-context";
+import { activeAnalysis, type Analysis } from "@/lib/dataset";
 import { cn } from "@/lib/utils";
 
 const iconProps = {
@@ -117,11 +111,9 @@ const Logo = () => (
 );
 
 export const Sidebar = () => {
-  const { view, change } = useView();
+  const { view } = useView();
   const active = activeAnalysis(view);
-  const sel = useSearchParams().get("sel");
-  const carry =
-    pickedTrajectory(view) ?? (sel && /^\d+$/.test(sel) ? Number(sel) : null);
+  const switchTo = useSwitchAnalysis();
 
   return (
     <aside className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center border-t border-sidebar-border bg-sidebar px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-18 lg:flex-col lg:border-t-0 lg:border-r lg:px-0 lg:py-4">
@@ -139,7 +131,7 @@ export const Sidebar = () => {
               key={item.id}
               type="button"
               aria-current={current ? "page" : undefined}
-              onClick={() => change(analysisPatch(item.id, carry))}
+              onClick={() => switchTo(item.id)}
               className={cn(
                 "flex w-15 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                 current

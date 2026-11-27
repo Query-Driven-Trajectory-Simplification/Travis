@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import { AnalysisSection } from "@/components/analysis/analysis-section";
 import { KIND_STYLE, MemberList } from "@/components/analysis/member-list";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import { ScoreTable } from "@/components/analysis/score-table";
-import { Metric, Section } from "@/components/section";
+import { Metric } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { useView } from "@/components/view/view-context";
 import type { Clustering, ClusteringOverview } from "@/lib/clustering";
@@ -99,104 +100,120 @@ export function ClusteringCard({
     clustering?.active?.members.filter(({ kind }) => kind === "taken") ?? [];
 
   return (
-    <Section title="Route clustering">
-      {overview && overview.scores.length > 0 && (
-        <ScoreTable
-          metric="Clustering F1"
-          description="How well the route clusters on the simplified data match Original's clusters: each cluster's best overlap F1 with a cluster on the other side, averaged both ways."
-          scores={overview.scores}
-          format={(value) => formatScore(value)}
-          current={view.trajectoryDataset}
-          pick={(dataset) => change({ trajectoryDataset: dataset })}
-        />
-      )}
-      {!clustering || !overview ? (
-        <p className="text-xs text-muted-foreground">
-          No clustering results. Check BACKEND_DATA_DIR in .env.local and that
-          the backend wrote clustering_original.parquet.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-3 gap-3">
-            <Metric
-              label="Clusters · Original"
-              value={formatNumber(overview.original.clusters)}
-              note={`${formatNumber(overview.original.covered)} trajectories`}
-            />
-            {overview.dataset && (
-              <>
-                <Metric
-                  label={`Clusters · ${label}`}
-                  value={formatNumber(overview.dataset.clusters)}
-                  note={`${formatNumber(overview.dataset.covered)} trajectories`}
-                />
-                <Metric
-                  label={`Clustering F1 · ${label}`}
-                  value={formatScore(overview.dataset.score)}
-                />
-              </>
-            )}
-          </div>
-          {moved && (
+    <AnalysisSection
+      title="Route clustering"
+      exploreLabel="Clusters"
+      focus={view.cluster === "all" ? null : view.cluster}
+      compare={
+        overview &&
+        overview.scores.length > 0 && (
+          <ScoreTable
+            metric="Clustering F1"
+            description="How well the route clusters on the simplified data match Original's clusters: each cluster's best overlap F1 with a cluster on the other side, averaged both ways."
+            scores={overview.scores}
+            format={(value) => formatScore(value)}
+            current={view.trajectoryDataset}
+            pick={(dataset) => change({ trajectoryDataset: dataset })}
+          />
+        )
+      }
+      explore={
+        <>
+          {!clustering || !overview ? (
             <p className="text-xs text-muted-foreground">
-              {formatNumber(moved.gained)} trajectories are in a cluster on{" "}
-              {label} but unclustered on Original, and{" "}
-              {formatNumber(moved.dropped)} the other way round.
+              No clustering results. Check BACKEND_DATA_DIR in .env.local and
+              that the backend wrote clustering_original.parquet.
             </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <Metric
+                  label="Clusters · Original"
+                  value={formatNumber(overview.original.clusters)}
+                  note={`${formatNumber(overview.original.covered)} trajectories`}
+                />
+                {overview.dataset && (
+                  <>
+                    <Metric
+                      label={`Clusters · ${label}`}
+                      value={formatNumber(overview.dataset.clusters)}
+                      note={`${formatNumber(overview.dataset.covered)} trajectories`}
+                    />
+                    <Metric
+                      label={`Clustering F1 · ${label}`}
+                      value={formatScore(overview.dataset.score)}
+                    />
+                  </>
+                )}
+              </div>
+              {moved && (
+                <p className="text-xs text-muted-foreground">
+                  {formatNumber(moved.gained)} trajectories are in a cluster on{" "}
+                  {label} but unclustered on Original, and{" "}
+                  {formatNumber(moved.dropped)} the other way round.
+                </p>
+              )}
+              <QueryList
+                rows={rows}
+                active={clustering.active?.medoid ?? null}
+                onPick={(id) => change({ cluster: id })}
+                noun="medoid"
+                barLabel={scored ? "Best match F1" : "Trajectories"}
+                valueLabel={scored ? "F1" : "Size"}
+                actions={
+                  <Button
+                    type="button"
+                    onClick={() => change({ cluster: "all" })}
+                    variant="outline"
+                    disabled={view.cluster === "all"}
+                    size="sm"
+                    className="text-xs"
+                  >
+                    Show all clusters
+                  </Button>
+                }
+              />
+            </div>
           )}
-          <QueryList
-            rows={rows}
-            active={clustering.active?.medoid ?? null}
-            onPick={(id) => change({ cluster: id })}
-            noun="medoid"
-            barLabel={scored ? "Best match F1" : "Trajectories"}
-            valueLabel={scored ? "F1" : "Size"}
-            actions={
-              <Button
-                type="button"
-                onClick={() => change({ cluster: "all" })}
-                variant={view.cluster === "all" ? "default" : "outline"}
-                size="sm"
-                className="text-xs"
-              >
-                Show all clusters
-              </Button>
-            }
-          />
-        </div>
-      )}
-      {clustering?.active && (
-        <div className="flex flex-col gap-2 border-t pt-4">
-          <p className="text-xs">
-            <span className="font-medium">
-              Cluster around #{clustering.active.medoid}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              · {formatNumber(clustering.active.size)} trajectories
-              {clustering.active.isNew
-                ? " · new, shares no trajectories with Original's clusters"
-                : clustering.active.score !== null &&
-                  ` · best match F1 ${formatScore(clustering.active.score)}`}
-              {scored &&
-                clustering.active.matchMedoid !== null &&
-                ` with Original's cluster around #${clustering.active.matchMedoid}`}
-            </span>
-          </p>
-          {taken.length > 0 && (
-            <TakenBy taken={taken} onPick={(id) => change({ cluster: id })} />
+          {clustering?.active && (
+            <div className="flex flex-col gap-2 border-t pt-4">
+              <p className="text-xs">
+                <span className="font-medium">
+                  Cluster around #{clustering.active.medoid}
+                </span>{" "}
+                <span className="text-muted-foreground">
+                  · {formatNumber(clustering.active.size)} trajectories
+                  {clustering.active.isNew
+                    ? " · new, shares no trajectories with Original's clusters"
+                    : clustering.active.score !== null &&
+                      ` · best match F1 ${formatScore(clustering.active.score)}`}
+                  {scored &&
+                    clustering.active.matchMedoid !== null &&
+                    ` with Original's cluster around #${clustering.active.matchMedoid}`}
+                </span>
+              </p>
+              {taken.length > 0 && (
+                <TakenBy
+                  taken={taken}
+                  onPick={(id) => change({ cluster: id })}
+                />
+              )}
+              <MemberList
+                focus={clustering.active.medoid}
+                focusLabel="Medoid"
+                members={clustering.active.members}
+                labels={{
+                  kept: scored
+                    ? "Members · also in Original's cluster"
+                    : "Members",
+                  new: "New · not in Original's cluster",
+                  lost: "Lost · in Original's cluster only",
+                }}
+              />
+            </div>
           )}
-          <MemberList
-            focus={clustering.active.medoid}
-            focusLabel="Medoid"
-            members={clustering.active.members}
-            labels={{
-              kept: scored ? "Members · also in Original's cluster" : "Members",
-              new: "New · not in Original's cluster",
-              lost: "Lost · in Original's cluster only",
-            }}
-          />
-        </div>
-      )}
-    </Section>
+        </>
+      }
+    />
   );
 }

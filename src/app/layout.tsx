@@ -21,16 +21,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={cn(
-        "dark",
-        "h-full",
-        "antialiased",
-        geistMono.variable,
-        "font-sans",
+        "dark h-full font-sans antialiased",
         inter.variable,
+        geistMono.variable,
       )}
     >
-      <body className="flex min-h-full flex-col">
-        <TooltipProvider>{children}</TooltipProvider>
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        <TooltipProvider delay={300}>{children}</TooltipProvider>
       </body>
     </html>
   );

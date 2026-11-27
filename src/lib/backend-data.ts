@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { SIMPLIFIED, splitDataset } from "./dataset";
+import { compareMethods, SIMPLIFIED, splitDataset } from "./dataset";
 
 export const BACKEND_DATA_DIR =
   process.env.BACKEND_DATA_DIR ??
@@ -26,7 +26,7 @@ export function listDatasets(): string[] {
       const x = splitDataset(a)!;
       const y = splitDataset(b)!;
       return (
-        x.method.localeCompare(y.method) ||
+        compareMethods(x.method, y.method) ||
         Number(x.rate) - Number(y.rate) ||
         // The default alpha of 1 first
         Number(y.alpha) - Number(x.alpha)

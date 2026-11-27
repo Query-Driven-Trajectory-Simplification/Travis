@@ -39,10 +39,56 @@ export type DatasetScore = DatasetParts & {
 
 export const alphaLabel = (alpha: string) => `α ${alpha}`;
 
+type Variant = { label: string; description: string; allocation?: string };
+
+const VARIANTS: Record<string, Variant> = {
+  "MLSimp-allboxes": {
+    label: "All queries",
+    description:
+      "MLSimp with our model: half model score, half a bonus for lying in any of the 256,000 training range queries, drawn over the whole database.",
+  },
+  "MLSimp-coverage-all": {
+    label: "Coverage",
+    description:
+      "Our own variant, not the paper's: as All queries, but each range query's bonus counts once per trajectory, as one kept point is enough to find it.",
+  },
+};
+
+const VARIANT_ORDER = Object.keys(VARIANTS);
+
+export function methodFamily(method: string) {
+  const dash = method.indexOf("-");
+  return dash < 0 ? method : method.slice(0, dash);
+}
+
+export const variantOf = (method: string): Variant | undefined =>
+  VARIANTS[method];
+
+const FAMILY_LABELS: Record<string, string> = { UNIFORM: "Uniform" };
+
+export const familyLabel = (family: string) => FAMILY_LABELS[family] ?? family;
+
+export function methodLabel(method: string) {
+  const variant = VARIANTS[method];
+  return variant
+    ? `${familyLabel(methodFamily(method))} · ${variant.label}`
+    : familyLabel(method);
+}
+
+export function compareMethods(a: string, b: string) {
+  const family = methodFamily(a).localeCompare(methodFamily(b));
+  if (family !== 0) return family;
+  const rank = (method: string) => {
+    const index = VARIANT_ORDER.indexOf(method);
+    return index < 0 ? VARIANT_ORDER.length : index;
+  };
+  return rank(a) - rank(b) || a.localeCompare(b);
+}
+
 export function datasetLabel(dataset: TrajectoryDataset) {
   const parts = splitDataset(dataset);
   if (!parts) return "Original";
-  const label = `${parts.method} · ${parts.rate}%`;
+  const label = `${methodLabel(parts.method)} · ${parts.rate}%`;
   return parts.alpha === DEFAULT_ALPHA
     ? label
     : `${label} · ${alphaLabel(parts.alpha)}`;
@@ -59,6 +105,8 @@ export type View = {
   trajectoryDataset: TrajectoryDataset;
   trajectoryDisplay: TrajectoryDisplay;
   trajectoryWeekOnly: boolean;
+  hideEndpoints: boolean;
+  preferredRate: string | null;
   // "all" = one dot per query
   knnQuery: number | "all";
   queryJoin: boolean;
@@ -108,9 +156,9 @@ export const analysisPatch = (
   analysis: Analysis,
   carry: number | null = null,
 ): Partial<View> => ({
-  knnQuery: carry ?? "all",
-  joinTrajectory: carry ?? "all",
-  cluster: carry ?? "all",
+  knnQuery: analysis === "knn" && carry !== null ? carry : "all",
+  joinTrajectory: analysis === "join" && carry !== null ? carry : "all",
+  cluster: analysis === "clustering" && carry !== null ? carry : "all",
   queryKnn: analysis === "knn",
   queryRange: analysis === "range",
   queryJoin: analysis === "join",
@@ -151,6 +199,8 @@ export function parseView(
     td?: string;
     dp?: string;
     tw?: string;
+    he?: string;
+    r?: string;
   },
   datasets: TrajectoryDataset[],
 ): View {
@@ -168,6 +218,11 @@ export function parseView(
         : "original",
     trajectoryDisplay: parseTrajectoryDisplay(params.dp),
     trajectoryWeekOnly: params.tw === "1",
+    hideEndpoints: params.he === "1",
+    preferredRate:
+      params.r !== undefined && /^\d+(?:\.\d+)?$/.test(params.r)
+        ? params.r
+        : null,
     knnQuery: parseIndex(params.qkq) ?? "all",
     queryJoin: params.qj === "1",
     joinTrajectory: parseIndex(params.qjt) ?? "all",
@@ -197,6 +252,8 @@ export function setViewParams(
     trajectoryDataset,
     trajectoryDisplay,
     trajectoryWeekOnly,
+    hideEndpoints,
+    preferredRate,
     knnQuery,
     queryJoin,
     joinTrajectory,
@@ -224,6 +281,11 @@ export function setViewParams(
   else params.delete("dp");
   if (trajectoryWeekOnly) params.set("tw", "1");
   else params.delete("tw");
+  if (hideEndpoints) params.set("he", "1");
+  else params.delete("he");
+  if (preferredRate !== null && trajectoryDataset === "original")
+    params.set("r", preferredRate);
+  else params.delete("r");
   if (knnQuery !== "all") params.set("qkq", String(knnQuery));
   else params.delete("qkq");
   if (queryJoin) params.set("qj", "1");

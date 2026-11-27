@@ -1,6 +1,14 @@
 "use client";
 
-import { alphaLabel, DEFAULT_ALPHA, type DatasetScore } from "@/lib/dataset";
+import {
+  alphaLabel,
+  compareMethods,
+  DEFAULT_ALPHA,
+  methodLabel,
+  variantOf,
+  type DatasetScore,
+} from "@/lib/dataset";
+import { InfoTip, Tip } from "@/components/tip";
 import { cn } from "@/lib/utils";
 
 // Methods down, points kept across; the best method for each rate is green.
@@ -29,13 +37,17 @@ export function ScoreTable({
       [...scores]
         .sort(
           (a, b) =>
-            a.method.localeCompare(b.method) ||
+            compareMethods(a.method, b.method) ||
             Number(b.alpha) - Number(a.alpha),
         )
         .map(({ method, alpha }) => [`${method}|${alpha}`, { method, alpha }]),
     ).values(),
   ];
-  const hasAlphas = rows.some(({ alpha }) => alpha !== DEFAULT_ALPHA);
+  const allocated = new Set(
+    rows
+      .filter(({ alpha }) => alpha !== DEFAULT_ALPHA)
+      .map(({ method }) => method),
+  );
   const rates = [...new Set(scores.map(({ rate }) => rate))].sort(
     (a, b) => Number(a) - Number(b),
   );
@@ -48,14 +60,20 @@ export function ScoreTable({
     ]),
   );
   return (
-    <div className="flex flex-col gap-2 border-b pb-4">
-      <p className="text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{metric}</span>:{" "}
-        {description} From 0 to 1, higher is better.{" "}
-        <span className="text-emerald-400">Green</span> is the best method for
-        each rate.
-      </p>
-      <table className="w-full max-w-md text-xs tabular-nums">
+    <div className="flex max-w-2xl flex-col gap-2">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="flex items-center gap-1 font-medium">
+          {metric}
+          <InfoTip label={`About ${metric}`}>
+            {description} From 0 to 1, higher is better.
+          </InfoTip>
+        </span>
+        <span className="text-muted-foreground">
+          <span className="font-semibold text-emerald-400">Green</span> · best
+          per rate · pick a score to view it
+        </span>
+      </div>
+      <table className="w-full text-xs tabular-nums">
         <thead>
           <tr className="text-muted-foreground">
             <th className="py-1 pr-2 text-left font-normal">Method</th>
@@ -68,15 +86,19 @@ export function ScoreTable({
         </thead>
         <tbody>
           {rows.map(({ method, alpha }) => (
-            <tr key={`${method}|${alpha}`}>
+            <tr key={`${method}|${alpha}`} className="hover:bg-muted/40">
               <td className="py-0.5 pr-2 whitespace-nowrap">
-                {method}
-                {hasAlphas && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    {alphaLabel(alpha)}
+                <Tip content={variantOf(method)?.description} side="left">
+                  <span>
+                    {methodLabel(method)}
+                    {allocated.has(method) && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        {alphaLabel(alpha)}
+                      </span>
+                    )}
                   </span>
-                )}
+                </Tip>
               </td>
               {rates.map((rate) => {
                 const score = scores.find(
@@ -88,21 +110,22 @@ export function ScoreTable({
                 const isBest = score.value === best.get(rate);
                 return (
                   <td key={rate} className="px-0.5 py-0.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => pick(score.dataset)}
-                      aria-pressed={active}
-                      title={score.title}
-                      className={cn(
-                        "w-full rounded px-1.5 py-1 text-right transition-colors hover:bg-muted",
-                        isBest && "font-semibold text-emerald-400",
-                        active &&
-                          "bg-foreground text-background hover:bg-foreground",
-                        active && isBest && "text-emerald-700",
-                      )}
-                    >
-                      {format(score.value)}
-                    </button>
+                    <Tip content={score.title}>
+                      <button
+                        type="button"
+                        onClick={() => pick(score.dataset)}
+                        aria-pressed={active}
+                        className={cn(
+                          "w-full rounded px-1.5 py-1 text-right transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                          isBest && "font-semibold text-emerald-400",
+                          active &&
+                            "bg-foreground text-background hover:bg-foreground",
+                          active && isBest && "text-emerald-700",
+                        )}
+                      >
+                        {format(score.value)}
+                      </button>
+                    </Tip>
                   </td>
                 );
               })}

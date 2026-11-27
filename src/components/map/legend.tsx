@@ -78,8 +78,8 @@ export function MapLegend({
           !(analysis === "range" && activeRangeQuery !== null) && (
             <Item
               color={TRACK_COLOR}
-              swatch="line"
-              label={`Trajectories · ${datasetLabel(view.trajectoryDataset)}`}
+              swatch={view.trajectoryDisplay === "points" ? "dot" : "line"}
+              label={`${view.trajectoryDisplay === "points" ? "Points" : "Trajectories"} · ${datasetLabel(view.trajectoryDataset)}`}
             />
           )}
         {analysis === "knn" && view.knnQuery === "all" && (
