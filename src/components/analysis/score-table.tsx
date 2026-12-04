@@ -11,7 +11,8 @@ import {
 import { InfoTip, Tip } from "@/components/tip";
 import { cn } from "@/lib/utils";
 
-// Methods down, points kept across; the best method for each rate is green.
+// Methods down (alphas grouped under each), points kept across; the best
+// score for each rate is green.
 // Click a score to switch to that dataset. Datasets from an older backend
 // run are left out, since their numbers can't be compared.
 export function ScoreTable({
@@ -31,6 +32,11 @@ export function ScoreTable({
 }) {
   // Datasets from an older backend run can't be compared, so they're left out
   const scores = allScores.filter(({ stale }) => !stale);
+  const staleMethods = [
+    ...new Set(
+      allScores.filter(({ stale }) => stale).map(({ method }) => method),
+    ),
+  ];
   // One row per method and allocation alpha, the default alpha first
   const rows = [
     ...new Map(
@@ -59,6 +65,7 @@ export function ScoreTable({
       ),
     ]),
   );
+
   return (
     <div className="flex max-w-2xl flex-col gap-2">
       <div className="flex items-center justify-between gap-3 text-xs">
@@ -69,16 +76,25 @@ export function ScoreTable({
           </InfoTip>
         </span>
         <span className="text-muted-foreground">
-          <span className="font-semibold text-emerald-400">Green</span> · best
+          <span className="font-semibold text-success">Green</span> · best
           per rate · pick a score to view it
         </span>
       </div>
       <table className="w-full text-xs tabular-nums">
+        <caption className="sr-only">
+          {metric} by method and points kept
+        </caption>
         <thead>
           <tr className="text-muted-foreground">
-            <th className="py-1 pr-2 text-left font-normal">Method</th>
+            <th scope="col" className="py-1 pr-2 text-left font-normal">
+              Method
+            </th>
             {rates.map((rate) => (
-              <th key={rate} className="px-1 py-1 text-right font-normal">
+              <th
+                key={rate}
+                scope="col"
+                className="px-1 py-1 text-right font-normal"
+              >
                 {rate}%
               </th>
             ))}
@@ -87,7 +103,10 @@ export function ScoreTable({
         <tbody>
           {rows.map(({ method, alpha }) => (
             <tr key={`${method}|${alpha}`} className="hover:bg-muted/40">
-              <td className="py-0.5 pr-2 whitespace-nowrap">
+              <th
+                scope="row"
+                className="py-0.5 pr-2 text-left font-normal whitespace-nowrap"
+              >
                 <Tip content={variantOf(method)?.description} side="left">
                   <span>
                     {methodLabel(method)}
@@ -99,7 +118,7 @@ export function ScoreTable({
                     )}
                   </span>
                 </Tip>
-              </td>
+              </th>
               {rates.map((rate) => {
                 const score = scores.find(
                   (s) =>
@@ -115,12 +134,13 @@ export function ScoreTable({
                         type="button"
                         onClick={() => pick(score.dataset)}
                         aria-pressed={active}
+                        aria-label={`${methodLabel(method)}${allocated.has(method) ? ` ${alphaLabel(alpha)}` : ""} at ${rate}%: ${format(score.value)}${isBest ? ", best" : ""}`}
                         className={cn(
                           "w-full rounded px-1.5 py-1 text-right transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-                          isBest && "font-semibold text-emerald-400",
+                          isBest && "font-semibold",
+                          isBest && !active && "text-success",
                           active &&
                             "bg-foreground text-background hover:bg-foreground",
-                          active && isBest && "text-emerald-700",
                         )}
                       >
                         {format(score.value)}
@@ -133,6 +153,12 @@ export function ScoreTable({
           ))}
         </tbody>
       </table>
+      {staleMethods.length > 0 && (
+        <p className="text-xs text-warning">
+          Left out: {staleMethods.join(", ")}. From an older backend run, so
+          they can&apos;t be compared with Original.
+        </p>
+      )}
     </div>
   );
 }

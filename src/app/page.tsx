@@ -204,7 +204,14 @@ export default async function Home({
                 <OverviewCard
                   scorecard={scorecard}
                   selected={selected?.id ?? null}
-                  trajectories={summary && <TrajTable {...summary} />}
+                  trajectories={
+                    summary && (
+                      <TrajTable
+                        {...summary}
+                        stale={staleDatasets.includes(view.trajectoryDataset)}
+                      />
+                    )
+                  }
                 />
               )}
             </PendingDim>

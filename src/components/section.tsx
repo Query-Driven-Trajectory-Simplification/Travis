@@ -49,7 +49,7 @@ export function Metric({
   return (
     <div className="min-w-0">
       <div className="truncate text-xs text-muted-foreground">{label}</div>
-      <div className="text-base font-semibold tabular-nums">{value}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
       {note && (
         <div className="truncate text-xs text-muted-foreground tabular-nums">
           {note}

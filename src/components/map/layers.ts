@@ -24,6 +24,7 @@ import {
   RANGE_HALF_COLOR,
   RANGE_LOST_COLOR,
   FOCUS_CASING_COLOR,
+  POINT_STROKE_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
@@ -45,7 +46,7 @@ export const COMPARE_POINTS = "compare-points";
 export const COMPARE_TUBES = "compare-tubes";
 
 // Query dots are coloured like the range query dots: red when a
-// simplification keeps none of the answer, green when it keeps all
+// simplification keeps none of the answer, yellow when it keeps all
 const TUBE_METRES = 300;
 const METRES_PER_PIXEL_AT_16 =
   (156543.03 * Math.cos((40 * Math.PI) / 180)) / 2 ** 16;
@@ -95,7 +96,7 @@ const queryDotPaint: CircleLayerSpecification["paint"] = {
     7,
   ],
   "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
-  "circle-stroke-color": "#0f172a",
+  "circle-stroke-color": POINT_STROKE_COLOR,
   "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
 };
 
@@ -229,7 +230,7 @@ function addRestOfTrackLayers(map: Map) {
     paint: {
       "circle-color": TRACK_COLOR,
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": "#0f172a",
+      "circle-stroke-color": POINT_STROKE_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -451,7 +452,7 @@ function addRestOfTrackLayers(map: Map) {
       ],
       "circle-opacity": ["get", "opacity"],
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": "#0f172a",
+      "circle-stroke-color": POINT_STROKE_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -575,7 +576,7 @@ function addRestOfTrackLayers(map: Map) {
     paint: {
       "circle-color": ["get", "color"],
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": "#0f172a",
+      "circle-stroke-color": POINT_STROKE_COLOR,
       "circle-stroke-width": [
         "interpolate",
         ["linear"],

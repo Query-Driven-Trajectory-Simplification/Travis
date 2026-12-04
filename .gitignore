@@ -11,6 +11,9 @@
 !.yarn/versions
 CLAUDE.md
 AGENTS.md
+PRODUCT.md
+DESIGN.md
+.impeccable/
 
 # testing
 /coverage

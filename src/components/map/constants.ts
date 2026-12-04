@@ -2,7 +2,7 @@ import type { FilterSpecification } from "maplibre-gl";
 
 export const HOVER_COLOR = "#ffffff";
 export const HOVER_HIGHLIGHT = false;
-// Start and end stay off the red-to-green score colours: white and grey
+// Start and end stay off the red-to-yellow score colours: white and grey
 export const START_COLOR = "#ffffff";
 export const END_COLOR = "#71717a";
 
@@ -24,10 +24,11 @@ export const HEATMAP_COLORS = ["#3b0764", "#a21caf", "#f43f5e", "#fde047"];
 export const QUERY_RANGE_COLOR = "#fb923c";
 export const RANGE_HIT_COLOR = "#38bdf8";
 // The score scale, shared by every tab: how much of Original a simplification
-// keeps, from none (red) to all (green). Used by the query dots and list bars.
-export const RANGE_LOST_COLOR = "#ef4444";
-export const RANGE_HALF_COLOR = "#facc15";
-export const RANGE_KEPT_COLOR = "#22c55e";
+// keeps, from none (dark red) to all (bright yellow). Lightness rises the whole
+// way, so it still reads without colour vision. Used by the query dots and list bars.
+export const RANGE_LOST_COLOR = "#dc2626";
+export const RANGE_HALF_COLOR = "#f97316";
+export const RANGE_KEPT_COLOR = "#fde047";
 export const SCORE_GRADIENT = `linear-gradient(to right, ${RANGE_LOST_COLOR}, ${RANGE_HALF_COLOR}, ${RANGE_KEPT_COLOR})`;
 // Colour on that scale for a share from 0 to 1
 export function scoreColor(share: number): string {
@@ -54,6 +55,7 @@ export const RANGE_EXTRA_COLOR = "#c084fc";
 export const KNN_QUERY_COLOR = "#facc15";
 export const KNN_NEIGHBOUR_COLOR = "#2dd4bf";
 export const FOCUS_CASING_COLOR = "#09090b";
+export const POINT_STROKE_COLOR = FOCUS_CASING_COLOR;
 // Neighbours of a cluster's medoid that an earlier cluster claimed first
 export const TAKEN_COLOR = "#fb923c";
 // Neighbours on Original that a simplified dataset no longer finds

@@ -86,7 +86,7 @@ async function loadRows(view: View): Promise<SummaryRow[]> {
   ]);
   return rows.filter(Boolean).map((row) => ({
     ...row,
-    originalPoints: originals[row.id].points,
+    originalPoints: originals[row.id]?.points ?? row.points,
   }));
 }
 

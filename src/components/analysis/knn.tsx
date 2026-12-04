@@ -252,7 +252,7 @@ function KnnRow({
         )}
         {match === true && (
           <Check
-            className="size-3.5 text-emerald-400"
+            className="size-3.5 text-success"
             aria-label="Also a neighbour on Original"
           />
         )}
@@ -261,7 +261,7 @@ function KnnRow({
         )}
         {match === false && !lost && (
           <span
-            className="rounded bg-muted px-1 text-[10px] text-muted-foreground"
+            className="rounded bg-muted px-1 text-[11px] text-muted-foreground"
             title="Not a neighbour on Original"
           >
             new

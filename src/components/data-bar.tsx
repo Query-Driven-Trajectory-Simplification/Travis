@@ -103,6 +103,18 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
     );
   };
 
+  const stale = staleDatasets.includes(view.trajectoryDataset);
+  const staleMethods = methods.filter((name) =>
+    datasets
+      .filter((dataset) => splitDataset(dataset)?.method === name)
+      .every((dataset) => staleDatasets.includes(dataset)),
+  );
+  const staleFamilies = families.filter((name) =>
+    methods
+      .filter((value) => methodFamily(value) === name)
+      .every((value) => staleMethods.includes(value)),
+  );
+
   const shown = stats[0];
   const removedShare =
     shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
@@ -130,7 +142,9 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
             { value: "original", label: "Original" },
             ...families.map((value) => ({
               value,
-              label: familyLabel(value),
+              label: staleFamilies.includes(value)
+                ? `${familyLabel(value)} · stale`
+                : familyLabel(value),
             })),
           ]}
         />
@@ -143,7 +157,9 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
             onChange={(next) => setDataset(next, rate, alpha)}
             options={familyVariants.map((value) => ({
               value,
-              label: variantOf(value)?.label ?? value,
+              label: staleMethods.includes(value)
+                ? `${variantOf(value)?.label ?? value} · stale`
+                : (variantOf(value)?.label ?? value),
               hint: variantOf(value)?.description,
             }))}
           />
@@ -209,7 +225,7 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
             {formatNumber(shown.points)}
           </span>{" "}
           points
-          {!isOriginal && (
+          {!isOriginal && !stale && (
             <>
               {" "}
               of {formatNumber(shown.originalPoints)} ·{" "}
@@ -222,9 +238,10 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
         </p>
       )}
 
-      {staleDatasets.includes(view.trajectoryDataset) && (
-        <p className="flex basis-full items-center gap-1 text-xs text-amber-300">
-          From an older backend run, so kNN and range leave it out
+      {stale && (
+        <p className="flex basis-full items-center gap-1 text-xs text-warning">
+          From an older backend run, so points kept and the kNN, range, join
+          and cluster scores leave it out
           <InfoTip label="About older runs">
             Its trajectory IDs may not match Original. Run the backend again to
             compare it.

@@ -1,23 +1,32 @@
 export { cn } from "cn";
 
+const formatters = new Map<string, Intl.NumberFormat>();
+
+function formatter(minimum: number, maximum: number): Intl.NumberFormat {
+  const key = `${minimum}:${maximum}`;
+  let format = formatters.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: minimum,
+      maximumFractionDigits: maximum,
+    });
+    formatters.set(key, format);
+  }
+  return format;
+}
+
 export function formatNumber(n: number, maximumFractionDigits = 0): string {
-  return n.toLocaleString("en-US", { maximumFractionDigits });
+  return formatter(0, maximumFractionDigits).format(n);
 }
 
 // A share from 0 to 1 as a percentage, e.g. 0.609 -> "60.9%"
 export function formatPercent(share: number, fractionDigits = 1): string {
   // Always the same number of decimals, so a column of them lines up
-  return `${(share * 100).toLocaleString("en-US", {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  })}%`;
+  return `${formatter(fractionDigits, fractionDigits).format(share * 100)}%`;
 }
 
 export function formatScore(score: number, fractionDigits = 3): string {
-  return score.toLocaleString("en-US", {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  });
+  return formatter(fractionDigits, fractionDigits).format(score);
 }
 
 export function formatDuration(seconds: number): string {
