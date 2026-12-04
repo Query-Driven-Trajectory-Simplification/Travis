@@ -76,8 +76,8 @@ export function ScoreTable({
           </InfoTip>
         </span>
         <span className="text-muted-foreground">
-          <span className="font-semibold text-success">Green</span> · best
-          per rate · pick a score to view it
+          <span className="font-semibold text-success">Green</span> · best per
+          rate · pick a score to view it
         </span>
       </div>
       <table className="w-full text-xs tabular-nums">

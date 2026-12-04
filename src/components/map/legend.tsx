@@ -15,7 +15,6 @@ import {
   RAW_COLOR,
   SCORE_GRADIENT,
   START_COLOR,
-  TAKEN_COLOR,
   TRACK_COLOR,
 } from "@/components/map/constants";
 
@@ -52,22 +51,14 @@ function Item({
   );
 }
 
-export function MapLegend({
-  hasSelection,
-  hasTaken,
-}: {
-  hasSelection: boolean;
-  hasTaken: boolean;
-}) {
+export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   const { view } = useView();
   const { activeRangeQuery } = useMapContext();
   const analysis = activeAnalysis(view);
   const showRoutes = view.trajectoryDisplay !== "none";
   const simplified = view.trajectoryDataset !== "original";
-  const comparing = analysis === "join" || analysis === "clustering";
-  const picked =
-    (analysis === "join" && view.joinTrajectory !== "all") ||
-    (analysis === "clustering" && view.cluster !== "all");
+  const comparing = analysis === "join";
+  const picked = analysis === "join" && view.joinTrajectory !== "all";
 
   return (
     <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm">
@@ -157,35 +148,16 @@ export function MapLegend({
             />
           </>
         )}
-        {analysis === "clustering" && !picked && (
-          <Item
-            color={simplified ? SCORE_GRADIENT : KNN_LOST_COLOR}
-            swatch="line"
-            label={
-              simplified
-                ? "Cluster · 150 m either side of the medoid route, F1 0 → 1"
-                : "Cluster · 150 m either side of the medoid route"
-            }
-          />
-        )}
         {comparing && picked && (
           <>
-            <Item
-              color={KNN_QUERY_COLOR}
-              swatch="line"
-              label={analysis === "join" ? "Trajectory" : "Medoid"}
-            />
+            <Item color={KNN_QUERY_COLOR} swatch="line" label="Trajectory" />
             <Item
               color={KNN_NEIGHBOUR_COLOR}
               swatch="line"
               label={
-                analysis === "join"
-                  ? simplified
-                    ? "Partners · also on Original"
-                    : "Partners · within the join distance"
-                  : simplified
-                    ? "Members · also in Original's cluster"
-                    : "Members"
+                simplified
+                  ? "Partners · also on Original"
+                  : "Partners · within the join distance"
               }
             />
             {simplified && (
@@ -201,13 +173,6 @@ export function MapLegend({
                   label="Lost · on Original only"
                 />
               </>
-            )}
-            {analysis === "clustering" && hasTaken && (
-              <Item
-                color={TAKEN_COLOR}
-                swatch="line"
-                label="Neighbour of the medoid · in an earlier cluster"
-              />
             )}
           </>
         )}

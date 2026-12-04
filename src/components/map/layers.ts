@@ -43,13 +43,9 @@ export const COMPARE_FOCUS_SIMPLIFIED_CASING =
   "compare-focus-simplified-casing";
 export const COMPARE_HOVER = "compare-hover";
 export const COMPARE_POINTS = "compare-points";
-export const COMPARE_TUBES = "compare-tubes";
 
 // Query dots are coloured like the range query dots: red when a
 // simplification keeps none of the answer, yellow when it keeps all
-const TUBE_METRES = 300;
-const METRES_PER_PIXEL_AT_16 =
-  (156543.03 * Math.cos((40 * Math.PI) / 180)) / 2 ** 16;
 
 const weighted = (from: number, to: number): ExpressionSpecification => [
   "+",
@@ -490,31 +486,6 @@ function addRestOfTrackLayers(map: Map) {
       "line-opacity": 0.8,
       "line-dasharray": [2, 2],
       "line-width": lineWidth(1.2, 3),
-    },
-  });
-  map.addLayer({
-    id: COMPARE_TUBES,
-    type: "line",
-    source: "original",
-    "source-layer": "tracks",
-    filter: NONE,
-    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
-    paint: {
-      "line-color": KNN_LOST_COLOR,
-      "line-opacity": 0.45,
-      "line-width": [
-        "interpolate",
-        ["exponential", 2],
-        ["zoom"],
-        8,
-        3,
-        10,
-        3,
-        16,
-        TUBE_METRES / METRES_PER_PIXEL_AT_16,
-        22,
-        (TUBE_METRES / METRES_PER_PIXEL_AT_16) * 64,
-      ],
     },
   });
   for (const [id, source, color, width] of [

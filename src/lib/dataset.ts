@@ -8,10 +8,11 @@ export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 export type TrajectoryDataset = string;
 export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
 
-// e.g. RDP_0.5pct or RDP_0.5pct_a0.25. The backend splits each trajectory's
-// point budget by size^alpha, and leaves the suffix off for the default alpha of 1.
+// e.g. RDP_0.5pct, RDP_0.5pct_a0.25 or BUDGET_LOOP_REFINE_1pct. The backend splits
+// each trajectory's point budget by size^alpha, and leaves the suffix off for the
+// default alpha of 1.
 export const SIMPLIFIED =
-  /^([A-Za-z0-9-]+)_(\d+(?:\.\d+)?)pct(?:_a(\d+(?:\.\d+)?))?$/;
+  /^([A-Za-z0-9_-]+?)_(\d+(?:\.\d+)?)pct(?:_a(\d+(?:\.\d+)?))?$/;
 
 export const DEFAULT_ALPHA = "1";
 
@@ -39,7 +40,15 @@ export type DatasetScore = DatasetParts & {
 
 export const alphaLabel = (alpha: string) => `α ${alpha}`;
 
-type Variant = { label: string; description: string; allocation?: string };
+type Variant = {
+  label: string;
+  description: string;
+  family?: string;
+  allocation?: string;
+};
+
+const TEACHER_ALLOCATION =
+  "The teacher sets each trajectory's budget from its value curve";
 
 const VARIANTS: Record<string, Variant> = {
   "MLSimp-allboxes": {
@@ -52,11 +61,49 @@ const VARIANTS: Record<string, Variant> = {
     description:
       "Our own variant, not the paper's: as All queries, but each range query's bonus counts once per trajectory, as one kept point is enough to find it.",
   },
+  BUDGET_LOOP_REFINE: {
+    family: "TEACHER",
+    allocation: TEACHER_ALLOCATION,
+    label: "Loop + refine",
+    description:
+      "The teacher: as Loop, then alternating free-knot refinement and one-point budget trades between trajectories.",
+  },
+  BUDGET_LOOP_TRADE: {
+    family: "TEACHER",
+    allocation: TEACHER_ALLOCATION,
+    label: "Loop + trades",
+    description:
+      "As Loop, then points traded between trajectories under the same total budget.",
+  },
+  BUDGET_LOOP: {
+    family: "TEACHER",
+    allocation: TEACHER_ALLOCATION,
+    label: "Loop",
+    description:
+      "As Recipe choice, then a best-response loop on the teacher's tracked objective.",
+  },
+  BUDGET_CHOICE: {
+    family: "TEACHER",
+    allocation: TEACHER_ALLOCATION,
+    label: "Recipe choice",
+    description:
+      "Budgets from value curves, and the best simplification recipe picked per trajectory.",
+  },
+  BUDGET_RDP: {
+    family: "TEACHER",
+    allocation: TEACHER_ALLOCATION,
+    label: "Allocation only",
+    description:
+      "Budgets from value curves, with RDP's points in every trajectory.",
+  },
 };
 
 const VARIANT_ORDER = Object.keys(VARIANTS);
 
 export function methodFamily(method: string) {
+  const family = VARIANTS[method]?.family;
+  if (family) return family;
+  if (method.startsWith("BUDGET_")) return "TEACHER";
   const dash = method.indexOf("-");
   return dash < 0 ? method : method.slice(0, dash);
 }
@@ -64,19 +111,31 @@ export function methodFamily(method: string) {
 export const variantOf = (method: string): Variant | undefined =>
   VARIANTS[method];
 
-const FAMILY_LABELS: Record<string, string> = { UNIFORM: "Uniform" };
+const FAMILY_LABELS: Record<string, string> = {
+  UNIFORM: "Uniform",
+  RDP_GLOBAL: "RDP global",
+  TEACHER: "Teacher",
+  STUDENT: "Student",
+};
 
 export const familyLabel = (family: string) => FAMILY_LABELS[family] ?? family;
 
 export function methodLabel(method: string) {
+  const family = methodFamily(method);
   const variant = VARIANTS[method];
-  return variant
-    ? `${familyLabel(methodFamily(method))} · ${variant.label}`
-    : familyLabel(method);
+  if (variant) return `${familyLabel(family)} · ${variant.label}`;
+  return family === method
+    ? familyLabel(method)
+    : `${familyLabel(family)} · ${method}`;
 }
 
+const LEARNED_FAMILIES = ["TEACHER", "STUDENT"];
+
 export function compareMethods(a: string, b: string) {
-  const family = methodFamily(a).localeCompare(methodFamily(b));
+  const learned = (method: string) =>
+    LEARNED_FAMILIES.indexOf(methodFamily(method));
+  const family =
+    learned(a) - learned(b) || methodFamily(a).localeCompare(methodFamily(b));
   if (family !== 0) return family;
   const rank = (method: string) => {
     const index = VARIANT_ORDER.indexOf(method);
@@ -111,12 +170,9 @@ export type View = {
   knnQuery: number | "all";
   queryJoin: boolean;
   joinTrajectory: number | "all";
-  queryClustering: boolean;
-  cluster: number | "all";
 };
 
-export type Analysis =
-  "overview" | "knn" | "range" | "join" | "clustering" | "heatmap";
+export type Analysis = "overview" | "knn" | "range" | "join" | "heatmap";
 
 export const activeAnalysis = (view: View): Analysis =>
   view.queryKnn
@@ -125,11 +181,9 @@ export const activeAnalysis = (view: View): Analysis =>
       ? "range"
       : view.queryJoin
         ? "join"
-        : view.queryClustering
-          ? "clustering"
-          : view.queryHeatmap
-            ? "heatmap"
-            : "overview";
+        : view.queryHeatmap
+          ? "heatmap"
+          : "overview";
 
 export const trajectoryWeek = (view: View): number | null => {
   if (!view.trajectoryWeekOnly) return null;
@@ -146,9 +200,7 @@ export function pickedTrajectory(view: View): number | null {
       ? view.knnQuery
       : analysis === "join"
         ? view.joinTrajectory
-        : analysis === "clustering"
-          ? view.cluster
-          : "all";
+        : "all";
   return pick === "all" ? null : pick;
 }
 
@@ -158,11 +210,9 @@ export const analysisPatch = (
 ): Partial<View> => ({
   knnQuery: analysis === "knn" && carry !== null ? carry : "all",
   joinTrajectory: analysis === "join" && carry !== null ? carry : "all",
-  cluster: analysis === "clustering" && carry !== null ? carry : "all",
   queryKnn: analysis === "knn",
   queryRange: analysis === "range",
   queryJoin: analysis === "join",
-  queryClustering: analysis === "clustering",
   queryHeatmap: analysis === "heatmap",
 });
 
@@ -226,8 +276,6 @@ export function parseView(
     knnQuery: parseIndex(params.qkq) ?? "all",
     queryJoin: params.qj === "1",
     joinTrajectory: parseIndex(params.qjt) ?? "all",
-    queryClustering: params.qc === "1",
-    cluster: parseIndex(params.qcc) ?? "all",
   };
 }
 
@@ -257,8 +305,6 @@ export function setViewParams(
     knnQuery,
     queryJoin,
     joinTrajectory,
-    queryClustering,
-    cluster,
   }: View,
 ) {
   if (raw) params.set("raw", "1");
@@ -292,9 +338,6 @@ export function setViewParams(
   else params.delete("qj");
   if (joinTrajectory !== "all") params.set("qjt", String(joinTrajectory));
   else params.delete("qjt");
-  if (queryClustering) params.set("qc", "1");
-  else params.delete("qc");
-  if (cluster !== "all") params.set("qcc", String(cluster));
-  else params.delete("qcc");
-  for (const old of ["v", "knd", "rd", "ps", "pt"]) params.delete(old);
+  for (const old of ["v", "knd", "rd", "ps", "pt", "qc", "qcc"])
+    params.delete(old);
 }

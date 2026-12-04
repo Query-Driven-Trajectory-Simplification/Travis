@@ -256,7 +256,6 @@ export async function getJoin(
       focus: focus ? { id: choice, start: focus.start, end: focus.end } : null,
       members: partners,
       dots: [],
-      tubes: [],
       bbox: boundsOf(summaries, [choice, ...partners.map(({ id }) => id)]),
     },
   };

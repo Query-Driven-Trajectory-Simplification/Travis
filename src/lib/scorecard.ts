@@ -1,4 +1,3 @@
-import { getClusteringOverview } from "./clustering";
 import type { DatasetParts, TrajectoryDataset, View } from "./dataset";
 import { getJoinOverview } from "./join";
 import { getKnnOverview } from "./knn";
@@ -15,13 +14,11 @@ export async function getScorecard(
     queryKnn: true,
     queryRange: true,
     queryJoin: true,
-    queryClustering: true,
   };
-  const [knn, range, join, clustering] = await Promise.all([
+  const [knn, range, join] = await Promise.all([
     getKnnOverview(all, datasets, stale),
     getRangeOverview(all, datasets, stale),
     getJoinOverview(all, datasets, stale),
-    getClusteringOverview(all, datasets, stale),
   ]);
   const rows = new Map<TrajectoryDataset, ScorecardRow>();
   const add = (
@@ -55,6 +52,5 @@ export async function getScorecard(
     );
   if (range) add("range", range.scores);
   if (join) add("join", join.scores);
-  if (clustering) add("clustering", clustering.scores);
   return [...rows.values()];
 }

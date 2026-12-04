@@ -13,10 +13,7 @@ import {
   KNN_NEIGHBOUR_COLOR,
   NONE,
   onlyId,
-  KNN_LOST_COLOR,
   RANGE_EXTRA_COLOR,
-  scoreColor,
-  TAKEN_COLOR,
 } from "@/components/map/constants";
 import {
   COMPARE_FOCUS,
@@ -28,7 +25,6 @@ import {
   COMPARE_MEMBERS,
   COMPARE_MEMBERS_SIMPLIFIED,
   COMPARE_POINTS,
-  COMPARE_TUBES,
 } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
 import { useSetView } from "@/components/view/use-selection";
@@ -63,7 +59,6 @@ const KIND_LABEL: Record<MemberKind, string> = {
   kept: "",
   new: "<br>new, not on Original",
   lost: "<br>lost, on Original only",
-  taken: "<br>neighbour of the medoid, taken by the cluster around",
 };
 
 const withIds = (property: string, ids: number[]): FilterSpecification =>
@@ -75,9 +70,8 @@ export function useComparison(
   view: View,
   comparison: Comparison | null,
 ) {
-  const { trajectoryDataset, trajectoryDisplay, queryJoin, queryClustering } =
-    view;
-  const shown = queryJoin || queryClustering ? comparison : null;
+  const { trajectoryDataset, trajectoryDisplay, queryJoin } = view;
+  const shown = queryJoin ? comparison : null;
   const showRoutes =
     trajectoryDisplay === "routes" || trajectoryDisplay === "both";
   const { hoveredKnn, setHoveredKnn } = useMapContext();
@@ -111,9 +105,8 @@ export function useComparison(
     const members = shown?.members ?? [];
     const ids = (kinds: MemberKind[]) =>
       members.filter(({ kind }) => kinds.includes(kind)).map(({ id }) => id);
-    const found = ids(["kept", "new", "taken"]);
+    const found = ids(["kept", "new"]);
     const added = ids(["new"]);
-    const taken = ids(["taken"]);
     map.setFilter(COMPARE_LOST, withIds("id", ids(["lost"])));
     for (const side of SIDES) {
       const show = visibility(lines && side.simplified === simplified);
@@ -137,56 +130,12 @@ export function useComparison(
       }
       map.setLayoutProperty(side.members, "visibility", show);
       map.setFilter(side.members, withIds(side.property, found));
-      map.setLayoutProperty(
-        side.members,
-        "line-sort-key",
-        byId([[taken, 0]], 1),
-      );
       map.setPaintProperty(
         side.members,
         "line-color",
-        byId(
-          [
-            [added, RANGE_EXTRA_COLOR],
-            [taken, TAKEN_COLOR],
-          ],
-          KNN_NEIGHBOUR_COLOR,
-        ),
-      );
-      map.setPaintProperty(
-        side.members,
-        "line-opacity",
-        byId([[taken, 0.55]], 1),
+        byId([[added, RANGE_EXTRA_COLOR]], KNN_NEIGHBOUR_COLOR),
       );
     }
-    const tubes = shown?.tubes ?? [];
-    map.setLayoutProperty(
-      COMPARE_TUBES,
-      "visibility",
-      visibility(tubes.length > 0),
-    );
-    map.setFilter(
-      COMPARE_TUBES,
-      withIds(
-        "id",
-        tubes.map(({ id }) => id),
-      ),
-    );
-    map.setPaintProperty(
-      COMPARE_TUBES,
-      "line-color",
-      tubes.length > 0
-        ? ([
-            "match",
-            ["get", "id"],
-            ...tubes.flatMap(({ id, score }) => [
-              id,
-              score === null ? KNN_LOST_COLOR : scoreColor(score),
-            ]),
-            KNN_LOST_COLOR,
-          ] as unknown as ExpressionSpecification)
-        : KNN_LOST_COLOR,
-    );
     const point = (coordinates: number[], kind: string, id: number) => ({
       type: "Feature" as const,
       properties: { kind, id },
@@ -209,7 +158,7 @@ export function useComparison(
             ),
     });
 
-    const key = focus ? `${queryJoin ? "join" : "cluster"}:${focus.id}` : null;
+    const key = focus ? `join:${focus.id}` : null;
     if (key === null) {
       fitted.current = null;
     } else if (fitted.current !== key && shown?.bbox) {
@@ -254,11 +203,7 @@ export function useComparison(
       const props = event.features?.[0]?.properties;
       if (props?.kind !== "query") return;
       const id = Number(props.id);
-      setView(
-        viewRef.current.queryJoin
-          ? { ...viewRef.current, joinTrajectory: id }
-          : { ...viewRef.current, cluster: id },
-      );
+      setView({ ...viewRef.current, joinTrajectory: id });
     };
     const pointer = (cursor: string) => () => {
       map.getCanvas().style.cursor = cursor;
@@ -279,10 +224,10 @@ export function useComparison(
     const label = (id: number) => {
       const current = shownRef.current;
       if (current?.focus?.id === id)
-        return `<strong>${viewRef.current.queryJoin ? "Trajectory" : "Medoid"} #${id}</strong>`;
+        return `<strong>Trajectory #${id}</strong>`;
       const member = current?.members.find((m) => m.id === id);
       return member
-        ? `<strong>#${id}</strong>${KIND_LABEL[member.kind]}${member.by === undefined ? "" : ` #${member.by}`}`
+        ? `<strong>#${id}</strong>${KIND_LABEL[member.kind]}`
         : null;
     };
     const onMove = (event: MapLayerMouseEvent) => {
@@ -303,32 +248,6 @@ export function useComparison(
       if (id !== null) select(id);
     };
 
-    const onTubeMove = (event: MapLayerMouseEvent) => {
-      const id = Number(event.features?.[0]?.properties?.id);
-      const tube = shownRef.current?.tubes.find((t) => t.id === id);
-      if (!tube) return;
-      map.getCanvas().style.cursor = "pointer";
-      popup
-        .setLngLat(event.lngLat)
-        .setHTML(
-          `<strong>Cluster around #${id}</strong><br>${tube.size} trajectories` +
-            (tube.score === null
-              ? ""
-              : `<br>best match F1 ${tube.score.toFixed(3)}`),
-        )
-        .addTo(map);
-    };
-    const onTubeLeave = () => {
-      popup.remove();
-      map.getCanvas().style.cursor = "";
-    };
-    const onTube = (event: MapLayerMouseEvent) => {
-      const id = Number(event.features?.[0]?.properties?.id);
-      if (Number.isFinite(id)) setView({ ...viewRef.current, cluster: id });
-    };
-    map.on("mousemove", COMPARE_TUBES, onTubeMove);
-    map.on("mouseleave", COMPARE_TUBES, onTubeLeave);
-    map.on("click", COMPARE_TUBES, onTube);
     map.on("click", COMPARE_POINTS, onDot);
     map.on("mouseenter", COMPARE_POINTS, onDotEnter);
     map.on("mouseleave", COMPARE_POINTS, onDotLeave);
@@ -338,9 +257,6 @@ export function useComparison(
       map.on("click", layer, onClick);
     }
     return () => {
-      map.off("mousemove", COMPARE_TUBES, onTubeMove);
-      map.off("mouseleave", COMPARE_TUBES, onTubeLeave);
-      map.off("click", COMPARE_TUBES, onTube);
       map.off("click", COMPARE_POINTS, onDot);
       map.off("mouseenter", COMPARE_POINTS, onDotEnter);
       map.off("mouseleave", COMPARE_POINTS, onDotLeave);

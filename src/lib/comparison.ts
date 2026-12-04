@@ -1,17 +1,16 @@
 import type { LngLat, TrajectoryRow } from "./dataset";
 
-export type MemberKind = "kept" | "lost" | "new" | "taken";
+export type MemberKind = "kept" | "lost" | "new";
 
 export type ComparedTrajectory = Pick<
   TrajectoryRow,
   "id" | "points" | "startTime"
-> & { kind: MemberKind; by?: number };
+> & { kind: MemberKind };
 
 export type Comparison = {
   focus: Pick<TrajectoryRow, "id" | "start" | "end"> | null;
   members: ComparedTrajectory[];
   dots: { id: number; start: LngLat; score: number | null; weight: number }[];
-  tubes: { id: number; size: number; score: number | null }[];
   bbox: TrajectoryRow["bbox"] | null;
 };
 
@@ -19,7 +18,6 @@ export const EMPTY_COMPARISON: Comparison = {
   focus: null,
   members: [],
   dots: [],
-  tubes: [],
   bbox: null,
 };
 

@@ -27,13 +27,11 @@ import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn, getKnnOverview } from "@/lib/knn";
 import { getRangeOverview } from "@/lib/range";
 import { getJoin, getJoinOverview } from "@/lib/join";
-import { getClustering, getClusteringOverview } from "@/lib/clustering";
 import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
 import { DataBar } from "@/components/data-bar";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
-import { ClusteringCard } from "@/components/analysis/clustering";
 import { HeatmapCard } from "@/components/analysis/heatmap";
 import { OverviewCard } from "@/components/analysis/overview";
 import { getScorecard } from "@/lib/scorecard";
@@ -113,15 +111,8 @@ export default async function Home({
     analysis === "join"
       ? await getJoinOverview(view, datasets, staleDatasets)
       : null;
-  const clustering =
-    analysis === "clustering" ? await getClustering(view, staleDatasets) : null;
-  const clusteringOverview =
-    analysis === "clustering"
-      ? await getClusteringOverview(view, datasets, staleDatasets)
-      : null;
   if (knn && !knn.active) view.knnQuery = "all";
   if (join && !join.active) view.joinTrajectory = "all";
-  if (clustering && !clustering.active) view.cluster = "all";
   const stats = await getStats(view);
   const scorecard =
     analysis === "overview"
@@ -163,21 +154,14 @@ export default async function Home({
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
                 knn={knn}
-                comparison={join?.comparison ?? clustering?.comparison ?? null}
+                comparison={join?.comparison ?? null}
                 trajectoryWeekIds={
                   week !== null
                     ? await getTrajectoryIdsForWeek(view, week)
                     : null
                 }
               />
-              <MapLegend
-                hasSelection={selected !== null}
-                hasTaken={
-                  clustering?.comparison.members.some(
-                    ({ kind }) => kind === "taken",
-                  ) ?? false
-                }
-              />
+              <MapLegend hasSelection={selected !== null} />
               <MapControls hasSelection={selected !== null} />
               {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />
@@ -192,12 +176,6 @@ export default async function Home({
               {analysis === "range" && <RangeCard overview={rangeOverview} />}
               {analysis === "join" && (
                 <JoinCard join={join} overview={joinOverview} />
-              )}
-              {analysis === "clustering" && (
-                <ClusteringCard
-                  clustering={clustering}
-                  overview={clusteringOverview}
-                />
               )}
               {analysis === "heatmap" && <HeatmapCard />}
               {analysis === "overview" && (

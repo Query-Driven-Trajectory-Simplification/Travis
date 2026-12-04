@@ -22,13 +22,6 @@ export const METRICS = [
     metric: "F1",
     about: "How well each trajectory's join partners match Original's.",
   },
-  {
-    key: "clustering",
-    tab: "clustering",
-    label: "Clusters",
-    metric: "Clustering F1",
-    about: "How well the route clusters match Original's clusters.",
-  },
 ] as const satisfies {
   key: string;
   tab: Analysis;

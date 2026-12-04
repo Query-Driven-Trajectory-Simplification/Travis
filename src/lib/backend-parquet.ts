@@ -135,23 +135,6 @@ export async function readJoinPairs(
   return result?.value ?? null;
 }
 
-export async function readClusters(
-  dataset: TrajectoryDataset | "original",
-): Promise<number[][] | null> {
-  const file = resultFile("clustering", dataset);
-  const result = await cachedRead(`clustering:${dataset}`, [file], async () =>
-    (
-      (await query(
-        `SELECT list(trajectory_id ORDER BY file_row_number)
-         FROM read_parquet($1, file_row_number = true)
-         GROUP BY cluster ORDER BY cluster`,
-        [file],
-      )) as [number[]][]
-    ).map(([members]) => members),
-  );
-  return result?.value ?? null;
-}
-
 type Body = { version: string; contentType: string; body: string };
 
 async function rangeGeojson(): Promise<Body | null> {

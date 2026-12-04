@@ -66,21 +66,6 @@ const ANALYSES: {
     ),
   },
   {
-    id: "clustering",
-    label: "Clusters",
-    icon: (
-      <svg {...iconProps}>
-        <circle cx="7" cy="8" r="1.5" fill="currentColor" />
-        <circle cx="10" cy="5.5" r="1.5" fill="currentColor" />
-        <circle cx="5" cy="5" r="1.5" fill="currentColor" />
-        <circle cx="16" cy="17" r="1.5" fill="currentColor" />
-        <circle cx="19" cy="14" r="1.5" fill="currentColor" />
-        <circle cx="18.5" cy="19.5" r="1.5" fill="currentColor" />
-        <circle cx="7" cy="17" r="1.5" />
-      </svg>
-    ),
-  },
-  {
     id: "heatmap",
     label: "Heatmap",
     icon: (

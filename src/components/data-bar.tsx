@@ -240,8 +240,8 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
 
       {stale && (
         <p className="flex basis-full items-center gap-1 text-xs text-warning">
-          From an older backend run, so points kept and the kNN, range, join
-          and cluster scores leave it out
+          From an older backend run, so points kept and the kNN, range and join
+          scores leave it out
           <InfoTip label="About older runs">
             Its trajectory IDs may not match Original. Run the backend again to
             compare it.

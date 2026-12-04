@@ -28,7 +28,6 @@ export function useApplyLayerSettings(
   const onlyPicked =
     queryKnn ||
     view.queryJoin ||
-    view.queryClustering ||
     (view.queryRange && activeRangeQuery !== null);
   const trajectoryFilter = useCallback(
     (idProperty: string): FilterSpecification | null => {

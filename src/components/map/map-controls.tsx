@@ -45,12 +45,6 @@ function useShowAll(hasSelection: boolean) {
         all: view.joinTrajectory === "all",
         run: () => change({ joinTrajectory: "all" }),
       };
-    case "clustering":
-      return {
-        label: "Show all clusters",
-        all: view.cluster === "all",
-        run: () => change({ cluster: "all" }),
-      };
   }
 }
 
@@ -106,8 +100,7 @@ function useFlyHomeWhenCleared(hasSelection: boolean) {
     hasSelection ||
     (analysis === "knn" && view.knnQuery !== "all") ||
     (analysis === "range" && activeRangeQuery !== null) ||
-    (analysis === "join" && view.joinTrajectory !== "all") ||
-    (analysis === "clustering" && view.cluster !== "all");
+    (analysis === "join" && view.joinTrajectory !== "all");
   const keepFrame = analysis === "range" && view.queryRangeWeek !== null;
   const wasPicked = useRef(picked);
   useEffect(() => {
