@@ -2,12 +2,15 @@
 
 import { ChevronRight } from "lucide-react";
 
+import { Notice } from "@/components/section";
 import { Tip } from "@/components/tip";
 
 import { useSwitchAnalysis, useView } from "@/components/view/view-context";
 import {
   alphaLabel,
   compareMethods,
+  keptAtRate,
+  keptLabel,
   datasetPatch,
   DEFAULT_ALPHA,
   methodLabel,
@@ -18,7 +21,7 @@ import { METRICS, type ScorecardRow } from "@/lib/metrics";
 import { cn, formatScore } from "@/lib/utils";
 
 export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
-  const { view, change } = useView();
+  const { view, change, retention } = useView();
   const switchTo = useSwitchAnalysis();
   const rates = [...new Set(rows.map(({ rate }) => rate))].sort(
     (a, b) => Number(a) - Number(b),
@@ -49,31 +52,40 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
 
   if (rows.length === 0)
     return (
-      <p className="text-xs text-muted-foreground">
-        No scores yet. Run the backend and check BACKEND_DATA_DIR.
-      </p>
+      <Notice tone="empty">
+        No scores yet. Run the backend and check BACKEND_DATA_DIR in .env.local.
+      </Notice>
     );
 
   return (
     <div className="flex max-w-2xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <span className="text-muted-foreground">
-          All methods at{" "}
-          <span className="font-medium text-foreground">{rate}%</span> points
-          kept
+          Raw scores of all methods at budget share{" "}
+          <span className="font-medium text-foreground">s = {rate}%</span>
+          {keptAtRate(retention, rate) !== null &&
+            ` · ${keptLabel(keptAtRate(retention, rate)!)} of all points kept`}
         </span>
         <span className="text-muted-foreground">
-          Greener is better ·{" "}
-          <span className="font-semibold text-emerald-400">bold</span> is the
-          best · pick a row to view it
+          <span className="font-semibold text-success">Green</span> · best per
+          metric · stronger tint is closer to it · pick a row to view it
         </span>
       </div>
       <table className="w-full text-xs tabular-nums">
+        <caption className="sr-only">
+          Every method&apos;s score per query type at budget share s = {rate}%
+        </caption>
         <thead>
           <tr className="text-muted-foreground">
-            <th className="py-1 pr-2 text-left font-normal">Method</th>
+            <th scope="col" className="py-1 pr-2 text-left font-normal">
+              Method
+            </th>
             {METRICS.map((metric) => (
-              <th key={metric.key} className="py-1 text-right font-normal">
+              <th
+                key={metric.key}
+                scope="col"
+                className="py-1 text-right font-normal"
+              >
                 <Tip
                   content={
                     <>
@@ -111,7 +123,10 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                   active ? "bg-muted" : "hover:bg-muted/40",
                 )}
               >
-                <td className="rounded-l-md py-1 pr-2 pl-1.5 whitespace-nowrap">
+                <th
+                  scope="row"
+                  className="rounded-l-md py-1 pr-2 pl-1.5 text-left font-normal whitespace-nowrap"
+                >
                   <Tip content={variantOf(row.method)?.description} side="left">
                     <button
                       type="button"
@@ -134,7 +149,7 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                       )}
                     </button>
                   </Tip>
-                </td>
+                </th>
                 {METRICS.map(({ key }, index) => {
                   const value = row.values[key];
                   const { min, max } = spread[key];
@@ -156,10 +171,10 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                         <span
                           className={cn(
                             "inline-block min-w-14 rounded px-1.5 py-0.5",
-                            value === max && "font-semibold text-emerald-400",
+                            value === max && "font-semibold text-success",
                           )}
                           style={{
-                            backgroundColor: `color-mix(in oklch, var(--color-emerald-400) ${Math.round(share * share * 30)}%, transparent)`,
+                            backgroundColor: `color-mix(in oklch, var(--color-success) ${Math.round(share * share * 30)}%, transparent)`,
                           }}
                         >
                           {formatScore(value)}

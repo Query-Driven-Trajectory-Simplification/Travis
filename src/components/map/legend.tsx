@@ -61,7 +61,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   const picked = analysis === "join" && view.joinTrajectory !== "all";
 
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm">
+    <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-float backdrop-blur-sm">
       <ul className="flex flex-col gap-1">
         {showRoutes &&
           analysis !== "knn" &&
@@ -76,7 +76,7 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
         {analysis === "knn" && view.knnQuery === "all" && (
           <Item
             color={SCORE_GRADIENT}
-            swatch="line"
+            swatch="dot"
             label="Query · Recall@k, 0 → 1"
           />
         )}
@@ -103,8 +103,8 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
           ) : (
             <Item
               color={SCORE_GRADIENT}
-              swatch="line"
-              label="Query · Recall, 0 → 1"
+              swatch="dot"
+              label="Query · F1, 0 → 1"
             />
           ))}
         {analysis === "range" && activeRangeQuery !== null && (

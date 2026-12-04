@@ -16,7 +16,7 @@ export function SelectionBadge({ selected }: { selected: TrajectoryRow }) {
   return (
     <div
       className={cn(
-        "absolute top-4 left-4 z-20 flex items-center gap-2 rounded-lg border bg-background/85 py-1 pl-3 text-xs text-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] backdrop-blur-sm",
+        "absolute top-4 left-4 z-20 flex items-center gap-2 rounded-lg border bg-background/85 py-1 pl-3 text-xs text-foreground shadow-float backdrop-blur-sm",
         clearable ? "pr-1" : "pr-3",
       )}
     >

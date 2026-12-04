@@ -89,7 +89,7 @@ const Logo = () => (
     <title>Travis</title>
     <rect width="32" height="32" rx="8" className="fill-sidebar-primary" />
     <path
-      fill="white"
+      className="fill-sidebar-primary-foreground"
       d="M5.5 7H26.5L27.2 13.2C26.4 11.2 25 10.3 22.5 10.2H17.6V23C17.6 24.3 18.6 24.8 21 25V26H11V25C13.4 24.8 14.4 24.3 14.4 23V10.2H9.5C7 10.3 5.6 11.2 4.8 13.2Z"
     />
   </svg>

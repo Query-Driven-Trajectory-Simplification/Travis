@@ -8,7 +8,7 @@ import {
 import { parquetFile, query } from "./parquet";
 import { WEEK, weekOf } from "./queries";
 
-export const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
+const SORT_KEYS = ["id", "points", "kept", "seconds"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 

@@ -8,7 +8,10 @@ import {
 } from "@/components/map/constants";
 import { useMapContext } from "@/components/map/map-context";
 import { Check } from "lucide-react";
-import { AnalysisSection } from "@/components/analysis/analysis-section";
+import {
+  AnalysisSection,
+  EmptyResults,
+} from "@/components/analysis/analysis-section";
 import { Button } from "@/components/ui/button";
 import { Metric } from "@/components/section";
 import { useSelect, useView } from "@/components/view/view-context";
@@ -72,8 +75,7 @@ export function KnnCard({
         overview &&
         overview.scores.length > 0 && (
           <ScoreTable
-            metric="Recall@k"
-            description={`The share of Original's ${overview.k} nearest neighbours that the simplified data also finds, averaged over the queries.`}
+            metric="knn"
             scores={overview.scores.map((score) => ({
               ...score,
               value: overview.k === 0 ? 0 : score.mean / overview.k,
@@ -88,9 +90,7 @@ export function KnnCard({
       explore={
         <>
           {!knn || knn.queries.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No kNN results for this dataset.
-            </p>
+            <EmptyResults query="kNN" file="knn_original.parquet" />
           ) : (
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-3 gap-3">

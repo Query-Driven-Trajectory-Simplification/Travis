@@ -15,9 +15,9 @@ export type RangeOverview = {
 // Scores by dataset, kept while neither file they come from changes
 const scoreCache = new Map<string, { key: string; scores: DatasetScore[] }>();
 
-// For each simplified dataset: the share of each query's Original matches it
-// still finds, averaged over every query. A query with no matches on Original
-// counts as fully kept.
+// For each simplified dataset: the F1 between each query's answers on
+// Original and on the dataset, averaged over the queries (macro F1, as in the
+// paper). A query that finds nothing on either is left out.
 export async function getRangeOverview(
   view: View,
   datasets: TrajectoryDataset[],
@@ -39,25 +39,28 @@ export async function getRangeOverview(
       if (cached?.key === key) return cached.scores;
       const found = await readRangeAnswers(dataset);
       if (!parts || !found || found.length !== truth.length) return [];
-      let kept = 0;
-      let complete = 0;
+      let sum = 0;
+      let scored = 0;
+      let exact = 0;
       let extra = 0;
       truth.forEach((original, index) => {
         const ids = found[index] ?? [];
         const hits = ids.filter((id) => original.has(id)).length;
         extra += ids.length - hits;
-        const share = original.size === 0 ? 1 : hits / original.size;
-        kept += share;
-        if (share === 1) complete++;
+        if (original.size + ids.length === 0) return;
+        const f1 = (2 * hits) / (original.size + ids.length);
+        sum += f1;
+        scored++;
+        if (f1 === 1) exact++;
       });
-      const count = truth.length || 1;
+      const count = scored || 1;
       const result: DatasetScore[] = [
         {
           dataset,
           ...parts,
-          value: kept / count,
+          value: scored === 0 ? 1 : sum / scored,
           title:
-            `${formatPercent(complete / count, 0)} of queries find all their trajectories` +
+            `${formatPercent(exact / count, 0)} of queries return exactly Original's trajectories` +
             (extra > 0
               ? ` · ${formatNumber(extra)} matches not on Original`
               : ""),

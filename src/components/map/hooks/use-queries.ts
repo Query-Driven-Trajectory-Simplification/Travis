@@ -122,11 +122,11 @@ export function useQueries(
       .then(({ data }) => {
         // The id lists stay out: copying them to the map's worker is slow
         const slim = data.features.map((feature) => {
-          const { query, week, original, selected, kept } =
+          const { query, week, original, selected, f1 } =
             feature.properties ?? {};
           return {
             ...feature,
-            properties: { query, week, original, selected, kept },
+            properties: { query, week, original, selected, f1 },
           };
         });
         map.getSource<GeoJSONSource>("query-range")?.setData({
@@ -135,7 +135,7 @@ export function useQueries(
         });
         map.getSource<GeoJSONSource>(RANGE_POINTS)?.setData({
           type: "FeatureCollection",
-          // Least kept last, so those dots are drawn on top
+          // Lowest F1 last, so those dots are drawn on top
           features: slim
             .map((feature) => ({
               type: "Feature" as const,
@@ -145,9 +145,7 @@ export function useQueries(
                 coordinates: centreOf(feature),
               },
             }))
-            .sort(
-              (a, b) => (b.properties.kept ?? 1) - (a.properties.kept ?? 1),
-            ),
+            .sort((a, b) => (b.properties.f1 ?? 1) - (a.properties.f1 ?? 1)),
         });
       })
       .catch((error) =>
@@ -176,11 +174,11 @@ export function useQueries(
       "visibility",
       visibility(queryRange && !oneWeek),
     );
-    // Original keeps everything (1), so its dots are all yellow
+    // Original matches itself (1), so its dots are all yellow
     map.setPaintProperty(RANGE_POINTS, "circle-color", [
       "interpolate",
       ["linear"],
-      ["get", "kept"],
+      ["get", "f1"],
       0,
       RANGE_LOST_COLOR,
       0.5,
@@ -217,7 +215,7 @@ export function useQueries(
       const properties = feature.properties ?? {};
       const original = Number(properties.original ?? 0);
       const selected = Number(properties.selected ?? 0);
-      const kept = Number(properties.kept ?? 1);
+      const f1 = Number(properties.f1 ?? 1);
       const title = `<strong>Range query #${Number(properties.query)}</strong>`;
       popup
         .setLngLat(event.lngLat)
@@ -227,7 +225,7 @@ export function useQueries(
             : `${title}` +
                 `<br>Original: ${formatNumber(original)}` +
                 `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${formatNumber(selected)}` +
-                `<br>Recall: ${formatScore(kept)}`,
+                `<br>F1: ${formatScore(f1)}`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";

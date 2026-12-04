@@ -1,13 +1,32 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Section } from "@/components/section";
+import { Notice, Section } from "@/components/section";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useView } from "@/components/view/view-context";
+import { datasetLabel } from "@/lib/dataset";
+
+export function EmptyResults({ query, file }: { query: string; file: string }) {
+  const { view, staleDatasets } = useView();
+  return staleDatasets.includes(view.trajectoryDataset) ? (
+    <Notice tone="stale">
+      {datasetLabel(view.trajectoryDataset)} is from an older backend run, so
+      its {query} results can&apos;t be compared with Original. Run the backend
+      again to compare it.
+    </Notice>
+  ) : (
+    <Notice tone="empty">
+      No {query} results. Check BACKEND_DATA_DIR in .env.local and that the
+      backend wrote {file}.
+    </Notice>
+  );
+}
 
 type Pane = "compare" | "explore";
 
 export function AnalysisSection({
   title,
+  description,
   exploreLabel,
   focus,
   notice,
@@ -15,6 +34,7 @@ export function AnalysisSection({
   explore,
 }: {
   title: string;
+  description?: string;
   exploreLabel: string;
   focus: number | null;
   notice?: ReactNode;
@@ -35,6 +55,7 @@ export function AnalysisSection({
     <Tabs value={shown} onValueChange={(value: Pane) => setPane(value)}>
       <Section
         title={title}
+        description={description}
         actions={
           compare && (
             <TabsList className="h-8">

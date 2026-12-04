@@ -85,7 +85,7 @@ export function QueryList({
           }}
           placeholder={`Find ${noun} ID (${formatNumber(rows.length)})`}
           aria-label={`Find ${noun} by ID`}
-          className="h-8 min-w-32 flex-1 text-xs"
+          className="h-8 min-w-32 flex-1 text-xs md:text-xs"
         />
         {scored && (
           <Segmented
@@ -155,7 +155,7 @@ export function QueryList({
                     onClick={() => onPick(row.id)}
                     className={cn(
                       COLUMNS,
-                      "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted",
+                      "w-full px-2 py-1 text-left text-xs tabular-nums outline-none focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       row.id === active
                         ? "bg-muted font-medium"
                         : "hover:bg-muted/60",

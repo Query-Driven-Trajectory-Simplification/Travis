@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
           <ToggleGroupItem
             value={option.value}
             disabled={option.disabled}
-            className="h-auto min-w-0 flex-1 rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.4)] disabled:opacity-40"
+            className="h-auto flex-auto rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-pressed disabled:opacity-40"
           >
             {option.label}
           </ToggleGroupItem>

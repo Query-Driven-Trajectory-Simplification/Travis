@@ -1,16 +1,20 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Notice } from "@/components/section";
 import { InfoTip } from "@/components/tip";
 import { Segmented } from "@/components/ui/segmented";
 import { useView } from "@/components/view/view-context";
 import {
   alphaLabel,
   compareMethods,
+  datasetLabel,
   datasetPatch,
   DEFAULT_ALPHA,
   familyLabel,
   joinDataset,
+  keptAtRate,
+  keptLabel,
   methodFamily,
   splitDataset,
   variantOf,
@@ -37,7 +41,7 @@ const alphaOption = (value: string) =>
       : alphaLabel(value);
 
 export function DataBar({ stats }: { stats: VersionStats[] }) {
-  const { view, change, datasets, staleDatasets } = useView();
+  const { view, change, datasets, staleDatasets, retention } = useView();
   const parsed = datasets.flatMap((dataset) => {
     const parts = splitDataset(dataset);
     return parts ? [parts] : [];
@@ -116,8 +120,8 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
   );
 
   const shown = stats[0];
-  const removedShare =
-    shown && shown.originalPoints ? 1 - shown.points / shown.originalPoints : 0;
+  const keptShare =
+    shown && shown.originalPoints ? shown.points / shown.originalPoints : 0;
 
   return (
     <section
@@ -165,16 +169,37 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
           />
         </Field>
       )}
-      <Field label="Points kept">
+      <Field
+        label={
+          <>
+            Budget share · s
+            <InfoTip label="About the budget share">
+              Every trajectory keeps its endpoints, and s is the share of the
+              remaining interior points kept. Hover a share to see the share of
+              all points it keeps.
+            </InfoTip>
+          </>
+        }
+      >
         <Segmented
-          label="Points kept"
+          label="Budget share"
           value={rate}
           onChange={(next) =>
             isOriginal
               ? change({ preferredRate: next })
               : setDataset(method, next, alpha)
           }
-          options={rates.map((value) => ({ value, label: `${value}%` }))}
+          options={rates.map((value) => {
+            const kept = keptAtRate(retention, value);
+            return {
+              value,
+              label: `${value}%`,
+              hint:
+                kept === null
+                  ? undefined
+                  : `Keeps ${keptLabel(kept)} of all points`,
+            };
+          })}
         />
       </Field>
       {hasAlphas && (
@@ -216,42 +241,48 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
       )}
 
       {shown && (
-        <p className="ml-auto pb-1.5 text-xs text-muted-foreground tabular-nums">
-          <span className="font-medium text-foreground">
-            {formatNumber(shown.trajectories)}
-          </span>{" "}
-          trajectories ·{" "}
-          <span className="font-medium text-foreground">
-            {formatNumber(shown.points)}
-          </span>{" "}
-          points
-          {!isOriginal && !stale && (
-            <>
-              {" "}
-              of {formatNumber(shown.originalPoints)} ·{" "}
+        <dl className="ml-auto flex flex-col items-end gap-0.5 pb-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          <div>
+            <dt className="sr-only">Size</dt>
+            <dd>
               <span className="font-medium text-foreground">
-                {formatNumber(removedShare * 100, 1)}%
+                {formatNumber(shown.trajectories)}
               </span>{" "}
-              removed
-            </>
+              trajectories ·{" "}
+              <span className="font-medium text-foreground">
+                {formatNumber(shown.points)}
+              </span>{" "}
+              points
+            </dd>
+          </div>
+          {!isOriginal && !stale && (
+            <div>
+              <dt className="sr-only">Kept</dt>
+              <dd>
+                of {formatNumber(shown.originalPoints)} ·{" "}
+                <span className="font-medium text-foreground">
+                  {keptLabel(keptShare)}
+                </span>{" "}
+                kept
+              </dd>
+            </div>
           )}
-        </p>
+        </dl>
       )}
 
       {stale && (
-        <p className="flex basis-full items-center gap-1 text-xs text-warning">
-          From an older backend run, so points kept and the kNN, range and join
-          scores leave it out
-          <InfoTip label="About older runs">
-            Its trajectory IDs may not match Original. Run the backend again to
-            compare it.
-          </InfoTip>
-        </p>
+        <Notice tone="stale" className="basis-full">
+          {datasetLabel(view.trajectoryDataset)} is from an older backend run:
+          its trajectory IDs may not match Original, so points kept and the kNN,
+          range and join scores leave it out. Run the backend again to compare
+          it.
+        </Notice>
       )}
       {methods.length === 0 && (
-        <p className="basis-full text-xs text-muted-foreground">
-          No simplified data found. Run the backend and check BACKEND_DATA_DIR.
-        </p>
+        <Notice tone="empty" className="basis-full">
+          No simplified data found. Run the backend and check BACKEND_DATA_DIR
+          in .env.local.
+        </Notice>
       )}
     </section>
   );

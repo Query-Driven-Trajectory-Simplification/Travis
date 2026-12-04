@@ -104,8 +104,8 @@ export const fetchRange = cachedByKey(async (dataset) => {
         originalIds: originalIds[index],
         original: original.size,
         selected: ids.length,
-        // Share of Original's matches still found, 1 when Original found none
-        kept: original.size === 0 ? 1 : hits / original.size,
+        hits,
+        f1: rangeF1(hits, original.size, ids.length),
         week: weekOf(feature.properties?.t_min as number),
       },
     };
@@ -117,6 +117,9 @@ export const fetchRange = cachedByKey(async (dataset) => {
   const weeks = toWeeks(features.map((f) => f.properties.week));
   return { data, weeks } satisfies RangeData;
 });
+
+const rangeF1 = (hits: number, expected: number, found: number) =>
+  expected + found === 0 ? 1 : (2 * hits) / (expected + found);
 
 export const formatDay = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);

@@ -20,7 +20,7 @@ import { useMapContext } from "@/components/map/map-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AnalysisSection } from "@/components/analysis/analysis-section";
-import { Metric } from "@/components/section";
+import { Metric, Notice } from "@/components/section";
 import { useView } from "@/components/view/view-context";
 import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
@@ -275,7 +275,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         query: properties?.query as number,
         original: properties?.original as number,
         selected: properties?.selected as number,
-        retained: properties?.kept as number,
+        hits: properties?.hits as number,
+        f1: properties?.f1 as number,
       })),
     [features],
   );
@@ -305,25 +306,25 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
             }
           : {
               id: row.query,
-              score: row.retained,
-              bar: row.retained,
-              value: formatScore(row.retained, 2),
-              title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
+              score: row.f1,
+              bar: row.f1,
+              value: formatScore(row.f1, 2),
+              title: `Finds ${formatNumber(row.hits)} of Original's ${formatNumber(row.original)} matches${row.selected > row.hits ? ` and ${formatNumber(row.selected - row.hits)} new` : ""}`,
             },
       ),
     [queryStats, isOriginal, maxOriginal],
   );
-  const { totalKept, recall } = useMemo(() => {
+  const { totalKept, f1 } = useMemo(() => {
     let totalKept = 0;
-    let retained = 0;
+    let sum = 0;
+    let scored = 0;
     for (const row of queryStats) {
-      totalKept += Math.round(row.retained * row.original);
-      retained += row.retained;
+      totalKept += row.hits;
+      if (row.original + row.selected === 0) continue;
+      sum += row.f1;
+      scored++;
     }
-    return {
-      totalKept,
-      recall: queryStats.length === 0 ? 1 : retained / queryStats.length,
-    };
+    return { totalKept, f1: scored === 0 ? 1 : sum / scored };
   }, [queryStats]);
 
   return (
@@ -333,23 +334,27 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
       focus={activeQuery}
       notice={
         failed ? (
-          <p className="text-xs text-destructive">
-            {staleDatasets.includes(view.trajectoryDataset)
-              ? `${label} is from an older backend run, so its range results don't line up with Original's queries. Run the backend again to compare it.`
-              : `Could not load range_${view.trajectoryDataset}.parquet from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
-          </p>
-        ) : (
-          !rangeData && (
-            <p className="text-xs text-muted-foreground">Loading queries…</p>
+          staleDatasets.includes(view.trajectoryDataset) ? (
+            <Notice tone="stale">
+              {label} is from an older backend run, so its range results
+              don&apos;t line up with Original&apos;s queries. Run the backend
+              again to compare it.
+            </Notice>
+          ) : (
+            <Notice tone="error">
+              Could not load range_{view.trajectoryDataset}.parquet. Check
+              BACKEND_DATA_DIR in .env.local, then reload.
+            </Notice>
           )
+        ) : (
+          !rangeData && <Notice tone="loading">Loading queries…</Notice>
         )
       }
       compare={
         overview &&
         overview.scores.length > 0 && (
           <ScoreTable
-            metric="Recall"
-            description="The share of Original's matching trajectories that a range query still finds on the simplified data, averaged over the queries. The query boxes are built from Original's trajectories."
+            metric="range"
             scores={overview.scores}
             format={(value) => formatScore(value)}
             current={view.trajectoryDataset}
@@ -403,8 +408,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                   />
                 ) : (
                   <Metric
-                    label={`Recall · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
-                    value={formatScore(recall)}
+                    label={`F1 · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
+                    value={formatScore(f1)}
                     note={`${formatNumber(totalKept)} matches kept${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
                   />
                 )}
@@ -416,8 +421,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                   rows={rows}
                   active={activeQuery}
                   onPick={showQuery}
-                  barLabel={isOriginal ? "Matches" : "Matches kept"}
-                  valueLabel={isOriginal ? "Count" : "Recall"}
+                  barLabel={isOriginal ? "Matches" : "Matches found"}
+                  valueLabel={isOriginal ? "Count" : "F1"}
                   actions={
                     <Button
                       type="button"

@@ -4,7 +4,7 @@ import { BACKEND_DATA_DIR } from "./backend-data";
 import { SIMPLIFIED, type LngLat, type TrajectoryDataset } from "./dataset";
 import { parquetFile, query } from "./parquet";
 
-export const backendParquet = (name: string) =>
+const backendParquet = (name: string) =>
   path.join(/*turbopackIgnore: true*/ BACKEND_DATA_DIR, `${name}.parquet`);
 
 const resultFile = (kind: string, dataset: TrajectoryDataset | "original") =>
@@ -21,7 +21,7 @@ const versionOf = async (files: string[]) => {
 
 const cache = new Map<string, { version: string; value: Promise<unknown> }>();
 
-export async function cachedRead<T>(
+async function cachedRead<T>(
   key: string,
   files: string[],
   load: () => Promise<T>,

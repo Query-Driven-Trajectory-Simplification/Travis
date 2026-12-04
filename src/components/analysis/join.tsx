@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { AnalysisSection } from "@/components/analysis/analysis-section";
+import {
+  AnalysisSection,
+  EmptyResults,
+} from "@/components/analysis/analysis-section";
 import { MemberList } from "@/components/analysis/member-list";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import { ScoreTable } from "@/components/analysis/score-table";
@@ -52,8 +55,7 @@ export function JoinCard({
         overview &&
         overview.scores.length > 0 && (
           <ScoreTable
-            metric="F1"
-            description="How well each trajectory's join partners on the simplified data match its partners on Original, averaged over the trajectories."
+            metric="join"
             scores={overview.scores}
             format={(value) => formatScore(value)}
             current={view.trajectoryDataset}
@@ -64,10 +66,7 @@ export function JoinCard({
       explore={
         <>
           {!join || !overview ? (
-            <p className="text-xs text-muted-foreground">
-              No join results. Check BACKEND_DATA_DIR in .env.local and that the
-              backend wrote join_original.parquet.
-            </p>
+            <EmptyResults query="join" file="join_original.parquet" />
           ) : (
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-3 gap-3">

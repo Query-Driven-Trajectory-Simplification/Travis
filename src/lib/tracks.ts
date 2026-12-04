@@ -1,7 +1,7 @@
 import type { View } from "./dataset";
 import { parquetFile, query } from "./parquet";
 
-export type TrackPoint = [lon: number, lat: number, time: number];
+type TrackPoint = [lon: number, lat: number, time: number];
 
 export type SelectedTracks = TrackPoint[];
 

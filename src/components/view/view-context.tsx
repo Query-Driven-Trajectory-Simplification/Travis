@@ -14,6 +14,7 @@ import {
   analysisPatch,
   pickedTrajectory,
   type Analysis,
+  type Retention,
   type TrajectoryDataset,
   type View,
 } from "@/lib/dataset";
@@ -28,6 +29,7 @@ type ViewContextValue = {
   datasets: TrajectoryDataset[];
   // Datasets from an older backend run (see listStaleDatasets)
   staleDatasets: TrajectoryDataset[];
+  retention: Retention;
 };
 
 const ViewContext = createContext<ViewContextValue | null>(null);
@@ -37,12 +39,14 @@ export function ViewProvider({
   rawAvailable,
   datasets,
   staleDatasets,
+  retention,
   children,
 }: {
   view: View;
   rawAvailable: boolean;
   datasets: TrajectoryDataset[];
   staleDatasets: TrajectoryDataset[];
+  retention: Retention;
   children: ReactNode;
 }) {
   const setUrlView = useSetView();
@@ -70,6 +74,7 @@ export function ViewProvider({
         rawAvailable,
         datasets,
         staleDatasets,
+        retention,
       }}
     >
       {children}

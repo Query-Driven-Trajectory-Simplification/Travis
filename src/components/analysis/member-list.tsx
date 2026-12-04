@@ -13,7 +13,7 @@ import type { ComparedTrajectory, MemberKind } from "@/lib/comparison";
 import { formatDay } from "@/lib/queries";
 import { cn, formatNumber } from "@/lib/utils";
 
-export const FOCUS_COLOR = KNN_QUERY_COLOR;
+const FOCUS_COLOR = KNN_QUERY_COLOR;
 
 const KIND_STYLE: Record<MemberKind, { background: string }> = {
   kept: { background: KNN_NEIGHBOUR_COLOR },

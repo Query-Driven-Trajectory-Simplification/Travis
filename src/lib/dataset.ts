@@ -6,7 +6,7 @@ export const RAW_DATASET = `${DATASET}_raw`;
 export const RAW_TILES = `pmtiles:///tiles/${RAW_DATASET}/original.pmtiles`;
 
 export type TrajectoryDataset = string;
-export type TrajectoryDisplay = "none" | "points" | "routes" | "both";
+type TrajectoryDisplay = "none" | "points" | "routes" | "both";
 
 // e.g. RDP_0.5pct, RDP_0.5pct_a0.25 or BUDGET_LOOP_REFINE_1pct. The backend splits
 // each trajectory's point budget by size^alpha, and leaves the suffix off for the
@@ -39,6 +39,19 @@ export type DatasetScore = DatasetParts & {
 };
 
 export const alphaLabel = (alpha: string) => `α ${alpha}`;
+
+export type Retention = Record<TrajectoryDataset, number>;
+
+export function keptAtRate(retention: Retention, rate: string) {
+  const shares = Object.entries(retention)
+    .filter(([dataset]) => splitDataset(dataset)?.rate === rate)
+    .map(([, share]) => share);
+  return shares.length === 0
+    ? null
+    : shares.reduce((sum, share) => sum + share, 0) / shares.length;
+}
+
+export const keptLabel = (share: number) => `${(share * 100).toFixed(2)}%`;
 
 type Variant = {
   label: string;

@@ -2,7 +2,7 @@ import type { GeoJSONSource, Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
 import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
-import { TRACK_COLOR } from "@/components/map/constants";
+import { resolveTokens, TRACK_COLOR } from "@/components/map/constants";
 
 const point = (coordinates: number[], properties: Record<string, string>) => ({
   type: "Feature" as const,
@@ -32,7 +32,7 @@ export function useSelectedTrack(
               point(rawEnds[1], { endpoint: "end", raw: "1" }),
             ]
           : []),
-        ...ends.map((p) => point(p, { color: TRACK_COLOR })),
+        ...ends.map((p) => point(p, { color: resolveTokens(TRACK_COLOR) })),
         ...(ends.length > 0
           ? [
               point(ends[0], { endpoint: "start" }),

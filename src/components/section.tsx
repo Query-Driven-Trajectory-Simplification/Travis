@@ -1,5 +1,46 @@
+import { CircleAlert, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+
+type Tone = "loading" | "empty" | "stale" | "error";
+
+const TONES = {
+  loading: { icon: LoaderCircle, className: "text-muted-foreground" },
+  empty: { icon: Info, className: "text-muted-foreground" },
+  stale: { icon: TriangleAlert, className: "text-warning" },
+  error: { icon: CircleAlert, className: "text-destructive" },
+} as const;
+
+export function Notice({
+  tone,
+  children,
+  className,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  className?: string;
+}) {
+  const { icon: Icon, className: toneClass } = TONES[tone];
+  return (
+    <p
+      role={tone === "error" ? "alert" : "status"}
+      className={cn(
+        "flex max-w-none items-start gap-1.5 text-xs",
+        toneClass,
+        className,
+      )}
+    >
+      <Icon
+        aria-hidden
+        className={cn(
+          "mt-px size-3.5 shrink-0",
+          tone === "loading" && "animate-spin",
+        )}
+      />
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
 
 export function Section({
   title,

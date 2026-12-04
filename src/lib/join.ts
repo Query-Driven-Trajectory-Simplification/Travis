@@ -25,7 +25,7 @@ const round = (value: number, digits: number) => {
 };
 
 const adjacencyCache = new WeakMap<[number, number][], Adjacency>();
-export function adjacency(pairs: [number, number][]): Adjacency {
+function adjacency(pairs: [number, number][]): Adjacency {
   let partners = adjacencyCache.get(pairs);
   if (!partners) {
     partners = new Map();
@@ -155,7 +155,7 @@ export async function getJoinOverview(
   };
 }
 
-export type JoinRow = { id: number; partners: number; score: number | null };
+type JoinRow = { id: number; partners: number; score: number | null };
 
 export type Join = {
   dataset: TrajectoryDataset;

@@ -189,7 +189,7 @@ async function loadTracks(
 }
 
 // How a simplified dataset's kNN answers compare to Original over every query
-export type KnnScore = {
+type KnnScore = {
   dataset: TrajectoryDataset;
   method: string;
   rate: string;

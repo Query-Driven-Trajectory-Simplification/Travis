@@ -5,7 +5,8 @@ import { WeekSlider } from "@/components/analysis/week-slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { HEATMAP_COLORS } from "@/components/map/constants";
 import { useView } from "@/components/view/view-context";
-import { Section } from "@/components/section";
+import { AnalysisSection } from "@/components/analysis/analysis-section";
+import { Notice } from "@/components/section";
 import {
   fetchHeatmap,
   formatDay,
@@ -30,58 +31,66 @@ export function HeatmapCard() {
   const range = heatmap?.ranges.get(week);
 
   return (
-    <Section
+    <AnalysisSection
       title="Heatmap"
       description="How many trajectories pass through each map cell. Always computed on Original."
-    >
-      {failed ? (
-        <p className="text-xs text-destructive">
-          Could not load the heatmap. Check that the backend output exists, then
-          reload.
-        </p>
-      ) : (
-        !heatmap && (
-          <p className="text-xs text-muted-foreground">Loading heatmap…</p>
+      exploreLabel="Weeks"
+      focus={null}
+      compare={null}
+      notice={
+        failed ? (
+          <Notice tone="error">
+            Could not load the heatmap. Check BACKEND_HEATMAP_FILE in
+            .env.local, then reload.
+          </Notice>
+        ) : (
+          !heatmap && <Notice tone="loading">Loading heatmap…</Notice>
         )
-      )}
-      {heatmap && heatmap.weeks.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <WeekSlider
-            weeks={heatmap.weeks}
-            week={week}
-            onChange={(week) => change({ queryHeatmapWeek: week })}
-          />
-          {week !== null && (
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <Checkbox
-                checked={view.trajectoryWeekOnly}
-                onCheckedChange={(checked) =>
-                  change({ trajectoryWeekOnly: checked === true })
-                }
-              />
-              Only draw trajectories from this week
-            </label>
-          )}
-        </div>
-      )}
-      {range && (
-        <div className="flex flex-col gap-2 border-t pt-4">
-          <span className="text-xs text-muted-foreground">
-            Trajectories per cell
-            {week === null ? ", all weeks" : `, week of ${formatDay(week)}`}
-          </span>
-          <div className="flex items-center gap-3 text-xs tabular-nums">
-            <span>{formatNumber(range.min)}</span>
-            <span
-              className="h-2 flex-1 rounded-full"
-              style={{
-                background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
-              }}
+      }
+      explore={
+        heatmap &&
+        heatmap.weeks.length > 0 && (
+          <>
+            <WeekSlider
+              weeks={heatmap.weeks}
+              week={week}
+              onChange={(week) => change({ queryHeatmapWeek: week })}
             />
-            <span>{formatNumber(range.max)}</span>
-          </div>
-        </div>
-      )}
-    </Section>
+            {week !== null && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs">
+                <Checkbox
+                  checked={view.trajectoryWeekOnly}
+                  onCheckedChange={(checked) =>
+                    change({ trajectoryWeekOnly: checked === true })
+                  }
+                />
+                Only draw trajectories from this week
+              </label>
+            )}
+            {range && (
+              <div className="flex flex-col gap-2 border-t pt-4">
+                <span className="text-xs text-muted-foreground">
+                  Trajectories per cell
+                  {week === null
+                    ? ", all weeks"
+                    : `, week of ${formatDay(week)}`}
+                </span>
+                <div className="flex items-center gap-3 text-xs tabular-nums">
+                  <span>{formatNumber(range.min)}</span>
+                  <span
+                    aria-hidden
+                    className="h-2 flex-1 rounded-full"
+                    style={{
+                      background: `linear-gradient(to right, ${HEATMAP_COLORS.join(", ")})`,
+                    }}
+                  />
+                  <span>{formatNumber(range.max)}</span>
+                </div>
+              </div>
+            )}
+          </>
+        )
+      }
+    />
   );
 }

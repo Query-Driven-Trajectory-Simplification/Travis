@@ -24,7 +24,7 @@ import {
   RANGE_HALF_COLOR,
   RANGE_LOST_COLOR,
   FOCUS_CASING_COLOR,
-  POINT_STROKE_COLOR,
+  ENDPOINT_RING_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
@@ -92,7 +92,7 @@ const queryDotPaint: CircleLayerSpecification["paint"] = {
     7,
   ],
   "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
-  "circle-stroke-color": POINT_STROKE_COLOR,
+  "circle-stroke-color": FOCUS_CASING_COLOR,
   "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
 };
 
@@ -226,7 +226,7 @@ function addRestOfTrackLayers(map: Map) {
     paint: {
       "circle-color": TRACK_COLOR,
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -448,7 +448,7 @@ function addRestOfTrackLayers(map: Map) {
       ],
       "circle-opacity": ["get", "opacity"],
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -547,7 +547,7 @@ function addRestOfTrackLayers(map: Map) {
     paint: {
       "circle-color": ["get", "color"],
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": [
         "interpolate",
         ["linear"],
@@ -572,7 +572,12 @@ function addRestOfTrackLayers(map: Map) {
         END_COLOR,
       ],
       "circle-radius": 7,
-      "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
+      "circle-stroke-color": [
+        "case",
+        ["has", "raw"],
+        RAW_COLOR,
+        ENDPOINT_RING_COLOR,
+      ],
       "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
     },
   });

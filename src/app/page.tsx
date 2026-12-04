@@ -28,6 +28,7 @@ import { getKnn, getKnnOverview } from "@/lib/knn";
 import { getRangeOverview } from "@/lib/range";
 import { getJoin, getJoinOverview } from "@/lib/join";
 import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
+import { getRetention } from "@/lib/retention";
 import { DataBar } from "@/components/data-bar";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
@@ -113,7 +114,10 @@ export default async function Home({
       : null;
   if (knn && !knn.active) view.knnQuery = "all";
   if (join && !join.active) view.joinTrajectory = "all";
-  const stats = await getStats(view);
+  const [stats, retention] = await Promise.all([
+    getStats(view),
+    getRetention(datasets, staleDatasets),
+  ]);
   const scorecard =
     analysis === "overview"
       ? await getScorecard(view, datasets, staleDatasets)
@@ -134,6 +138,7 @@ export default async function Home({
       rawAvailable={hasRaw}
       datasets={datasets}
       staleDatasets={staleDatasets}
+      retention={retention}
     >
       <Sidebar />
       <MapProvider>
