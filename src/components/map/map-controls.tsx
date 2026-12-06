@@ -8,12 +8,7 @@ import { useMapContext } from "@/components/map/map-context";
 import { Tip } from "@/components/tip";
 import { Kbd } from "@/components/ui/kbd";
 import { useSelect, useView } from "@/components/view/view-context";
-import { activeAnalysis, type Analysis } from "@/lib/dataset";
-
-// Tabs without a query of their own: their "Show all" clears the selected
-// trajectory instead, so the selection badge drops its clear button there
-export const showAllClearsSelection = (analysis: Analysis) =>
-  analysis === "overview" || analysis === "heatmap";
+import { activeAnalysis } from "@/lib/dataset";
 
 function useShowAll(hasSelection: boolean) {
   const { view, change } = useView();
@@ -22,6 +17,8 @@ function useShowAll(hasSelection: boolean) {
   switch (activeAnalysis(view)) {
     case "overview":
     case "heatmap":
+    case "teacher":
+    case "student":
       return {
         label: "Show all trajectories",
         all: !hasSelection,

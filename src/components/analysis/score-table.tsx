@@ -7,7 +7,7 @@ import {
   keptLabel,
   DEFAULT_ALPHA,
   methodLabel,
-  variantOf,
+  methodDescription,
   type DatasetScore,
 } from "@/lib/dataset";
 import { InfoTip, Tip } from "@/components/tip";
@@ -122,13 +122,19 @@ export function ScoreTable({
                 scope="row"
                 className="py-0.5 pr-2 text-left font-normal whitespace-nowrap"
               >
-                <Tip content={variantOf(method)?.description} side="left">
+                <Tip content={methodDescription(method)} side="left">
                   <span>
                     {methodLabel(method)}
                     {allocated.has(method) && (
                       <span className="text-muted-foreground">
                         {" "}
                         {alphaLabel(alpha)}
+                      </span>
+                    )}
+                    {method === "STUDENT" && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · not held out
                       </span>
                     )}
                   </span>

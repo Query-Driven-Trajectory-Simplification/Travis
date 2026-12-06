@@ -502,7 +502,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                             style={{
                               background:
                                 kind === "lost"
-                                  ? `repeating-linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 0 2px, transparent 2px 4px)`
+                                  ? `linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 2px, transparent 2px) 0 0 / 4px 100% repeat-x`
                                   : kind === "extra"
                                     ? RANGE_EXTRA_COLOR
                                     : RANGE_HIT_COLOR,

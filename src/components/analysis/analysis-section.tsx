@@ -27,6 +27,7 @@ type Pane = "compare" | "explore";
 export function AnalysisSection({
   title,
   description,
+  compareLabel = "Compare methods",
   exploreLabel,
   focus,
   notice,
@@ -35,6 +36,7 @@ export function AnalysisSection({
 }: {
   title: string;
   description?: string;
+  compareLabel?: string;
   exploreLabel: string;
   focus: number | null;
   notice?: ReactNode;
@@ -60,7 +62,7 @@ export function AnalysisSection({
           compare && (
             <TabsList className="h-8">
               <TabsTrigger value="compare" className="px-3 text-xs">
-                Compare methods
+                {compareLabel}
               </TabsTrigger>
               <TabsTrigger value="explore" className="px-3 text-xs">
                 {exploreLabel}

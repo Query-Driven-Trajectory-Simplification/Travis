@@ -35,6 +35,10 @@ import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
 import { HeatmapCard } from "@/components/analysis/heatmap";
 import { OverviewCard } from "@/components/analysis/overview";
+import { StudentCard } from "@/components/analysis/student";
+import { TeacherCard } from "@/components/analysis/teacher";
+import { getStudent } from "@/lib/student";
+import { getTeacher } from "@/lib/teacher";
 import { getScorecard } from "@/lib/scorecard";
 import { ViewProvider } from "@/components/view/view-context";
 
@@ -70,6 +74,8 @@ export default async function Home({
     qkq?: string;
     qj?: string;
     qjt?: string;
+    qt?: string;
+    qs?: string;
     qc?: string;
     qcc?: string;
     td?: string;
@@ -119,8 +125,16 @@ export default async function Home({
     getRetention(datasets, staleDatasets),
   ]);
   const scorecard =
-    analysis === "overview"
+    analysis === "overview" || analysis === "teacher" || analysis === "student"
       ? await getScorecard(view, datasets, staleDatasets)
+      : null;
+  const teacher =
+    analysis === "teacher"
+      ? await getTeacher(view, selected?.id ?? null)
+      : null;
+  const student =
+    analysis === "student"
+      ? await getStudent(view, selected?.id ?? null)
       : null;
   const summary =
     analysis === "overview"
@@ -183,6 +197,20 @@ export default async function Home({
                 <JoinCard join={join} overview={joinOverview} />
               )}
               {analysis === "heatmap" && <HeatmapCard />}
+              {analysis === "teacher" && (
+                <TeacherCard
+                  teacher={teacher}
+                  scores={scorecard}
+                  selected={selected?.id ?? null}
+                />
+              )}
+              {analysis === "student" && (
+                <StudentCard
+                  student={student}
+                  scores={scorecard}
+                  selected={selected?.id ?? null}
+                />
+              )}
               {analysis === "overview" && (
                 <OverviewCard
                   scorecard={scorecard}

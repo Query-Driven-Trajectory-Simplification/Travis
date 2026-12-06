@@ -64,7 +64,7 @@ export function Section({
     >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <h2 className="text-base font-semibold">{title}</h2>
           {description && (
             <p className="mt-0.5 text-xs text-muted-foreground">
               {description}
@@ -89,10 +89,10 @@ export function Metric({
 }) {
   return (
     <div className="min-w-0">
-      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      <div className="text-xs text-pretty text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
       {note && (
-        <div className="truncate text-xs text-muted-foreground tabular-nums">
+        <div className="text-xs text-pretty text-muted-foreground tabular-nums">
           {note}
         </div>
       )}

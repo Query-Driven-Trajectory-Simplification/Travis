@@ -38,4 +38,5 @@ export type MetricKey = (typeof METRICS)[number]["key"];
 export type ScorecardRow = DatasetParts & {
   dataset: TrajectoryDataset;
   values: Partial<Record<MetricKey, number>>;
+  seconds: number | null;
 };

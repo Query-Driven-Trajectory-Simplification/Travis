@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import {
   analysisPatch,
   pickedTrajectory,
+  showAllClearsSelection,
   type Analysis,
   type Retention,
   type TrajectoryDataset,
@@ -93,7 +94,7 @@ export function useSwitchAnalysis() {
   const sel = useSearchParams().get("sel");
   return (analysis: Analysis) => {
     const selected = sel && /^\d+$/.test(sel) ? Number(sel) : null;
-    const sharesSelection = analysis === "overview" || analysis === "heatmap";
+    const sharesSelection = showAllClearsSelection(analysis);
     change(
       analysisPatch(analysis, pickedTrajectory(view) ?? selected),
       sharesSelection ? selected : null,

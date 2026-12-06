@@ -29,6 +29,12 @@ export function formatScore(score: number, fractionDigits = 3): string {
   return formatter(fractionDigits, fractionDigits).format(score);
 }
 
+export function formatSeconds(seconds: number): string {
+  if (seconds < 0.1) return `${formatter(0, 1).format(seconds * 1000)} ms`;
+  if (seconds < 60) return `${formatter(0, 1).format(seconds)} s`;
+  return `${formatter(0, 1).format(seconds / 60)} min`;
+}
+
 export function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);

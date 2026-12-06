@@ -1,11 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import { showAllClearsSelection } from "@/components/map/map-controls";
 import { Tip } from "@/components/tip";
 import { Kbd } from "@/components/ui/kbd";
 import { useSelect, useView } from "@/components/view/view-context";
-import { activeAnalysis, type TrajectoryRow } from "@/lib/dataset";
+import {
+  activeAnalysis,
+  showAllClearsSelection,
+  type TrajectoryRow,
+} from "@/lib/dataset";
 import { cn, formatNumber } from "@/lib/utils";
 
 export function SelectionBadge({ selected }: { selected: TrajectoryRow }) {

@@ -81,13 +81,6 @@ const VARIANTS: Record<string, Variant> = {
     description:
       "The teacher: as Loop, then alternating free-knot refinement and one-point budget trades between trajectories.",
   },
-  BUDGET_LOOP_TRADE: {
-    family: "TEACHER",
-    allocation: TEACHER_ALLOCATION,
-    label: "Loop + trades",
-    description:
-      "As Loop, then points traded between trajectories under the same total budget.",
-  },
   BUDGET_LOOP: {
     family: "TEACHER",
     allocation: TEACHER_ALLOCATION,
@@ -121,6 +114,15 @@ export function methodFamily(method: string) {
   return dash < 0 ? method : method.slice(0, dash);
 }
 
+export const NOT_HELD_OUT =
+  "Not held out: the student was trained on half of this database.";
+
+export const methodDescription = (method: string) =>
+  VARIANTS[method]?.description ??
+  (method === "STUDENT"
+    ? `Learned from the teacher: budgets and point choice from trajectory features only, no queries. ${NOT_HELD_OUT}`
+    : undefined);
+
 export const variantOf = (method: string): Variant | undefined =>
   VARIANTS[method];
 
@@ -142,7 +144,7 @@ export function methodLabel(method: string) {
     : `${familyLabel(family)} · ${method}`;
 }
 
-const LEARNED_FAMILIES = ["TEACHER", "STUDENT"];
+export const LEARNED_FAMILIES = ["TEACHER", "STUDENT"];
 
 export function compareMethods(a: string, b: string) {
   const learned = (method: string) =>
@@ -183,9 +185,12 @@ export type View = {
   knnQuery: number | "all";
   queryJoin: boolean;
   joinTrajectory: number | "all";
+  queryTeacher: boolean;
+  queryStudent: boolean;
 };
 
-export type Analysis = "overview" | "knn" | "range" | "join" | "heatmap";
+export type Analysis =
+  "overview" | "knn" | "range" | "join" | "heatmap" | "teacher" | "student";
 
 export const activeAnalysis = (view: View): Analysis =>
   view.queryKnn
@@ -196,7 +201,19 @@ export const activeAnalysis = (view: View): Analysis =>
         ? "join"
         : view.queryHeatmap
           ? "heatmap"
-          : "overview";
+          : view.queryTeacher
+            ? "teacher"
+            : view.queryStudent
+              ? "student"
+              : "overview";
+
+// Tabs without a query of their own share the selected trajectory, and their
+// "Show all" clears it
+export const showAllClearsSelection = (analysis: Analysis) =>
+  analysis === "overview" ||
+  analysis === "heatmap" ||
+  analysis === "teacher" ||
+  analysis === "student";
 
 export const trajectoryWeek = (view: View): number | null => {
   if (!view.trajectoryWeekOnly) return null;
@@ -227,6 +244,8 @@ export const analysisPatch = (
   queryRange: analysis === "range",
   queryJoin: analysis === "join",
   queryHeatmap: analysis === "heatmap",
+  queryTeacher: analysis === "teacher",
+  queryStudent: analysis === "student",
 });
 
 export const datasetPatch = (dataset: TrajectoryDataset): Partial<View> => ({
@@ -257,6 +276,8 @@ export function parseView(
     qkq?: string;
     qj?: string;
     qjt?: string;
+    qt?: string;
+    qs?: string;
     qc?: string;
     qcc?: string;
     td?: string;
@@ -289,6 +310,8 @@ export function parseView(
     knnQuery: parseIndex(params.qkq) ?? "all",
     queryJoin: params.qj === "1",
     joinTrajectory: parseIndex(params.qjt) ?? "all",
+    queryTeacher: params.qt === "1",
+    queryStudent: params.qs === "1",
   };
 }
 
@@ -318,6 +341,8 @@ export function setViewParams(
     knnQuery,
     queryJoin,
     joinTrajectory,
+    queryTeacher,
+    queryStudent,
   }: View,
 ) {
   if (raw) params.set("raw", "1");
@@ -351,6 +376,10 @@ export function setViewParams(
   else params.delete("qj");
   if (joinTrajectory !== "all") params.set("qjt", String(joinTrajectory));
   else params.delete("qjt");
+  if (queryTeacher) params.set("qt", "1");
+  else params.delete("qt");
+  if (queryStudent) params.set("qs", "1");
+  else params.delete("qs");
   for (const old of ["v", "knd", "rd", "ps", "pt", "qc", "qcc"])
     params.delete(old);
 }

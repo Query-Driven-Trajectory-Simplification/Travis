@@ -234,7 +234,7 @@ function KnnRow({
           style={
             lost
               ? {
-                  background: `repeating-linear-gradient(to right, ${KNN_LOST_COLOR} 0 3px, transparent 3px 5px)`,
+                  background: `linear-gradient(to right, ${KNN_LOST_COLOR} 3px, transparent 3px) 0 0 / 5px 100% repeat-x`,
                 }
               : {
                   backgroundColor:

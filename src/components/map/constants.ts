@@ -67,7 +67,7 @@ export function resolveTokens<T>(value: T): T {
 // Something Original finds that a simplification loses: dashed, in every tab
 const LOST_COLOR = "var(--map-lost)";
 export const LOST_DASH = (color = LOST_COLOR) =>
-  `repeating-linear-gradient(to right, ${color} 0 3px, transparent 3px 5px)`;
+  `linear-gradient(to right, ${color} 3px, transparent 3px) 0 0 / 5px 100% repeat-x`;
 // Kept for the map layers' names
 export const RANGE_LOST_LINE_COLOR = LOST_COLOR;
 // Something a simplification finds that Original doesn't

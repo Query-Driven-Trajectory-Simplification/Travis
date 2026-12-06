@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { SaveSvg, useWidth } from "@/components/analysis/chart";
 import { InfoTip } from "@/components/tip";
 import { useView } from "@/components/view/view-context";
 import {
@@ -25,6 +26,12 @@ const FAMILY_COLORS: Record<string, string> = {
   STUDENT: "var(--series-8)",
 };
 const FAMILY_ORDER = Object.keys(FAMILY_COLORS);
+const DASHED = new Set(["STUDENT"]);
+
+const swatch = (entry: Pick<Series, "color" | "dashed">) =>
+  entry.dashed
+    ? `linear-gradient(90deg, ${entry.color} 4px, transparent 4px) 0 0 / 6px 100% repeat-x`
+    : entry.color;
 
 const HEIGHT = 220;
 const MARGIN = { top: 18, right: 10, bottom: 34, left: 30 };
@@ -34,25 +41,11 @@ type Series = {
   selected: boolean;
   label: string;
   color: string;
+  dashed: boolean;
   points: Partial<
     Record<string, { dataset: string; values: ScorecardRow["values"] }>
   >;
 };
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(entry.contentRect.width),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 const mean = (rows: ScorecardRow[]) => {
   const values = rows.flatMap((row) => Object.values(row.values));
@@ -91,6 +84,7 @@ function buildSeries(rows: ScorecardRow[], current: string): Series[] {
             ? `${methodLabel(method)} ${alphaLabel(alpha)}`
             : methodLabel(method),
         color: FAMILY_COLORS[family],
+        dashed: DASHED.has(family),
         points: Object.fromEntries(
           chosen.map((row) => [
             row.rate,
@@ -166,14 +160,24 @@ function Panel({
           .sort((a, b) => b.value - a.value);
 
   return (
-    <figure className="flex min-w-0 flex-col gap-1">
-      <figcaption className="text-xs">
-        <span className="font-medium">{metric.label}</span>{" "}
+    <figure data-export className="flex min-w-0 flex-col gap-1">
+      <figcaption className="flex items-center gap-1 text-xs">
+        <span className="font-medium">{metric.label}</span>
         <span className="text-muted-foreground">{metric.metric}</span>
+        <SaveSvg
+          name={`travis-${metric.key}-by-budget-share`}
+          title={`${metric.label} ${metric.metric} by budget share s, raw scores`}
+          legend={series.map((entry) => ({
+            label: entry.label,
+            color: entry.color,
+            dashed: entry.dashed,
+          }))}
+        />
       </figcaption>
       <div ref={ref} className="relative">
         {width > 0 && (
           <svg
+            data-chart
             width={width}
             height={HEIGHT}
             role="img"
@@ -289,6 +293,7 @@ function Panel({
                     fill="none"
                     stroke={entry.color}
                     strokeWidth={2}
+                    strokeDasharray={entry.dashed ? "5 4" : undefined}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                   />
@@ -362,7 +367,7 @@ function Panel({
                   <span
                     aria-hidden
                     className="h-0.5 w-3 shrink-0 rounded-full"
-                    style={{ background: entry.color }}
+                    style={{ background: swatch(entry) }}
                   />
                   <span className="flex-1 truncate">{entry.label}</span>
                   <span className="tabular-nums">{formatScore(value)}</span>
@@ -373,6 +378,77 @@ function Panel({
         )}
       </div>
     </figure>
+  );
+}
+
+function BestTable({ rows, rates }: { rows: ScorecardRow[]; rates: string[] }) {
+  const best = (rate: string, key: MetricKey) =>
+    rows
+      .filter((row) => row.rate === rate && row.values[key] !== undefined)
+      .reduce<ScorecardRow | null>(
+        (top, row) =>
+          top === null || row.values[key]! > top.values[key]! ? row : top,
+        null,
+      );
+  return (
+    <div className="flex flex-col gap-1">
+      <h3 className="text-xs font-medium">
+        Best per budget share{" "}
+        <span className="font-normal text-muted-foreground">
+          every method and variant, not only the lines above
+        </span>
+      </h3>
+      <table className="w-full text-xs tabular-nums">
+        <caption className="sr-only">
+          The best method per query type at each budget share
+        </caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="py-1 pr-2 text-left font-normal">
+              s
+            </th>
+            {METRICS.map((metric) => (
+              <th
+                key={metric.key}
+                scope="col"
+                className="px-1 py-1 text-left font-normal"
+              >
+                {metric.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rates.map((rate) => (
+            <tr key={rate} className="border-t">
+              <th scope="row" className="py-1 pr-2 text-left font-normal">
+                {rate}%
+              </th>
+              {METRICS.map(({ key }) => {
+                const row = best(rate, key);
+                return (
+                  <td key={key} className="px-1 py-1 align-top">
+                    {row === null ? (
+                      "–"
+                    ) : (
+                      <>
+                        <span className="font-medium">
+                          {formatScore(row.values[key]!)}
+                        </span>{" "}
+                        <span className="text-muted-foreground">
+                          {methodLabel(row.method)}
+                          {row.alpha !== "1" && ` ${alphaLabel(row.alpha)}`}
+                        </span>
+                      </>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -401,6 +477,7 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
           Each panel&apos;s y-axis is zoomed to its data. Each family shows its
           best variant and α, or the one you picked.
         </InfoTip>
+        <span>y-axis zoomed per panel ·</span>
         {kept.length > 0 && (
           <span>
             Points kept:{" "}
@@ -431,7 +508,7 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
               <span
                 aria-hidden
                 className="h-0.5 w-3.5 rounded-full"
-                style={{ background: entry.color }}
+                style={{ background: swatch(entry) }}
               />
               {entry.label}
             </button>
@@ -457,6 +534,7 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
           />
         ))}
       </div>
+      <BestTable rows={rows} rates={rates} />
     </div>
   );
 }

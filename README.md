@@ -80,6 +80,7 @@ results; no copying is needed.
 | `range_queries.parquet`                             | The range query boxes (`query_index`, `t_min`, `t_max`, corner `lon` and `lat` lists)     |
 | `range_original.parquet`, `range_<dataset>.parquet` | Matches per range query (`query_index`, `trajectory_id`)                                  |
 | `join_original.parquet`, `join_<dataset>.parquet`   | Trajectory pairs within the join distance (`first_trajectory_id`, `second_trajectory_id`) |
+| `timing_<dataset>.parquet`                          | Seconds per stage it took to make the dataset (`stage`, `seconds`), shown as Time         |
 
 `<dataset>` is `<method>_<rate>pct`, with `_a<alpha>` for allocation exponents
 other than 1. Teacher arms (`BUDGET_*`) are grouped under Teacher and
@@ -92,6 +93,45 @@ backend results show up without changing the frontend.
 The current range and heatmap files are still computed on the original
 trajectories; the UI labels that distinction explicitly.
 
+### Teacher and Student
+
+The Teacher tab reads the trace the backend writes per budget share when the
+teacher is enabled and `export_results` is set:
+
+| File                                     | Contents                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| `teacher_trajectories_<rate>pct.parquet` | Per trajectory: cap, equal, curve and final budget, recipe at each step      |
+| `teacher_curves_<rate>pct.parquet`       | Per trajectory and budget: best value, its recipe, RDP's value               |
+| `teacher_steps_<rate>pct.parquet`        | J_T and normalised terms after each arm, loop pass and refine or trade round |
+| `teacher_moves_<rate>pct.parquet`        | Every accepted recipe switch, knot move and point trade                      |
+
+Its table "Where the gain comes from" lists RDP on an equal split, the best
+baseline, each teacher arm and the student with scores and time at one budget
+share. Teacher arms without a `timing_` file take their time from
+`teacher_steps_`. Picking a trajectory shows its value curve and how the
+teacher changed it step by step: points, recipe, knot moves, trades and their
+J_T gain.
+
+The Student tab needs `student.model` set in the backend config:
+`student_trajectories_<rate>pct.parquet` holds each trajectory's predicted
+budget and selector weights, and `student_training.csv` the loss per epoch.
+It shows how much of the teacher's gain the student keeps at every share and
+at what time, then Stage 1 (loss, budgets against the teacher's) and Stage 2
+(loss, selector weights). Picking a trajectory puts the student's budget on
+the teacher's value curve; its list has the largest budget errors. The student
+is trained on half of the pipeline's database, so its scores are marked as not
+held out.
+
+Teacher's panes are Steps and Trajectories, Student's Stages and
+Trajectories; both take the budget share from the data bar. Overview lists the
+best method and variant per budget share and query type under its curves.
+Recipe, knot move, trade, where-at and selector are explained where they are
+used. Value curves are drawn as a multiple of RDP at the equal split.
+Times are wall-clock on the whole database: teacher arms leave out building
+their training queries, the student its training.
+
+Each chart's download button saves it as an SVG with its title and legend.
+
 ### Scores
 
 Scores follow the paper's quality measures and are raw, not normalised:
@@ -103,7 +143,8 @@ Scores follow the paper's quality measures and are raw, not normalised:
   dataset, averaged over the trajectories.
 
 Normalised scores and J4 need the endpoints-only scores and where-at results,
-which the backend doesn't export yet. The rate `s` is the budget share of
+which the backend doesn't export yet. The Teacher tab's terms are normalised:
+the backend computes them on the teacher's own training queries. The rate `s` is the budget share of
 interior points; the share of all points kept is shown next to it.
 
 The heatmap generator writes `heatmap.geojson.gz` to the backend repository's

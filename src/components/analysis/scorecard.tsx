@@ -15,10 +15,13 @@ import {
   DEFAULT_ALPHA,
   methodLabel,
   splitDataset,
-  variantOf,
+  methodDescription,
 } from "@/lib/dataset";
 import { METRICS, type ScorecardRow } from "@/lib/metrics";
-import { cn, formatScore } from "@/lib/utils";
+import { cn, formatScore, formatSeconds } from "@/lib/utils";
+
+export const TIME_ABOUT =
+  "Wall-clock time the backend took to make this simplification at this budget share, on the whole database. Teacher arms count from the start of the teacher's run, after its training queries are built or loaded; Student counts features, both predictions and point selection. – means the backend wrote no timing for it.";
 
 export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
   const { view, change, retention } = useView();
@@ -109,6 +112,17 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                 </Tip>
               </th>
             ))}
+            <th
+              scope="col"
+              className="py-1 pl-2 text-right align-bottom font-normal"
+            >
+              <Tip content={TIME_ABOUT}>
+                <span className="inline-flex flex-col items-end px-1.5 py-0.5">
+                  <span className="font-medium text-foreground">Time</span>
+                  <span className="text-[11px]">to simplify</span>
+                </span>
+              </Tip>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -127,7 +141,7 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                   scope="row"
                   className="rounded-l-md py-1 pr-2 pl-1.5 text-left font-normal whitespace-nowrap"
                 >
-                  <Tip content={variantOf(row.method)?.description} side="left">
+                  <Tip content={methodDescription(row.method)} side="left">
                     <button
                       type="button"
                       aria-pressed={active}
@@ -147,10 +161,16 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                           {alphaLabel(row.alpha)}
                         </span>
                       )}
+                      {row.method === "STUDENT" && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          · not held out
+                        </span>
+                      )}
                     </button>
                   </Tip>
                 </th>
-                {METRICS.map(({ key }, index) => {
+                {METRICS.map(({ key }) => {
                   const value = row.values[key];
                   const { min, max } = spread[key];
                   const share =
@@ -158,13 +178,7 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                       ? (value - min) / (max - min)
                       : 1;
                   return (
-                    <td
-                      key={key}
-                      className={cn(
-                        "py-0.5 pl-1 text-right",
-                        index === METRICS.length - 1 && "rounded-r-md pr-0.5",
-                      )}
-                    >
+                    <td key={key} className="py-0.5 pl-1 text-right">
                       {value === undefined ? (
                         <span className="px-1.5 text-muted-foreground">–</span>
                       ) : (
@@ -183,11 +197,18 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                     </td>
                   );
                 })}
+                <td className="rounded-r-md py-0.5 pr-1.5 pl-2 text-right text-muted-foreground">
+                  {row.seconds === null ? "–" : formatSeconds(row.seconds)}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      <p className="text-xs text-muted-foreground">
+        Time is wall-clock on the whole database. Teacher arms leave out
+        building their training queries; Student leaves out its training.
+      </p>
     </div>
   );
 }

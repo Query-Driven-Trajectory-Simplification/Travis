@@ -3,6 +3,7 @@ import { getJoinOverview } from "./join";
 import { getKnnOverview } from "./knn";
 import type { MetricKey, ScorecardRow } from "./metrics";
 import { getRangeOverview } from "./range";
+import { getTimings } from "./timing";
 
 export async function getScorecard(
   view: View,
@@ -15,10 +16,11 @@ export async function getScorecard(
     queryRange: true,
     queryJoin: true,
   };
-  const [knn, range, join] = await Promise.all([
+  const [knn, range, join, timings] = await Promise.all([
     getKnnOverview(all, datasets, stale),
     getRangeOverview(all, datasets, stale),
     getJoinOverview(all, datasets, stale),
+    getTimings(),
   ]);
   const rows = new Map<TrajectoryDataset, ScorecardRow>();
   const add = (
@@ -37,6 +39,7 @@ export async function getScorecard(
         rate,
         alpha,
         values: {},
+        seconds: timings.get(dataset) ?? null,
       };
       row.values[key] = value;
       rows.set(dataset, row);

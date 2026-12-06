@@ -66,6 +66,27 @@ const ANALYSES: {
     ),
   },
   {
+    id: "teacher",
+    label: "Teacher",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M22 9 12 4 2 9l10 5 10-5Z" />
+        <path d="M6 11v5c3.5 2.5 8.5 2.5 12 0v-5M22 9v6" />
+      </svg>
+    ),
+  },
+  {
+    id: "student",
+    label: "Student",
+    icon: (
+      <svg {...iconProps}>
+        <path d="M12 3a4 4 0 0 1 4 4v1a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4Z" />
+        <path d="M5 21v-1a7 7 0 0 1 14 0v1" />
+        <path d="m15 15 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
     id: "heatmap",
     label: "Heatmap",
     icon: (
