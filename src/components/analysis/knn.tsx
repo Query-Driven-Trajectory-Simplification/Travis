@@ -81,7 +81,6 @@ export function KnnCard({
               value: overview.k === 0 ? 0 : score.mean / overview.k,
               title: `${formatPercent(score.perfect, 0)} of queries keep all ${overview.k} neighbours · ${formatNumber(score.mean, 1)} of ${overview.k} on average`,
             }))}
-            format={(value) => formatScore(value)}
             current={view.trajectoryDataset}
             pick={(dataset) => change({ trajectoryDataset: dataset })}
           />
@@ -105,7 +104,7 @@ export function KnnCard({
                 />
                 {totalSame !== null ? (
                   <Metric
-                    label={`Recall@k · ${datasetLabel(view.trajectoryDataset)}`}
+                    label={`Raw Recall@k · ${datasetLabel(view.trajectoryDataset)}`}
                     value={formatScore(totalSame / (knn.queries.length * k))}
                     note={`${formatNumber(totalSame)} neighbours · avg ${formatNumber(totalSame / knn.queries.length, 1)} per query`}
                   />

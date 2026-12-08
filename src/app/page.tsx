@@ -7,11 +7,13 @@ import { MapControls } from "@/components/map/map-controls";
 import { SelectionBadge } from "@/components/map/selection-badge";
 import { PendingBadge, PendingDim } from "@/components/pending";
 import { TrajTable } from "@/components/datatable/trajtable";
-import { Sidebar } from "@/components/sidebar/sidebar";
+import { Sidebar } from "@/components/ui/sidebar";
 import {
   activeAnalysis,
+  methodFamily,
   parseView,
   RAW_DATASET,
+  splitDataset,
   trajectoryWeek,
 } from "@/lib/dataset";
 import {
@@ -27,19 +29,20 @@ import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn, getKnnOverview } from "@/lib/knn";
 import { getRangeOverview } from "@/lib/range";
 import { getJoin, getJoinOverview } from "@/lib/join";
-import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
+import { listDatasets } from "@/lib/backend-data";
+import { listStaleDatasets } from "@/lib/backend-parquet";
 import { getRetention } from "@/lib/retention";
 import { DataBar } from "@/components/data-bar";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
-import { HeatmapCard } from "@/components/analysis/heatmap";
 import { OverviewCard } from "@/components/analysis/overview";
 import { StudentCard } from "@/components/analysis/student";
 import { TeacherCard } from "@/components/analysis/teacher";
-import { getStudent } from "@/lib/student";
+import { getStudent, studentHeldOut } from "@/lib/student";
 import { getTeacher } from "@/lib/teacher";
 import { getScorecard } from "@/lib/scorecard";
+import { getTestScores } from "@/lib/test-scores";
 import { ViewProvider } from "@/components/view/view-context";
 
 const PAGE_SIZE = 20;
@@ -66,8 +69,6 @@ export default async function Home({
     sel?: string;
     raw?: string;
     bg?: string;
-    qh?: string;
-    qhw?: string;
     qr?: string;
     qrw?: string;
     qk?: string;
@@ -76,8 +77,6 @@ export default async function Home({
     qjt?: string;
     qt?: string;
     qs?: string;
-    qc?: string;
-    qcc?: string;
     td?: string;
     dp?: string;
     tw?: string;
@@ -87,8 +86,16 @@ export default async function Home({
 }) {
   const params = await searchParams;
 
-  const datasets = listDatasets();
-  const staleDatasets = listStaleDatasets(datasets);
+  const all = listDatasets();
+  const heldOut = await studentHeldOut();
+  const datasets =
+    params.qs === "1" || heldOut
+      ? all
+      : all.filter(
+          (dataset) =>
+            methodFamily(splitDataset(dataset)?.method ?? "") !== "STUDENT",
+        );
+  const staleDatasets = await listStaleDatasets(datasets);
   const view = { ...parseView(params, datasets) };
   const hasRaw = rawAvailable();
   if (!hasRaw) view.raw = false;
@@ -99,6 +106,13 @@ export default async function Home({
   const selectedTracks = selected
     ? await getSelectedTracks(view, selected.id)
     : null;
+  const selectedOriginal =
+    selected && view.trajectoryDataset !== "original"
+      ? await getSelectedTracks(
+          { ...view, trajectoryDataset: "original" },
+          selected.id,
+        )
+      : null;
   const rawId = selected ? await getRawId(selected.id) : null;
   const rawEnds = rawId === null ? null : await getRawEnds(rawId);
   const rawPieces =
@@ -120,17 +134,18 @@ export default async function Home({
       : null;
   if (knn && !knn.active) view.knnQuery = "all";
   if (join && !join.active) view.joinTrajectory = "all";
-  const [stats, retention] = await Promise.all([
+  const [stats, retention, testScores] = await Promise.all([
     getStats(view),
     getRetention(datasets, staleDatasets),
+    getTestScores(),
   ]);
   const scorecard =
     analysis === "overview" || analysis === "teacher" || analysis === "student"
-      ? await getScorecard(view, datasets, staleDatasets)
+      ? await getScorecard(view, datasets, staleDatasets, testScores)
       : null;
   const teacher =
     analysis === "teacher"
-      ? await getTeacher(view, selected?.id ?? null)
+      ? await getTeacher(view, selected?.id ?? null, staleDatasets)
       : null;
   const student =
     analysis === "student"
@@ -153,6 +168,11 @@ export default async function Home({
       datasets={datasets}
       staleDatasets={staleDatasets}
       retention={retention}
+      floors={testScores.floors}
+      outside={datasets.filter(
+        (dataset) => !testScores.normalised.has(dataset),
+      )}
+      studentHeldOut={heldOut}
     >
       <Sidebar />
       <MapProvider>
@@ -170,6 +190,7 @@ export default async function Home({
                 view={view}
                 selected={selected}
                 selectedTracks={selectedTracks}
+                selectedOriginal={selectedOriginal}
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
                 knn={knn}
@@ -196,7 +217,6 @@ export default async function Home({
               {analysis === "join" && (
                 <JoinCard join={join} overview={joinOverview} />
               )}
-              {analysis === "heatmap" && <HeatmapCard />}
               {analysis === "teacher" && (
                 <TeacherCard
                   teacher={teacher}

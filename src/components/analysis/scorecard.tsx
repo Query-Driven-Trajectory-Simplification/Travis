@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 
 import { Notice } from "@/components/section";
-import { Tip } from "@/components/tip";
+import { InfoTip, Tip } from "@/components/tip";
 
 import { useSwitchAnalysis, useView } from "@/components/view/view-context";
 import {
@@ -17,11 +17,77 @@ import {
   splitDataset,
   methodDescription,
 } from "@/lib/dataset";
-import { METRICS, type ScorecardRow } from "@/lib/metrics";
-import { cn, formatScore, formatSeconds } from "@/lib/utils";
+import {
+  NORMALISED_ABOUT,
+  NOT_EXPORTED,
+  SCORES,
+  type ScorecardRow,
+} from "@/lib/metrics";
+import { cn, formatScore } from "@/lib/utils";
 
-export const TIME_ABOUT =
-  "Wall-clock time the backend took to make this simplification at this budget share, on the whole database. Teacher arms count from the start of the teacher's run, after its training queries are built or loaded; Student counts features, both predictions and point selection. – means the backend wrote no timing for it.";
+export const bestOf = (values: number[]) =>
+  values.length === 0 ? undefined : Math.max(...values);
+
+export const scoreMark = (value: number, best: number | undefined) => {
+  if (best === undefined) return {};
+  if (value === best)
+    return {
+      className: "font-semibold text-success",
+      style: {
+        backgroundColor:
+          "color-mix(in oklch, var(--color-success) 22%, transparent)",
+      },
+    };
+  return {};
+};
+
+export function HeldOutTag() {
+  return (
+    <span className="font-normal text-muted-foreground">
+      {" "}
+      · held out, two halves
+    </span>
+  );
+}
+
+export function ScoreLegend({ action }: { action: string }) {
+  return (
+    <span className="text-muted-foreground">
+      <span className="font-semibold text-success">Green</span> · best ·{" "}
+      {action}
+    </span>
+  );
+}
+
+function ScoreCell({
+  value,
+  best,
+  strong = false,
+}: {
+  value: number | undefined;
+  best: number | undefined;
+  strong?: boolean;
+}) {
+  const mark = value === undefined ? {} : scoreMark(value, best);
+  return (
+    <td className="py-0.5 pl-1 text-right">
+      {value === undefined ? (
+        <span className="px-1.5 text-muted-foreground">–</span>
+      ) : (
+        <span
+          className={cn(
+            "inline-block min-w-14 rounded px-1.5 py-0.5",
+            strong && "font-medium",
+            mark.className,
+          )}
+          style={mark.style}
+        >
+          {formatScore(value)}
+        </span>
+      )}
+    </td>
+  );
+}
 
 export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
   const { view, change, retention } = useView();
@@ -44,14 +110,17 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
       .filter(({ alpha }) => alpha !== DEFAULT_ALPHA)
       .map(({ method }) => method),
   );
-  const spread = Object.fromEntries(
-    METRICS.map(({ key }) => {
-      const values = shown.flatMap(({ values }) =>
-        values[key] === undefined ? [] : [values[key]],
-      );
-      return [key, { min: Math.min(...values), max: Math.max(...values) }];
-    }),
+  const best = Object.fromEntries(
+    SCORES.map(({ key }) => [
+      key,
+      bestOf(
+        shown.flatMap(({ scores }) =>
+          scores[key] === undefined ? [] : [scores[key]],
+        ),
+      ),
+    ]),
   );
+  const outside = shown.some((row) => !row.exported);
 
   if (rows.length === 0)
     return (
@@ -63,16 +132,15 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
   return (
     <div className="flex max-w-2xl flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <span className="text-muted-foreground">
-          Raw scores of all methods at budget share{" "}
+        <span className="flex items-center gap-1 text-muted-foreground">
           <span className="font-medium text-foreground">s = {rate}%</span>
           {keptAtRate(retention, rate) !== null &&
-            ` · ${keptLabel(keptAtRate(retention, rate)!)} of all points kept`}
+            ` · ${keptLabel(keptAtRate(retention, rate)!)} kept`}
+          {outside && (
+            <InfoTip label="About methods made outside">{NOT_EXPORTED}</InfoTip>
+          )}
         </span>
-        <span className="text-muted-foreground">
-          <span className="font-semibold text-success">Green</span> · best per
-          metric · stronger tint is closer to it · pick a row to view it
-        </span>
+        <ScoreLegend action="pick a row to view it" />
       </div>
       <table className="w-full text-xs tabular-nums">
         <caption className="sr-only">
@@ -83,46 +151,49 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
             <th scope="col" className="py-1 pr-2 text-left font-normal">
               Method
             </th>
-            {METRICS.map((metric) => (
+            {SCORES.map((metric) => (
               <th
                 key={metric.key}
                 scope="col"
-                className="py-1 text-right font-normal"
+                className="py-1 text-right align-bottom font-normal"
               >
                 <Tip
                   content={
                     <>
                       <span className="font-medium">{metric.metric}</span> ·{" "}
-                      {metric.about} From 0 to 1, higher is better. Opens the{" "}
-                      {metric.label} tab.
+                      {metric.about} {NORMALISED_ABOUT}
+                      {metric.tab && ` Opens the ${metric.label} tab.`}
                     </>
                   }
                 >
-                  <button
-                    type="button"
-                    onClick={() => switchTo(metric.tab)}
-                    className="inline-flex flex-col items-end rounded px-1.5 py-0.5 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="inline-flex items-center gap-0.5 font-medium text-foreground">
-                      {metric.label}
-                      <ChevronRight className="size-3" aria-hidden />
+                  {metric.tab ? (
+                    <button
+                      type="button"
+                      onClick={() => switchTo(metric.tab)}
+                      className="inline-flex flex-col items-end rounded px-1.5 py-0.5 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="inline-flex items-center gap-0.5 font-medium text-foreground">
+                        {metric.label}
+                        <ChevronRight className="size-3" aria-hidden />
+                      </span>
+                      <span className="text-[11px]">{metric.metric}</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex flex-col items-end px-1.5 py-0.5">
+                      <span
+                        className={cn(
+                          "font-medium text-foreground",
+                          metric.key === "J4" && "font-semibold",
+                        )}
+                      >
+                        {metric.label}
+                      </span>
+                      <span className="text-[11px]">{metric.metric}</span>
                     </span>
-                    <span className="text-[11px]">{metric.metric}</span>
-                  </button>
+                  )}
                 </Tip>
               </th>
             ))}
-            <th
-              scope="col"
-              className="py-1 pl-2 text-right align-bottom font-normal"
-            >
-              <Tip content={TIME_ABOUT}>
-                <span className="inline-flex flex-col items-end px-1.5 py-0.5">
-                  <span className="font-medium text-foreground">Time</span>
-                  <span className="text-[11px]">to simplify</span>
-                </span>
-              </Tip>
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -155,60 +226,35 @@ export function Scorecard({ rows }: { rows: ScorecardRow[] }) {
                       )}
                     >
                       {methodLabel(row.method)}
+                      {row.method === "STUDENT" && <HeldOutTag />}
                       {allocated.has(row.method) && (
                         <span className="font-normal text-muted-foreground">
                           {" "}
                           {alphaLabel(row.alpha)}
                         </span>
                       )}
-                      {row.method === "STUDENT" && (
+                      {!row.exported && (
                         <span className="font-normal text-muted-foreground">
                           {" "}
-                          · not held out
+                          · outside
                         </span>
                       )}
                     </button>
                   </Tip>
                 </th>
-                {METRICS.map(({ key }) => {
-                  const value = row.values[key];
-                  const { min, max } = spread[key];
-                  const share =
-                    max > min && value !== undefined
-                      ? (value - min) / (max - min)
-                      : 1;
-                  return (
-                    <td key={key} className="py-0.5 pl-1 text-right">
-                      {value === undefined ? (
-                        <span className="px-1.5 text-muted-foreground">–</span>
-                      ) : (
-                        <span
-                          className={cn(
-                            "inline-block min-w-14 rounded px-1.5 py-0.5",
-                            value === max && "font-semibold text-success",
-                          )}
-                          style={{
-                            backgroundColor: `color-mix(in oklch, var(--color-success) ${Math.round(share * share * 30)}%, transparent)`,
-                          }}
-                        >
-                          {formatScore(value)}
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-                <td className="rounded-r-md py-0.5 pr-1.5 pl-2 text-right text-muted-foreground">
-                  {row.seconds === null ? "–" : formatSeconds(row.seconds)}
-                </td>
+                {SCORES.map(({ key }) => (
+                  <ScoreCell
+                    key={key}
+                    value={row.scores[key]}
+                    best={best[key]}
+                    strong={key === "J4"}
+                  />
+                ))}
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="text-xs text-muted-foreground">
-        Time is wall-clock on the whole database. Teacher arms leave out
-        building their training queries; Student leaves out its training.
-      </p>
     </div>
   );
 }

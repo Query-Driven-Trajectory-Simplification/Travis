@@ -3,15 +3,16 @@
 import { useState, type ReactNode } from "react";
 import { Notice, Section } from "@/components/section";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { useView } from "@/components/view/view-context";
-import { datasetLabel } from "@/lib/dataset";
+import { datasetLabel, datasetPatch } from "@/lib/dataset";
 
 export function EmptyResults({ query, file }: { query: string; file: string }) {
   const { view, staleDatasets } = useView();
   return staleDatasets.includes(view.trajectoryDataset) ? (
     <Notice tone="stale">
-      {datasetLabel(view.trajectoryDataset)} is from an older backend run, so
-      its {query} results can&apos;t be compared with Original. Run the backend
+      {datasetLabel(view.trajectoryDataset)} was answered on other queries than
+      Original, so its {query} results can&apos;t be compared. Run the backend
       again to compare it.
     </Notice>
   ) : (
@@ -19,6 +20,21 @@ export function EmptyResults({ query, file }: { query: string; file: string }) {
       No {query} results. Check BACKEND_DATA_DIR in .env.local and that the
       backend wrote {file}.
     </Notice>
+  );
+}
+
+export function ShowOnMap({ dataset }: { dataset: string | null }) {
+  const { view, datasets, change } = useView();
+  if (!dataset || !datasets.includes(dataset)) return null;
+  if (dataset === view.trajectoryDataset) return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => change(datasetPatch(dataset))}
+    >
+      Show {datasetLabel(dataset)} on the map
+    </Button>
   );
 }
 

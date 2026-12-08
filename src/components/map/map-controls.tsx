@@ -16,7 +16,6 @@ function useShowAll(hasSelection: boolean) {
   const { activeRangeQuery, setActiveRangeQuery } = useMapContext();
   switch (activeAnalysis(view)) {
     case "overview":
-    case "heatmap":
     case "teacher":
     case "student":
       return {

@@ -6,228 +6,101 @@ import {
   AXIS_TEXT,
   ChartTip,
   niceTicks,
+  Heading,
   SaveSvg,
   useWidth,
 } from "@/components/analysis/chart";
-import { AnalysisSection } from "@/components/analysis/analysis-section";
-import { Glossary } from "@/components/analysis/glossary";
+import {
+  AnalysisSection,
+  ShowOnMap,
+} from "@/components/analysis/analysis-section";
 import { ValueCurve } from "@/components/analysis/teacher-charts";
 import { Metric, Notice, Section } from "@/components/section";
 import { InfoTip, Tip } from "@/components/tip";
-import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { useSelect, useView } from "@/components/view/view-context";
-import {
-  datasetLabel,
-  datasetPatch,
-  joinDataset,
-  NOT_HELD_OUT,
-} from "@/lib/dataset";
-import { METRICS, type ScorecardRow } from "@/lib/metrics";
+import { datasetPatch, joinDataset, NOT_HELD_OUT } from "@/lib/dataset";
+import { NORMALISED_ABOUT, SCORES, type ScorecardRow } from "@/lib/metrics";
 import type {
   BudgetFit,
   Deviation,
+  HeldOut,
+  SizeBin,
   StudentChoice,
+  StudentCurve,
   StudentData,
   TrainingPoint,
   WeightBin,
 } from "@/lib/student";
-import type { TeacherCurve } from "@/lib/teacher";
-import { recipeOf, STUDENT_COLOR } from "@/lib/teacher-terms";
-import {
-  cn,
-  formatNumber,
-  formatPercent,
-  formatScore,
-  formatSeconds,
-} from "@/lib/utils";
+import { CLOSE, STUDENT_COLOR } from "@/lib/teacher-terms";
+import { cn, formatNumber, formatPercent, formatScore } from "@/lib/utils";
 
 const FOCUS_RING =
   "block overflow-visible rounded outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const LOSS_HEIGHT = 148;
-const LOSS_MARGIN = { top: 10, right: 10, bottom: 34, left: 44 };
+const SPARK = { width: 72, height: 16 };
+const SETTLED = 0.05;
 
-function LossChart({
-  stage,
-  points,
-}: {
-  stage: string;
-  points: TrainingPoint[];
-}) {
-  const [ref, width] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
+function TrainingLine({ points }: { points: TrainingPoint[] }) {
   if (points.length === 0) return null;
-  const plotWidth = Math.max(0, width - LOSS_MARGIN.left - LOSS_MARGIN.right);
-  const plotHeight = LOSS_HEIGHT - LOSS_MARGIN.top - LOSS_MARGIN.bottom;
+  const first = points[0];
   const last = points.at(-1)!;
+  const losses = points.map((point) => Math.log(Math.max(1e-12, point.loss)));
+  const lo = Math.min(...losses);
+  const hi = Math.max(...losses);
+  const settled =
+    points.find((point) => point.loss <= last.loss * (1 + SETTLED)) ?? last;
   const x = (index: number) =>
-    LOSS_MARGIN.left +
-    (points.length < 2
-      ? plotWidth / 2
-      : (index / (points.length - 1)) * plotWidth);
-  const losses = points.map((point) => point.loss);
-  const { lo, hi, ticks } = niceTicks(
-    Math.min(...losses),
-    Math.max(...losses),
-    3,
-  );
-  const y = (value: number) =>
-    LOSS_MARGIN.top + ((hi - value) / (hi - lo)) * plotHeight;
-  const step = Math.max(1, Math.floor(points.length / plotWidth));
-  const hovered = hover === null ? null : points[hover];
-  const firstEpoch = points[0].epoch;
-  const xEpoch = (epoch: number) =>
-    LOSS_MARGIN.left +
-    (last.epoch === firstEpoch
-      ? plotWidth / 2
-      : ((epoch - firstEpoch) / (last.epoch - firstEpoch)) * plotWidth);
-  const epochTicks = niceTicks(firstEpoch, last.epoch, 4).ticks.filter(
-    (tick) => tick >= firstEpoch && tick <= last.epoch,
-  );
-
+    (index / Math.max(1, points.length - 1)) * SPARK.width;
+  const y = (loss: number) =>
+    hi === lo
+      ? SPARK.height / 2
+      : ((hi - Math.log(Math.max(1e-12, loss))) / (hi - lo)) * SPARK.height;
   return (
-    <figure data-export className="flex min-w-0 flex-col gap-1">
-      <figcaption className="flex items-center gap-1 text-xs">
-        <span className="font-medium">Training loss</span>
-        <span className="text-muted-foreground tabular-nums">
-          {formatScore(last.loss, 4)} after {formatNumber(last.epoch)} epochs
-        </span>
-        <SaveSvg
-          name={`travis-student-loss-${stage.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-          title={`Student ${stage} training loss per epoch`}
+    <p className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      <span className="font-medium text-foreground">Training loss</span>
+      <svg
+        width={SPARK.width}
+        height={SPARK.height}
+        role="img"
+        aria-label={`Training loss per epoch, from ${formatScore(first.loss, 4)} to ${formatScore(last.loss, 4)}`}
+        className="overflow-visible"
+      >
+        <polyline
+          points={points
+            .map(
+              (point, index) =>
+                `${x(index).toFixed(1)},${y(point.loss).toFixed(1)}`,
+            )
+            .join(" ")}
+          fill="none"
+          stroke={STUDENT_COLOR}
+          strokeWidth={1.5}
         />
-      </figcaption>
-      <div ref={ref} className="relative">
-        {width > 0 && (
-          <svg
-            width={width}
-            height={LOSS_HEIGHT}
-            data-chart
-            role="img"
-            aria-label={`${stage} training loss per epoch, from ${formatScore(points[0].loss, 4)} to ${formatScore(last.loss, 4)}; use the arrow keys to read each epoch.`}
-            tabIndex={0}
-            onMouseMove={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              const position = event.clientX - box.left - LOSS_MARGIN.left;
-              setHover(
-                Math.min(
-                  points.length - 1,
-                  Math.max(
-                    0,
-                    Math.round((position / plotWidth) * (points.length - 1)),
-                  ),
-                ),
-              );
-            }}
-            onMouseLeave={() => setHover(null)}
-            onFocus={() => setHover((current) => current ?? points.length - 1)}
-            onBlur={() => setHover(null)}
-            onKeyDown={(event) => {
-              const move = arrowStep(event.key);
-              if (move === 0) return;
-              event.preventDefault();
-              const jump = Math.max(1, Math.round(points.length / 40));
-              setHover((current) =>
-                Math.min(
-                  points.length - 1,
-                  Math.max(0, (current ?? points.length - 1) + move * jump),
-                ),
-              );
-            }}
-            className={FOCUS_RING}
-          >
-            {ticks.map((tick) => (
-              <g key={tick}>
-                <line
-                  x1={LOSS_MARGIN.left}
-                  x2={LOSS_MARGIN.left + plotWidth}
-                  y1={y(tick)}
-                  y2={y(tick)}
-                  stroke="var(--border)"
-                />
-                <text
-                  x={LOSS_MARGIN.left - 6}
-                  y={y(tick)}
-                  dy="0.32em"
-                  textAnchor="end"
-                  className={AXIS_TEXT}
-                >
-                  {formatNumber(tick, 3)}
-                </text>
-              </g>
-            ))}
-            {epochTicks.map((tick) => (
-              <text
-                key={tick}
-                x={xEpoch(tick)}
-                y={LOSS_HEIGHT - LOSS_MARGIN.bottom + 14}
-                textAnchor="middle"
-                className={AXIS_TEXT}
-              >
-                {formatNumber(tick)}
-              </text>
-            ))}
-            <text
-              x={LOSS_MARGIN.left + plotWidth / 2}
-              y={LOSS_HEIGHT - 2}
-              textAnchor="middle"
-              className="fill-muted-foreground text-[11px]"
-            >
-              Epoch
-            </text>
-            {hover !== null && (
-              <line
-                x1={x(hover)}
-                x2={x(hover)}
-                y1={LOSS_MARGIN.top}
-                y2={LOSS_MARGIN.top + plotHeight}
-                stroke="var(--muted-foreground)"
-              />
-            )}
-            <polyline
-              points={points
-                .flatMap((point, index) =>
-                  index % step === 0 || index === points.length - 1
-                    ? [`${x(index)},${y(point.loss)}`]
-                    : [],
-                )
-                .join(" ")}
-              fill="none"
-              stroke={STUDENT_COLOR}
-              strokeWidth={1.75}
-              strokeLinejoin="round"
-            />
-            {hover !== null && (
-              <circle
-                cx={x(hover)}
-                cy={y(points[hover].loss)}
-                r={4}
-                fill={STUDENT_COLOR}
-                stroke="var(--card)"
-                strokeWidth={2}
-              />
-            )}
-          </svg>
-        )}
-        {hovered && hover !== null && (
-          <ChartTip x={x(hover)} width={width}>
-            <div className="font-medium tabular-nums">
-              Epoch {formatNumber(hovered.epoch)}
-            </div>
-            <div className="text-muted-foreground tabular-nums">
-              Loss {formatScore(hovered.loss, 4)}
-            </div>
-          </ChartTip>
-        )}
-      </div>
-    </figure>
+      </svg>
+      <span>
+        {formatScore(first.loss, 4)} → {formatScore(last.loss, 4)} · within{" "}
+        {formatPercent(SETTLED, 0)} of the end by epoch{" "}
+        {formatNumber(settled.epoch)} of {formatNumber(last.epoch)}
+      </span>
+    </p>
   );
 }
 
-const SCATTER_MARGIN = { top: 10, right: 12, bottom: 32, left: 44 };
+const ERROR_MARGIN = { top: 10, right: 8, bottom: 32, left: 48 };
+const ERROR_HEIGHT = 170;
+const ERROR_STEP = 0.25;
+const ERROR_LIMIT = 2;
 
-function BudgetScatter({
+const RATIO_LABELS: Record<number, string> = {
+  [-2]: "¼×",
+  [-1]: "½×",
+  0: "1×",
+  1: "2×",
+  2: "4×",
+};
+
+function BudgetErrors({
   budgets,
   rate,
 }: {
@@ -235,60 +108,64 @@ function BudgetScatter({
   rate: string;
 }) {
   const [ref, width] = useWidth();
-  const size = Math.min(width, 360);
-  const plot = Math.max(0, size - SCATTER_MARGIN.left - SCATTER_MARGIN.right);
-  const all = budgets.points.flatMap((point) => [point.teacher, point.student]);
-  const top = Math.ceil(Math.log2(Math.max(4, ...all)));
-  const scale = (budget: number) => Math.log2(Math.max(2, budget)) / top;
-  const share = (budget: number) => (scale(budget) - 1 / top) / (1 - 1 / top);
-  const x = (budget: number) => SCATTER_MARGIN.left + share(budget) * plot;
-  const y = (budget: number) =>
-    SCATTER_MARGIN.top + plot - share(budget) * plot;
-  const ticks = Array.from(
-    { length: top },
-    (_, index) => 2 ** (index + 1),
-  ).filter((_, index, list) => list.length <= 6 || index % 2 === 0);
-
+  const slots = Math.round((2 * ERROR_LIMIT) / ERROR_STEP);
+  const counts = Array.from({ length: slots }, () => 0);
+  for (const point of budgets.points) {
+    const power = Math.log2(
+      Math.max(1, point.student) / Math.max(1, point.teacher),
+    );
+    const slot = Math.floor((power + ERROR_LIMIT) / ERROR_STEP);
+    counts[Math.min(slots - 1, Math.max(0, slot))] += point.count;
+  }
+  const most = Math.max(1, ...counts);
+  const plot = Math.max(0, width - ERROR_MARGIN.left - ERROR_MARGIN.right);
+  const x = (power: number) =>
+    ERROR_MARGIN.left + ((power + ERROR_LIMIT) / (2 * ERROR_LIMIT)) * plot;
+  const y = (count: number) =>
+    ERROR_MARGIN.top + ERROR_HEIGHT - (count / most) * ERROR_HEIGHT;
+  const close = Math.log2(1 + CLOSE);
+  const yTicks = [0, most / 2, most].map(Math.round);
   return (
     <figure data-export className="flex min-w-0 flex-col gap-1">
       <figcaption className="flex items-center gap-1 text-xs">
-        <span className="font-medium">Budgets</span>
-        <span className="text-muted-foreground">
-          student against teacher, log scale
-        </span>
+        <span className="font-medium">Budget error</span>
+        <span className="text-muted-foreground">student ÷ teacher</span>
+        <InfoTip label="About budget error">
+          Student budget ÷ teacher budget, log scale. Shaded: {WITHIN}.
+        </InfoTip>
         <SaveSvg
-          name={`travis-student-budgets-${rate}pct`}
-          title={`Student budget against the teacher's, s = ${rate}%, log scale`}
+          name={`travis-student-budget-error-${rate}pct`}
+          title={`Student budget ÷ teacher budget, s = ${rate}%`}
         />
       </figcaption>
       <div ref={ref}>
         {width > 0 && (
           <svg
-            width={size}
-            height={plot + SCATTER_MARGIN.top + SCATTER_MARGIN.bottom}
+            width={width}
+            height={ERROR_HEIGHT + ERROR_MARGIN.top + ERROR_MARGIN.bottom}
             data-chart
             role="img"
-            aria-label={`Each dot is a trajectory: its teacher budget across, the student's up. ${formatPercent(budgets.fit.close / Math.max(1, budgets.fit.total))} are within 25% of the teacher.`}
+            aria-label={`Trajectories by student budget divided by teacher budget. ${formatPercent(budgets.fit.close / Math.max(1, budgets.fit.total))} are ${WITHIN} of the teacher.`}
             className="block overflow-visible"
           >
-            {ticks.map((tick) => (
+            <rect
+              x={x(-close)}
+              y={ERROR_MARGIN.top}
+              width={x(close) - x(-close)}
+              height={ERROR_HEIGHT}
+              className="fill-muted"
+            />
+            {yTicks.map((tick) => (
               <g key={tick}>
                 <line
-                  x1={SCATTER_MARGIN.left}
-                  x2={SCATTER_MARGIN.left + plot}
+                  x1={ERROR_MARGIN.left}
+                  x2={ERROR_MARGIN.left + plot}
                   y1={y(tick)}
                   y2={y(tick)}
-                  stroke="var(--border)"
-                />
-                <line
-                  x1={x(tick)}
-                  x2={x(tick)}
-                  y1={SCATTER_MARGIN.top}
-                  y2={SCATTER_MARGIN.top + plot}
-                  stroke="var(--border)"
+                  className="stroke-border"
                 />
                 <text
-                  x={SCATTER_MARGIN.left - 6}
+                  x={ERROR_MARGIN.left - 6}
                   y={y(tick)}
                   dy="0.32em"
                   textAnchor="end"
@@ -296,42 +173,66 @@ function BudgetScatter({
                 >
                   {formatNumber(tick)}
                 </text>
-                <text
-                  x={x(tick)}
-                  y={SCATTER_MARGIN.top + plot + 14}
-                  textAnchor="middle"
-                  className={AXIS_TEXT}
-                >
-                  {formatNumber(tick)}
-                </text>
               </g>
             ))}
+            {counts.map((count, slot) => {
+              const lo = -ERROR_LIMIT + slot * ERROR_STEP;
+              const mid = lo + ERROR_STEP / 2;
+              return (
+                <rect
+                  key={slot}
+                  x={x(lo) + 1}
+                  y={y(count)}
+                  width={Math.max(0, x(lo + ERROR_STEP) - x(lo) - 2)}
+                  height={ERROR_HEIGHT + ERROR_MARGIN.top - y(count)}
+                  className={
+                    mid < -close
+                      ? "fill-warning"
+                      : mid > close
+                        ? "fill-foreground"
+                        : "fill-muted-foreground"
+                  }
+                >
+                  <title>
+                    {`${formatNumber(count)} trajectories: student ${formatNumber(2 ** lo, 2)}–${formatNumber(2 ** (lo + ERROR_STEP), 2)}× the teacher`}
+                  </title>
+                </rect>
+              );
+            })}
+            <line
+              x1={x(0)}
+              x2={x(0)}
+              y1={ERROR_MARGIN.top}
+              y2={ERROR_MARGIN.top + ERROR_HEIGHT}
+              strokeDasharray="3 3"
+              className="stroke-foreground"
+            />
+            {[-2, -1, 0, 1, 2].map((power) => (
+              <text
+                key={power}
+                x={x(power)}
+                y={ERROR_MARGIN.top + ERROR_HEIGHT + 14}
+                textAnchor="middle"
+                className={AXIS_TEXT}
+              >
+                {RATIO_LABELS[power]}
+              </text>
+            ))}
             <text
-              x={SCATTER_MARGIN.left + plot / 2}
-              y={SCATTER_MARGIN.top + plot + 28}
+              x={ERROR_MARGIN.left + plot / 2}
+              y={ERROR_MARGIN.top + ERROR_HEIGHT + 28}
               textAnchor="middle"
               className="fill-muted-foreground text-[11px]"
             >
-              Teacher&apos;s points
+              ← too few · student ÷ teacher · too many →
             </text>
-            <line
-              x1={x(2)}
-              y1={y(2)}
-              x2={x(2 ** top)}
-              y2={y(2 ** top)}
-              stroke="var(--muted-foreground)"
-              strokeDasharray="4 3"
-            />
-            {budgets.points.map((point, index) => (
-              <circle
-                key={index}
-                cx={x(point.teacher)}
-                cy={y(point.student)}
-                r={2}
-                fill={STUDENT_COLOR}
-                opacity={0.45}
-              />
-            ))}
+            <text
+              transform={`translate(12 ${ERROR_MARGIN.top + ERROR_HEIGHT / 2}) rotate(-90)`}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[11px]"
+            >
+              Trajectories
+            </text>
           </svg>
         )}
       </div>
@@ -473,33 +374,17 @@ function WeightBars({
   );
 }
 
-function Heading({
-  title,
-  about,
-  note,
-}: {
-  title: string;
-  about: string;
-  note?: string;
-}) {
-  return (
-    <h3 className="flex flex-wrap items-center gap-x-1 text-xs font-medium">
-      {title}
-      {note && (
-        <span className="font-normal text-muted-foreground">{note}</span>
-      )}
-      <InfoTip label={`About ${title.toLowerCase()}`}>{about}</InfoTip>
-    </h3>
-  );
-}
-
 const MIN_GAP = 0.002;
+
+type Scores = Partial<Record<string, number>>;
 
 type Versus = {
   rate: string;
-  student: ScorecardRow;
-  teacher: ScorecardRow | null;
-  equal: ScorecardRow | null;
+  dataset: string | null;
+  student: Scores;
+  teacher: Scores | null;
+  equal: Scores | null;
+  lost: { budgets: number; points: number } | null;
 };
 
 function versusRows(scores: ScorecardRow[]): Versus[] {
@@ -513,113 +398,258 @@ function versusRows(scores: ScorecardRow[]): Versus[] {
             row.method === method &&
             row.rate === student.rate &&
             row.alpha === alpha,
-        ) ?? null;
+        )?.scores ?? null;
       return {
         rate: student.rate,
-        student,
+        dataset: student.dataset,
+        student: student.scores,
         teacher: at("BUDGET_LOOP_REFINE"),
         equal: at("RDP", "0"),
+        lost: null,
       };
     });
 }
 
-function meanKept(row: Versus) {
-  let student = 0;
-  let teacher = 0;
-  for (const { key } of METRICS) {
-    const value = row.student.values[key];
-    const best = row.teacher?.values[key];
-    const equal = row.equal?.values[key];
-    if (value === undefined || best === undefined || equal === undefined)
-      return null;
-    student += value - equal;
-    teacher += best - equal;
-  }
-  return teacher < MIN_GAP ? null : student / teacher;
+const benchmarkAt = (heldOut: HeldOut, rate: string, method: string) =>
+  heldOut.rows.find((entry) => entry.rate === rate && entry.method === method)
+    ?.scores ?? null;
+
+function benchmarkRows(heldOut: HeldOut, scores: ScorecardRow[]): Versus[] {
+  return heldOut.rows
+    .filter((row) => row.method === "STUDENT")
+    .sort((a, b) => Number(a.rate) - Number(b.rate))
+    .map((row) => {
+      const at = (method: string) => benchmarkAt(heldOut, row.rate, method);
+      return {
+        rate: row.rate,
+        dataset:
+          scores.find(
+            (entry) => entry.method === "STUDENT" && entry.rate === row.rate,
+          )?.dataset ?? null,
+        student: row.scores,
+        teacher: at("TEACHER_REFINE"),
+        equal: at("RDP_a0"),
+        lost: lossesOf(row.scores, at("TB+SEL"), at("TEACHER_REFINE")),
+      };
+    });
 }
 
-const KEPT_ABOUT =
-  "How much of the teacher's gain over RDP α 0 (equal split) the student keeps: the student's gain over RDP α 0 summed over kNN, Range and Join, divided by the teacher's (Loop + refine), on the raw test scores. Left out where the teacher gains less than 0.002 in total.";
+const RANKED = [
+  { method: "STUDENT", label: "Student" },
+  { method: "TEACHER_REFINE", label: "Teacher · Loop + refine" },
+  { method: "RDP_a0", label: "RDP α 0" },
+  { method: "SED_a0", label: "SED α 0" },
+];
 
-function Summary({
-  student,
-  row,
+function RankTable({
+  heldOut,
+  rate,
 }: {
-  student: StudentData;
-  row: Versus | null;
+  heldOut: HeldOut;
+  rate: string | null;
 }) {
-  const fit = student.budgets?.fit ?? null;
-  const mean = row ? meanKept(row) : null;
-  const studentTime = row?.student.seconds ?? null;
-  const teacherTime = row?.teacher?.seconds ?? null;
+  const rates = [
+    ...new Set(
+      heldOut.rows
+        .filter((row) => row.method === "STUDENT")
+        .map((row) => row.rate),
+    ),
+  ].sort((a, b) => Number(a) - Number(b));
   return (
-    <div className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs tabular-nums">
+        <caption className="sr-only">
+          J4 of the student and the methods run on the same halves, mean of both
+          halves
+        </caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="py-1 pr-2 text-left font-normal">
+              Method
+            </th>
+            {rates.map((value) => (
+              <th
+                key={value}
+                scope="col"
+                className={cn(
+                  "px-1 py-1 text-right font-normal",
+                  value === rate && "text-foreground",
+                )}
+              >
+                {value}%
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {RANKED.map(({ method, label }) => (
+            <tr key={method} className="border-t">
+              <th
+                scope="row"
+                className={cn(
+                  "py-1 pr-2 text-left font-normal whitespace-nowrap",
+                  method === "STUDENT" && "font-medium",
+                )}
+              >
+                {label}
+              </th>
+              {rates.map((value) => {
+                const j4 = benchmarkAt(heldOut, value, method)?.J4;
+                const best = Math.max(
+                  ...RANKED.map(
+                    (entry) =>
+                      benchmarkAt(heldOut, value, entry.method)?.J4 ?? -1,
+                  ),
+                );
+                return (
+                  <td
+                    key={value}
+                    className={cn(
+                      "px-1 py-1 text-right",
+                      j4 === best && "font-semibold text-success",
+                      value === rate && "bg-muted/50",
+                    )}
+                  >
+                    {j4 === undefined ? "–" : formatScore(j4)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function meanKept(row: Versus) {
+  const [student, teacher, equal] = [row.student, row.teacher, row.equal].map(
+    (entry) => entry?.J4,
+  );
+  if (student === undefined || teacher === undefined || equal === undefined)
+    return null;
+  return teacher - equal < MIN_GAP
+    ? null
+    : (student - equal) / (teacher - equal);
+}
+
+function lossesOf(
+  studentScores: Scores | null,
+  middleScores: Scores | null,
+  teacherScores: Scores | null,
+) {
+  const student = studentScores?.J4;
+  const middle = middleScores?.J4;
+  const teacher = teacherScores?.J4;
+  if (student === undefined || middle === undefined || teacher === undefined)
+    return null;
+  return { budgets: middle - student, points: teacher - middle };
+}
+
+const LOST_ABOUT =
+  "Where the J4 gap to the teacher comes from: the student's budgets, or its point choice. The two add up to the gap.";
+
+const BENCHMARK_ABOUT =
+  "Each student is tested on the half it never saw, next to the teacher and baselines on that half. Mean of both halves.";
+
+const KEPT_ABOUT =
+  "Gain kept: the student's J4 gain over RDP α 0, divided by the teacher's.";
+
+function Summary({ row }: { row: Versus | null }) {
+  const mean = row ? meanKept(row) : null;
+  const student = row?.student.J4;
+  const teacher = row?.teacher?.J4;
+  return (
+    <div className="grid grid-cols-2 gap-4">
       <Metric
         label="Teacher gain kept"
         value={mean === null ? "—" : formatPercent(mean, 0)}
         note="over RDP α 0 (equal split)"
       />
       <Metric
-        label="Time"
-        value={studentTime === null ? "—" : formatSeconds(studentTime)}
+        label="J4 · test · student"
+        value={student === undefined ? "—" : formatScore(student)}
         note={
-          studentTime !== null && teacherTime !== null && studentTime > 0
-            ? `${formatNumber(teacherTime / studentTime, 0)}× faster than the teacher${row?.equal?.seconds != null ? ` · RDP α 0: ${formatSeconds(row.equal.seconds)}` : ""}; training not counted`
+          student !== undefined && teacher !== undefined
+            ? `${student >= teacher ? "+" : "−"}${formatScore(Math.abs(student - teacher))} vs the teacher, ${formatScore(teacher)}`
             : undefined
         }
-      />
-      <Metric
-        label="Budgets within 25%"
-        value={fit ? formatPercent(fit.close / Math.max(1, fit.total), 0) : "—"}
-        note="of teacher budgets"
-      />
-      <Metric
-        label="Budget correlation"
-        value={fit?.correlation == null ? "—" : formatScore(fit.correlation, 2)}
-        note="of log budgets"
       />
     </div>
   );
 }
 
+function Gap({ value }: { value: number }) {
+  if (Math.abs(value) < 5e-4) return null;
+  return (
+    <span
+      className={cn(
+        "ml-1 inline-block w-11 text-left text-[11px] font-normal",
+        value > 0 ? "text-success" : "text-destructive",
+      )}
+    >
+      {value > 0 ? "+" : "−"}
+      {formatScore(Math.abs(value))}
+    </span>
+  );
+}
+
 function VersusTable({ rows, rate }: { rows: Versus[]; rate: string | null }) {
   const { view, change } = useView();
+  const split = rows.some((row) => row.lost !== null);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs tabular-nums">
         <caption className="sr-only">
-          The student&apos;s raw scores at every budget share, the share of the
-          teacher&apos;s gain it keeps, and both times
+          The student&apos;s normalised scores at every budget share, its
+          difference from the teacher and the share of the teacher&apos;s gain
+          it keeps
         </caption>
         <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="py-1 pr-2 text-left font-normal">
               s
             </th>
-            {METRICS.map((metric) => (
+            {SCORES.map((metric) => (
               <th
                 key={metric.key}
                 scope="col"
-                className="px-1 py-1 text-right font-normal"
+                className={cn(
+                  "px-1 py-1 text-left font-normal",
+                  metric.key === "J4" && "font-medium text-foreground",
+                )}
               >
-                {metric.label}{" "}
-                <span className="text-[11px]">{metric.metric}</span>
+                <Tip content={`${metric.about} ${NORMALISED_ABOUT}`}>
+                  <span>{metric.label}</span>
+                </Tip>
               </th>
             ))}
-            <th scope="col" className="px-1 py-1 text-right font-normal">
+            <th scope="col" className="py-1 pl-2 text-right font-normal">
               <Tip content={KEPT_ABOUT}>
                 <span>Gain kept</span>
               </Tip>
             </th>
-            <th scope="col" className="py-1 pl-2 text-right font-normal">
-              Student · Teacher time
-            </th>
+            {split && (
+              <>
+                <th scope="col" className="py-1 pl-2 text-right font-normal">
+                  <Tip content={LOST_ABOUT}>
+                    <span>J4 lost to budgets</span>
+                  </Tip>
+                </th>
+                <th scope="col" className="py-1 pl-2 text-right font-normal">
+                  <Tip content={LOST_ABOUT}>
+                    <span>to point choice</span>
+                  </Tip>
+                </th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
-            const active = row.student.dataset === view.trajectoryDataset;
+            const active = row.dataset === view.trajectoryDataset;
             const mean = meanKept(row);
+            const lost = row.lost;
             return (
               <tr
                 key={row.rate}
@@ -629,7 +659,10 @@ function VersusTable({ rows, rate }: { rows: Versus[]; rate: string | null }) {
                   <button
                     type="button"
                     aria-pressed={active}
-                    onClick={() => change(datasetPatch(row.student.dataset))}
+                    disabled={row.dataset === null}
+                    onClick={() =>
+                      row.dataset && change(datasetPatch(row.dataset))
+                    }
                     className={cn(
                       "rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                       active && "font-semibold",
@@ -638,33 +671,37 @@ function VersusTable({ rows, rate }: { rows: Versus[]; rate: string | null }) {
                     {row.rate}%
                   </button>
                 </th>
-                {METRICS.map(({ key }) => {
-                  const value = row.student.values[key];
-                  const teacher = row.teacher?.values[key];
+                {SCORES.map(({ key }) => {
+                  const value = row.student[key];
+                  const teacher = row.teacher?.[key];
                   return (
-                    <td key={key} className="px-1 py-1 text-right">
+                    <td
+                      key={key}
+                      className={cn(
+                        "px-1 py-1 text-left whitespace-nowrap",
+                        key === "J4" && "font-medium",
+                      )}
+                    >
                       {value === undefined ? "–" : formatScore(value)}
-                      {teacher !== undefined && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          / {formatScore(teacher)}
-                        </span>
+                      {value !== undefined && teacher !== undefined && (
+                        <Gap value={value - teacher} />
                       )}
                     </td>
                   );
                 })}
-                <td className="px-1 py-1 text-right">
+                <td className="py-1 pl-2 text-right">
                   {mean === null ? "–" : formatPercent(mean, 0)}
                 </td>
-                <td className="py-1 pl-2 text-right text-muted-foreground">
-                  {row.student.seconds === null
-                    ? "–"
-                    : formatSeconds(row.student.seconds)}{" "}
-                  ·{" "}
-                  {row.teacher?.seconds == null
-                    ? "–"
-                    : formatSeconds(row.teacher.seconds)}
-                </td>
+                {split && (
+                  <>
+                    <td className="py-1 pl-2 text-right">
+                      {lost ? formatScore(lost.budgets) : "–"}
+                    </td>
+                    <td className="py-1 pl-2 text-right">
+                      {lost ? formatScore(lost.points) : "–"}
+                    </td>
+                  </>
+                )}
               </tr>
             );
           })}
@@ -689,13 +726,13 @@ function FitTable({ fits, rate }: { fits: BudgetFit[]; rate: string | null }) {
             s
           </th>
           <th scope="col" className="px-1 py-1 text-right font-normal">
-            Within 25%
+            Within {formatPercent(CLOSE, 0)}
           </th>
           <th scope="col" className="px-1 py-1 text-right font-normal">
-            Fewer
+            Too few
           </th>
           <th scope="col" className="px-1 py-1 text-right font-normal">
-            More
+            Too many
           </th>
           <th scope="col" className="py-1 pl-2 text-right font-normal">
             Correlation
@@ -724,38 +761,78 @@ function FitTable({ fits, rate }: { fits: BudgetFit[]; rate: string | null }) {
   );
 }
 
-function WeightTable({ student }: { student: StudentData }) {
+const WITHIN = `within ${formatPercent(CLOSE, 0)}`;
+
+function SizeTable({ bins }: { bins: SizeBin[] }) {
+  const widest = Math.max(1e-9, ...bins.map((bin) => Math.abs(bin.change)));
+  const share = (count: number, bin: SizeBin) =>
+    formatPercent(count / Math.max(1, bin.count), 0);
   return (
     <table className="w-full text-xs tabular-nums">
       <caption className="sr-only">
-        Most common selector weights at s = {student.rate}%
+        How close the student&apos;s budgets are to the teacher&apos;s, by
+        trajectory length
       </caption>
       <thead className="text-muted-foreground">
         <tr>
-          <th scope="col" className="py-1 text-left font-normal">
-            Shape
+          <th scope="col" className="py-1 pr-2 text-left font-normal">
+            Points in trajectory
           </th>
-          <th scope="col" className="py-1 text-left font-normal">
-            Where-at
-          </th>
-          <th scope="col" className="py-1 text-left font-normal">
-            Range
-          </th>
-          <th scope="col" className="py-1 text-right font-normal">
+          <th scope="col" className="px-1 py-1 text-right font-normal">
             Trajectories
+          </th>
+          <th scope="col" className="px-1 py-1 text-right font-normal">
+            Too few
+          </th>
+          <th scope="col" className="px-1 py-1 text-right font-normal">
+            Too many
+          </th>
+          <th scope="col" className="py-1 pl-2 text-left font-normal">
+            Student vs teacher points
           </th>
         </tr>
       </thead>
       <tbody>
-        {student.weights.map((weight) => (
-          <tr
-            key={`${weight.geo}-${weight.whereAt}-${weight.range}`}
-            className="border-t"
-          >
-            <td className="py-1">{formatNumber(weight.geo, 3)}</td>
-            <td className="py-1">{formatNumber(weight.whereAt, 3)}</td>
-            <td className="py-1">{formatNumber(weight.range, 3)}</td>
-            <td className="py-1 text-right">{formatNumber(weight.count)}</td>
+        {bins.map((bin) => (
+          <tr key={bin.lo} className="border-t">
+            <th
+              scope="row"
+              className="py-1 pr-2 text-left font-normal whitespace-nowrap"
+            >
+              {formatNumber(2 ** bin.lo)}
+              {bin.last ? "+" : `–${formatNumber(2 ** (bin.lo + 1) - 1)}`}
+            </th>
+            <td className="px-1 py-1 text-right">{formatNumber(bin.count)}</td>
+            <td className="px-1 py-1 text-right">{share(bin.under, bin)}</td>
+            <td className="px-1 py-1 text-right">{share(bin.over, bin)}</td>
+            <td className="py-1 pl-2">
+              <span className="flex items-center gap-2">
+                <span className="relative h-2 w-24 shrink-0 rounded-full bg-muted">
+                  <span
+                    aria-hidden
+                    className="absolute top-0 h-2 rounded-full"
+                    style={{
+                      width: `${(Math.abs(bin.change) / widest) * 50}%`,
+                      background:
+                        bin.change < 0 ? "var(--color-warning)" : STUDENT_COLOR,
+                      ...(bin.change < 0 ? { right: "50%" } : { left: "50%" }),
+                    }}
+                  />
+                  <span
+                    aria-hidden
+                    className="absolute -top-0.5 left-1/2 h-3 w-px bg-foreground"
+                  />
+                </span>
+                <span className="w-12 text-right">
+                  {bin.change > 0 ? "+" : bin.change < 0 ? "−" : ""}
+                  {formatPercent(Math.abs(bin.change), 1)}
+                </span>
+                <span className="text-muted-foreground">
+                  {bin.net > 0 ? "+" : bin.net < 0 ? "−" : ""}
+                  {formatNumber(Math.abs(bin.net))} pts
+                </span>
+              </span>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -770,56 +847,75 @@ function Compare({
   student: StudentData;
   scores: ScorecardRow[];
 }) {
-  const rows = versusRows(scores);
+  const rows = student.heldOut
+    ? benchmarkRows(student.heldOut, scores)
+    : versusRows(scores);
   const current = rows.find((row) => row.rate === student.rate) ?? null;
   return (
     <div className="@container flex flex-col gap-6">
-      <Summary student={student} row={current} />
+      <Summary row={current} />
       {rows.length > 0 && (
         <div className="flex flex-col gap-2">
           <Heading
             title="Against the teacher"
-            note="raw test scores, student / teacher"
-            about={`Raw test scores of the student, then the teacher's (Loop + refine) after the slash, at every budget share. ${KEPT_ABOUT} Pick a share to show the student on the map. ${NOT_HELD_OUT}`}
+            note={
+              student.heldOut
+                ? "benchmark · mean of both halves · difference from the teacher"
+                : "normalised test scores · difference from the teacher"
+            }
+            about={`${student.heldOut ? BENCHMARK_ABOUT : "Test scores on the whole database."} Coloured: difference from the teacher. ${KEPT_ABOUT}`}
           />
           <VersusTable rows={rows} rate={student.rate} />
+        </div>
+      )}
+      {student.heldOut && (
+        <div className="flex flex-col gap-2">
+          <Heading
+            title="Against the other methods"
+            note="benchmark · J4 · mean of both halves"
+            about={`${BENCHMARK_ABOUT} MLSimp and RL4 were not run on the halves.`}
+          />
+          <RankTable heldOut={student.heldOut} rate={student.rate} />
         </div>
       )}
       <div className="flex flex-col gap-3">
         <Heading
           title="Stage 1 · budgets"
-          about="An MLP maps 15 trajectory features to a decreasing marginal-value curve; one price per share is learned so that water-filling reproduces the teacher's budgets (Huber loss on log budgets). At inference a binary search finds the price that spends the budget exactly."
+          note={
+            student.benchmark
+              ? "against the teacher on the same half"
+              : undefined
+          }
+          about="An MLP maps 15 trajectory features to a falling value-per-point curve. A price per share sets where each curve stops, so the total budget is spent."
         />
-        <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
-          {student.training && student.training.stage1.length > 0 && (
-            <LossChart
-              stage="Stage 1 · budgets"
-              points={student.training.stage1}
-            />
-          )}
+        {student.training && <TrainingLine points={student.training.stage1} />}
+        <div className="grid grid-cols-1 items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
+          <div className="flex min-w-0 flex-col gap-6">
+            {student.fits.length > 0 && (
+              <FitTable fits={student.fits} rate={student.rate} />
+            )}
+            {student.bySize.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <Heading
+                  title="Where the budgets go wrong"
+                  note={`by trajectory length, s = ${student.rate}%`}
+                  about={`Student vs teacher budget by trajectory length. Too few/many: more than ${formatPercent(CLOSE, 0)} off. Last column: the group's total student points vs teacher points.`}
+                />
+                <SizeTable bins={student.bySize} />
+              </div>
+            )}
+          </div>
           {student.budgets && student.rate && (
-            <BudgetScatter budgets={student.budgets} rate={student.rate} />
+            <BudgetErrors budgets={student.budgets} rate={student.rate} />
           )}
         </div>
-        {student.fits.length > 0 && (
-          <FitTable fits={student.fits} rate={student.rate} />
-        )}
       </div>
       <div className="flex flex-col gap-3">
         <Heading
           title="Stage 2 · selector weights"
-          about="A second MLP mixes fixed presets of selector weights per trajectory, trained with cross-entropy on the preset that scores best on the teacher's own objective. The selector then inserts points greedily by shape (kNN and join) + where-at + range, with where-at fixed at 1."
+          about="An MLP picks selector weights per trajectory from fixed presets. The selector adds points by shape + where-at + range gain; where-at is fixed at 1."
         />
-        <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
-          {student.training && student.training.stage2.length > 0 && (
-            <LossChart
-              stage="Stage 2 · weights"
-              points={student.training.stage2}
-            />
-          )}
-          {student.weights.length > 0 && <WeightTable student={student} />}
-        </div>
-        <Glossary terms={["selector", "whereAt"]} />
+        {student.training && <TrainingLine points={student.training.stage2} />}
         {student.rate && (
           <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
             <WeightBars
@@ -836,105 +932,6 @@ function Compare({
         )}
       </div>
     </div>
-  );
-}
-
-function Choices({
-  curve,
-  student,
-}: {
-  curve: TeacherCurve;
-  student: StudentChoice | null;
-}) {
-  const last = curve.values.at(-1)?.budget ?? 0;
-  const pointAt = (budget: number) =>
-    curve.values.find((point) => point.budget === Math.min(budget, last));
-  const base = pointAt(curve.equal)?.rdp ?? null;
-  const recipe = curve.loop ?? curve.choice;
-  const rows = [
-    { key: "equal", label: "Equal split", points: curve.equal, how: "RDP" },
-    {
-      key: "teacher",
-      label: "Teacher",
-      points: curve.final,
-      how: [
-        recipe ? (recipeOf(recipe)?.label ?? recipe) : "—",
-        curve.refined > 0 && `${curve.refined} knot moves`,
-        curve.bought + curve.sold > 0 &&
-          `+${curve.bought}/−${curve.sold} traded`,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    },
-    ...(student
-      ? [
-          {
-            key: "student",
-            label: "Student",
-            points: student.budget,
-            how: `selector · shape ${formatScore(student.geo, 2)}, where-at ${formatScore(student.whereAt, 2)}, range ${formatScore(student.range, 2)}`,
-          },
-        ]
-      : []),
-  ];
-  return (
-    <table className="w-full text-xs tabular-nums">
-      <caption className="sr-only">
-        Points, value and choice for #{curve.id} on an equal split, from the
-        teacher and from the student
-      </caption>
-      <thead className="text-muted-foreground">
-        <tr>
-          <th scope="col" className="py-1 pr-2 text-left font-normal">
-            #{curve.id}
-          </th>
-          <th scope="col" className="px-1 py-1 text-right font-normal">
-            Points
-          </th>
-          <th scope="col" className="px-1 py-1 text-right font-normal">
-            <span className="inline-flex items-center gap-1">
-              Value
-              <InfoTip label="About the value column">
-                The best recipe&apos;s value on the teacher&apos;s curve at that
-                many points, against RDP on the equal split; past the
-                curve&apos;s end it is read at its last point. For the student
-                it is what its budget is worth to the teacher; its own points
-                can score differently. A higher value than the teacher&apos;s
-                means more points here, which come from other trajectories, not
-                a better choice.
-              </InfoTip>
-            </span>
-          </th>
-          <th scope="col" className="py-1 pl-2 text-left font-normal">
-            Choice
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const point = pointAt(row.points);
-          const value = row.key === "equal" ? base : (point?.value ?? null);
-          return (
-            <tr key={row.key} className="border-t">
-              <th scope="row" className="py-1 pr-2 text-left font-normal">
-                {row.label}
-              </th>
-              <td className="px-1 py-1 text-right">
-                {formatNumber(row.points)}
-              </td>
-              <td className="px-1 py-1 text-right">
-                {value === null || base === null || base <= 0
-                  ? "–"
-                  : row.key === "equal"
-                    ? "1×"
-                    : `${formatNumber(value / base, 2)}×${row.points > last ? ` at ${formatNumber(last)}` : ""}`}
-              </td>
-              <td className="py-1 pl-2 text-muted-foreground">{row.how}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 }
 
@@ -968,7 +965,209 @@ function DeviationRow({ row, current }: { row: Deviation; current: boolean }) {
   );
 }
 
-type Listed = "over" | "under";
+const CURVE_MARGIN = { top: 18, right: 12, bottom: 32, left: 48 };
+const CURVE_HEIGHT = 190;
+
+function StudentCurveChart({
+  curve,
+  choice,
+  rate,
+}: {
+  curve: StudentCurve;
+  choice: StudentChoice;
+  rate: string;
+}) {
+  const [ref, width] = useWidth();
+  const last = Math.max(2, choice.points);
+  const logs = curve.values.map((point) => Math.log2(point.budget));
+  const valueAt = (budget: number) => {
+    const at = Math.log2(budget);
+    for (let index = 0; index + 1 < logs.length; index++)
+      if (at <= logs[index + 1]) {
+        const t = (at - logs[index]) / (logs[index + 1] - logs[index]);
+        return (
+          curve.values[index].value +
+          t * (curve.values[index + 1].value - curve.values[index].value)
+        );
+      }
+    return curve.values.at(-1)!.value;
+  };
+  const end = Math.min(last, curve.values.at(-1)!.budget);
+  const line = [
+    ...curve.values.filter((point) => point.budget < end),
+    { budget: end, value: valueAt(end) },
+  ];
+  const values = [...line.map((point) => point.value), curve.price];
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const pad = (hi - lo) * 0.08 || 1;
+  const plot = Math.max(0, width - CURVE_MARGIN.left - CURVE_MARGIN.right);
+  const x = (budget: number) =>
+    CURVE_MARGIN.left +
+    ((Math.log2(Math.max(2, budget)) - 1) /
+      Math.max(1e-9, Math.log2(end) - 1)) *
+      plot;
+  const y = (value: number) =>
+    CURVE_MARGIN.top +
+    CURVE_HEIGHT -
+    ((value - lo + pad) / (hi - lo + 2 * pad)) * CURVE_HEIGHT;
+  const xTicks = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024].filter(
+    (tick) => tick <= end,
+  );
+  const marks = [
+    { budget: choice.budget, label: `Student ${choice.budget}`, dashed: false },
+    ...(choice.teacher === null
+      ? []
+      : [
+          {
+            budget: choice.teacher,
+            label: `Teacher ${choice.teacher}`,
+            dashed: true,
+          },
+        ]),
+  ];
+  return (
+    <div ref={ref}>
+      {width > 0 && (
+        <svg
+          width={width}
+          height={CURVE_HEIGHT + CURVE_MARGIN.top + CURVE_MARGIN.bottom}
+          data-chart
+          role="img"
+          aria-label={`The student's value of one more point for #${curve.id}, falling with the points it keeps; it stops at ${choice.budget} points, where the curve meets the price for s = ${rate}%.`}
+          className="block overflow-visible"
+        >
+          {xTicks.map((tick) => (
+            <g key={tick}>
+              <line
+                x1={x(tick)}
+                x2={x(tick)}
+                y1={CURVE_MARGIN.top}
+                y2={CURVE_MARGIN.top + CURVE_HEIGHT}
+                className="stroke-border"
+              />
+              <text
+                x={x(tick)}
+                y={CURVE_MARGIN.top + CURVE_HEIGHT + 14}
+                textAnchor="middle"
+                className={AXIS_TEXT}
+              >
+                {formatNumber(tick)}
+              </text>
+            </g>
+          ))}
+          <line
+            x1={CURVE_MARGIN.left}
+            x2={CURVE_MARGIN.left + plot}
+            y1={y(curve.price)}
+            y2={y(curve.price)}
+            strokeDasharray="4 3"
+            className="stroke-warning"
+          />
+          <text
+            x={CURVE_MARGIN.left + plot}
+            y={y(curve.price) - 4}
+            textAnchor="end"
+            className="fill-warning text-[11px]"
+          >
+            price at s = {rate}%
+          </text>
+          <polyline
+            points={line
+              .map(
+                (point) =>
+                  `${x(point.budget).toFixed(1)},${y(point.value).toFixed(1)}`,
+              )
+              .join(" ")}
+            fill="none"
+            stroke={STUDENT_COLOR}
+            strokeWidth={2}
+          />
+          {curve.values
+            .filter((point) => point.budget <= end)
+            .map((point) => (
+              <circle
+                key={point.budget}
+                cx={x(point.budget)}
+                cy={y(point.value)}
+                r={2.5}
+                fill={STUDENT_COLOR}
+              >
+                <title>{`${formatNumber(point.budget, 0)} points: ${formatScore(point.value, 3)}`}</title>
+              </circle>
+            ))}
+          {marks.map((mark) => (
+            <g key={mark.label}>
+              <line
+                x1={x(Math.min(end, mark.budget))}
+                x2={x(Math.min(end, mark.budget))}
+                y1={CURVE_MARGIN.top}
+                y2={CURVE_MARGIN.top + CURVE_HEIGHT}
+                strokeDasharray={mark.dashed ? "3 3" : undefined}
+                className="stroke-foreground"
+              />
+              <text
+                x={x(Math.min(end, mark.budget))}
+                y={CURVE_MARGIN.top - 5}
+                textAnchor="middle"
+                className="fill-foreground text-[11px]"
+              >
+                {mark.label}
+              </text>
+            </g>
+          ))}
+          <text
+            x={CURVE_MARGIN.left + plot / 2}
+            y={CURVE_MARGIN.top + CURVE_HEIGHT + 28}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px]"
+          >
+            Points kept
+          </text>
+          <text
+            transform={`translate(12 ${CURVE_MARGIN.top + CURVE_HEIGHT / 2}) rotate(-90)`}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px]"
+          >
+            Value of one more point
+          </text>
+        </svg>
+      )}
+    </div>
+  );
+}
+
+type Listed = "over" | "under" | "match";
+
+const LISTED_TITLES: Record<Listed, string> = {
+  over: "Largest budget errors against the teacher",
+  under: "Largest budget errors against the teacher",
+  match: "Closest to the teacher, longest first",
+};
+
+function FindTrajectory() {
+  const select = useSelect();
+  const [text, setText] = useState("");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const id = Number(text.replace("#", "").trim());
+        if (Number.isInteger(id) && id >= 0) select(id);
+      }}
+      className="flex items-center gap-1"
+    >
+      <input
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        inputMode="numeric"
+        placeholder="Find trajectory #"
+        aria-label="Find a trajectory by number"
+        className="h-7 w-36 rounded-md border bg-transparent px-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      />
+    </form>
+  );
+}
 
 function Explore({
   student,
@@ -978,69 +1177,98 @@ function Explore({
   selected: number | null;
 }) {
   const [listed, setListed] = useState<Listed>("over");
-  const rows = listed === "over" ? student.over : student.under;
+  const rows = student[listed];
   const copies = rows.filter((row) => row.twin !== null).length;
   const { curve, choice } = student;
   return (
     <div className="flex flex-col gap-4">
-      {curve ? (
+      {curve && choice?.id === curve.id && student.rate ? (
         <div data-export className="flex flex-col gap-2">
           <div className="flex items-baseline gap-2 text-xs">
             <span className="flex items-center gap-1 font-medium">
-              #{curve.id} on the teacher&apos;s value curve
-              <InfoTip label="About this value curve">
-                The teacher&apos;s value curve for this trajectory, with the
-                student&apos;s budget marked. Where the student lands on it
-                shows what its budget is worth to the teacher.
+              #{curve.id} · the student&apos;s value curve
+              <InfoTip label="About the student's value curve">
+                What one more point is worth, predicted from features alone. The
+                student keeps adding points while the curve is above the price;
+                the dashed line is the teacher&apos;s budget.
               </InfoTip>
             </span>
             <span className="ml-auto text-muted-foreground tabular-nums">
-              2 to {formatNumber(curve.values.at(-1)?.budget ?? curve.cap)}{" "}
-              points of {formatNumber(curve.points)}
+              {formatNumber(choice.points)} points in the trajectory
             </span>
             <SaveSvg
               name={`travis-student-curve-${curve.id}-${student.rate}pct`}
-              title={`Value curve of #${curve.id} with the student's budget, s = ${student.rate}%`}
+              title={`The student's value curve for #${curve.id}, s = ${student.rate}%`}
             />
           </div>
-          <ValueCurve
+          <StudentCurveChart
             curve={curve}
-            student={choice?.id === curve.id ? choice.budget : null}
+            choice={choice}
+            rate={student.rate}
           />
-          <Choices
-            curve={curve}
-            student={choice?.id === curve.id ? choice : null}
-          />
-          <Glossary terms={["recipe", "selector", "whereAt"]} />
+          <p className="text-xs text-muted-foreground tabular-nums">
+            Teacher{" "}
+            <span className="text-foreground">
+              {choice.teacher === null ? "–" : formatNumber(choice.teacher)}
+            </span>{" "}
+            · student{" "}
+            <span className="text-foreground">
+              {formatNumber(choice.budget)}
+            </span>
+            {choice.teacher !== null &&
+              ` · ${formatNumber(choice.budget / Math.max(1, choice.teacher), 2)}×`}{" "}
+            · selector weights shape {formatScore(choice.geo, 2)}, where-at{" "}
+            {formatScore(choice.whereAt, 2)}, range{" "}
+            {formatScore(choice.range, 2)}
+          </p>
+          {student.teacherCurve && (
+            <>
+              <span className="mt-2 flex items-center gap-1 text-xs font-medium">
+                #{curve.id} · the teacher&apos;s value curve
+                <InfoTip label="About the teacher's value curve">
+                  The teacher on the same half: total value at each number of
+                  points, against RDP on an equal split.
+                </InfoTip>
+              </span>
+              <ValueCurve
+                curve={student.teacherCurve}
+                student={choice.budget}
+              />
+            </>
+          )}
         </div>
       ) : (
         <Notice tone="empty">
           {selected === null
-            ? "Pick a trajectory below or on the map to compare the student's budget and weights with the teacher's choice."
-            : `#${selected} has no teacher curve or student budget at s = ${student.rate}%.`}
+            ? "Pick a trajectory below or on the map to see the student's value curve and where it stops."
+            : `#${selected} has no student curve at s = ${student.rate}%.`}
         </Notice>
       )}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">
-          Largest budget errors against the teacher
+          {LISTED_TITLES[listed]}
         </span>
-        <Segmented
-          label="Trajectories listed"
-          value={listed}
-          options={[
-            { value: "over", label: "Too many" },
-            { value: "under", label: "Too few" },
-          ]}
-          onChange={setListed}
-        />
+        <div className="flex items-center gap-2">
+          <FindTrajectory />
+          <Segmented
+            label="Trajectories listed"
+            value={listed}
+            options={[
+              { value: "over", label: "Too many" },
+              { value: "under", label: "Too few" },
+              { value: "match", label: "Spot on" },
+            ]}
+            onChange={setListed}
+          />
+        </div>
       </div>
-      {copies > 0 && (
-        <p className="text-xs text-muted-foreground">
+      {copies > 0 && listed !== "match" && (
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
           {copies} of these {rows.length} are exact copies of another trajectory
-          in GeoLife. The teacher gives such copies few points, likely because
-          copies stay each other&apos;s nearest neighbour and join partner
-          however they are simplified; the student only sees each
-          trajectory&apos;s own features, so it gives them a normal budget.
+          <InfoTip label="About copies">
+            The teacher gives copies few points; the student still gives them a
+            normal budget.
+          </InfoTip>
         </p>
       )}
       <ol className="flex flex-col">
@@ -1049,22 +1277,6 @@ function Explore({
         ))}
       </ol>
     </div>
-  );
-}
-
-function ShowOnMap({ rate }: { rate: string }) {
-  const { view, datasets, change } = useView();
-  const dataset = joinDataset({ method: "STUDENT", rate, alpha: "1" });
-  if (!datasets.includes(dataset) || dataset === view.trajectoryDataset)
-    return null;
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => change(datasetPatch(dataset))}
-    >
-      Show {datasetLabel(dataset)} on the map
-    </Button>
   );
 }
 
@@ -1077,6 +1289,7 @@ export function StudentCard({
   scores: ScorecardRow[] | null;
   selected: number | null;
 }) {
+  const { studentHeldOut } = useView();
   if (!student)
     return (
       <Section title="Student">
@@ -1093,19 +1306,29 @@ export function StudentCard({
       title="Student"
       description={
         student.rate
-          ? `How the student imitates the teacher at s = ${student.rate}%, from trajectory features only`
-          : "How the student imitates the teacher from trajectory features only"
+          ? `Learned from the teacher, from trajectory features only · s = ${student.rate}%${studentHeldOut ? " · held out" : ""}`
+          : "Learned from the teacher, from trajectory features only"
       }
       compareLabel="Stages"
       exploreLabel="Trajectories"
       focus={selected}
       notice={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {student.rate && <ShowOnMap rate={student.rate} />}
-          <Notice tone="stale" className="basis-full">
-            {NOT_HELD_OUT} Its scores are an upper bound on what it does on
-            unseen trajectories.
-          </Notice>
+          {student.rate && (
+            <ShowOnMap
+              dataset={joinDataset({
+                method: "STUDENT",
+                rate: student.rate,
+                alpha: "1",
+              })}
+            />
+          )}
+          {!studentHeldOut && (
+            <Notice tone="stale" className="basis-full">
+              {NOT_HELD_OUT} Its scores are an upper bound on what it does on
+              unseen trajectories.
+            </Notice>
+          )}
         </div>
       }
       compare={<Compare student={student} scores={scores ?? []} />}

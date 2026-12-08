@@ -9,6 +9,7 @@ import {
   KNN_NEIGHBOUR_COLOR,
   KNN_QUERY_COLOR,
   LOST_DASH,
+  ORIGINAL_ROUTE_COLOR,
   QUERY_RANGE_COLOR,
   RANGE_EXTRA_COLOR,
   RANGE_HIT_COLOR,
@@ -18,7 +19,7 @@ import {
   TRACK_COLOR,
 } from "@/components/map/constants";
 
-type Swatch = "line" | "dot" | "box";
+type Swatch = "line" | "dot" | "box" | "ramp";
 
 function Item({
   color,
@@ -29,6 +30,21 @@ function Item({
   swatch: Swatch;
   label: string;
 }) {
+  if (swatch === "ramp")
+    return (
+      <li className="flex flex-col gap-1">
+        {label}
+        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+          0
+          <span
+            aria-hidden
+            className="h-1.5 w-20 rounded-full"
+            style={{ background: color }}
+          />
+          1
+        </span>
+      </li>
+    );
   return (
     <li className="flex items-center gap-2">
       <span
@@ -59,9 +75,22 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
   const simplified = view.trajectoryDataset !== "original";
   const comparing = analysis === "join";
   const picked = analysis === "join" && view.joinTrajectory !== "all";
+  const scored =
+    (analysis === "knn" && view.knnQuery === "all") ||
+    (analysis === "range" &&
+      view.queryRangeWeek === null &&
+      activeRangeQuery === null) ||
+    (analysis === "join" && !picked);
+  const of = simplified ? ` of ${datasetLabel(view.trajectoryDataset)}` : "";
 
   return (
     <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border bg-background/85 px-3 py-2 text-xs text-foreground shadow-float backdrop-blur-sm">
+      {scored && !simplified && (
+        <p className="mb-1.5 max-w-56 text-warning">
+          Original scores 1 everywhere. Pick a method in the table to colour by
+          its score.
+        </p>
+      )}
       <ul className="flex flex-col gap-1">
         {showRoutes &&
           analysis !== "knn" &&
@@ -76,8 +105,8 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
         {analysis === "knn" && view.knnQuery === "all" && (
           <Item
             color={SCORE_GRADIENT}
-            swatch="dot"
-            label="Query · Recall@k, 0 → 1"
+            swatch="ramp"
+            label={`Query · Recall@k${of}`}
           />
         )}
         {analysis === "knn" && view.knnQuery !== "all" && (
@@ -103,8 +132,8 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
           ) : (
             <Item
               color={SCORE_GRADIENT}
-              swatch="dot"
-              label="Query · F1, 0 → 1"
+              swatch="ramp"
+              label={`Query · F1${of}`}
             />
           ))}
         {analysis === "range" && activeRangeQuery !== null && (
@@ -136,11 +165,13 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
           )}
         {analysis === "join" && !picked && (
           <>
-            <Item
-              color={SCORE_GRADIENT}
-              swatch="dot"
-              label="Trajectory · F1, 0 → 1"
-            />
+            {simplified && (
+              <Item
+                color={SCORE_GRADIENT}
+                swatch="ramp"
+                label={`Trajectory · F1${of}`}
+              />
+            )}
             <Item
               color={KNN_LOST_COLOR}
               swatch="dot"
@@ -174,6 +205,16 @@ export function MapLegend({ hasSelection }: { hasSelection: boolean }) {
                 />
               </>
             )}
+          </>
+        )}
+        {hasSelection && simplified && (
+          <>
+            <Item color={TRACK_COLOR} swatch="dot" label="Kept points" />
+            <Item
+              color={LOST_DASH(ORIGINAL_ROUTE_COLOR)}
+              swatch="line"
+              label="Original route"
+            />
           </>
         )}
         {view.raw && <Item color={RAW_COLOR} swatch="line" label="Raw GPS" />}

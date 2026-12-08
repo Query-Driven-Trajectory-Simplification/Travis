@@ -1,47 +1,56 @@
 import type { DatasetParts, TrajectoryDataset, View } from "./dataset";
 import { getJoinOverview } from "./join";
 import { getKnnOverview } from "./knn";
-import type { MetricKey, ScorecardRow } from "./metrics";
+import { normalise, type QueryKey, type ScorecardRow } from "./metrics";
 import { getRangeOverview } from "./range";
-import { getTimings } from "./timing";
+import type { TestScores } from "./test-scores";
+import { splitDataset } from "./dataset";
 
 export async function getScorecard(
   view: View,
   datasets: TrajectoryDataset[],
   stale: TrajectoryDataset[],
+  test: TestScores,
 ): Promise<ScorecardRow[]> {
-  const all = {
-    ...view,
-    queryKnn: true,
-    queryRange: true,
-    queryJoin: true,
-  };
-  const [knn, range, join, timings] = await Promise.all([
-    getKnnOverview(all, datasets, stale),
-    getRangeOverview(all, datasets, stale),
-    getJoinOverview(all, datasets, stale),
-    getTimings(),
-  ]);
   const rows = new Map<TrajectoryDataset, ScorecardRow>();
+  for (const dataset of datasets) {
+    const parts = splitDataset(dataset);
+    const scores = test.normalised.get(dataset);
+    if (!parts || !scores || stale.includes(dataset)) continue;
+    rows.set(dataset, {
+      dataset,
+      ...parts,
+      scores: { ...scores },
+      exported: true,
+    });
+  }
+
+  const outside = datasets.filter(
+    (dataset) => !rows.has(dataset) && !stale.includes(dataset),
+  );
+  if (outside.length === 0) return [...rows.values()];
+  const all = { ...view, queryKnn: true, queryRange: true, queryJoin: true };
+  const [knn, range, join] = await Promise.all([
+    getKnnOverview(all, outside),
+    getRangeOverview(all, outside),
+    getJoinOverview(all, outside),
+  ]);
   const add = (
-    key: MetricKey,
-    scores: (DatasetParts & {
-      dataset: TrajectoryDataset;
-      value: number;
-      stale?: boolean;
-    })[],
+    key: QueryKey,
+    scores: (DatasetParts & { dataset: TrajectoryDataset; value: number })[],
   ) => {
-    for (const { dataset, method, rate, alpha, value, stale } of scores) {
-      if (stale) continue;
+    const floor = test.floors[key];
+    if (floor === undefined) return;
+    for (const { dataset, method, rate, alpha, value } of scores) {
       const row = rows.get(dataset) ?? {
         dataset,
         method,
         rate,
         alpha,
-        values: {},
-        seconds: timings.get(dataset) ?? null,
+        scores: {},
+        exported: false,
       };
-      row.values[key] = value;
+      row.scores[key] = normalise(value, floor);
       rows.set(dataset, row);
     }
   };

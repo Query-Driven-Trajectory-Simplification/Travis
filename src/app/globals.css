@@ -90,13 +90,14 @@ body {
   --series-3: #00a888;
   --series-4: #d28e05;
   --series-5: #e24d8b;
-  --series-6: #0aac23;
+  --series-6: #a1a1aa;
   --series-7: #9887ef;
-  --series-8: #eb6263;
+  --series-8: #f4f4f5;
   --map-hover: #ffffff;
   --map-start: #ffffff;
   --map-end: #71717a;
   --map-track: #e4e4e7;
+  --map-original-route: #c4b5fd;
   --map-raw: #f59e0b;
   --map-query-range: #fb923c;
   --map-range-hit: #38bdf8;
@@ -108,10 +109,6 @@ body {
   --map-knn-neighbour: #2dd4bf;
   --map-focus-casing: #09090b;
   --map-lost: #e4e4e7;
-  --map-heatmap-1: #3b0764;
-  --map-heatmap-2: #a21caf;
-  --map-heatmap-3: #f43f5e;
-  --map-heatmap-4: #fde047;
   --map-endpoint-ring: #ffffff;
   --map-raw-other: #a78bfa;
   --sidebar: oklch(0.205 0 0);

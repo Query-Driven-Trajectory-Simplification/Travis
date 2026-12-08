@@ -293,45 +293,55 @@ export function StageChart({ steps }: { steps: TeacherStep[] }) {
   );
 }
 
-const BAR_HEIGHT = 150;
-const BAR_MARGIN = { top: 10, right: 8, bottom: 30, left: 44 };
-const BIN_LOW = -4;
-const BIN_SIZE = 0.5;
-const BIN_COUNT = 16;
-
-const factorLabel = (power: number) => {
-  if (power === 0) return "1×";
-  const factor = 2 ** Math.abs(power);
-  return power > 0 ? `${factor}×` : `1/${factor}×`;
-};
+const BAR_HEIGHT = 170;
+const BAR_MARGIN = { top: 10, right: 8, bottom: 44, left: 58 };
+const BAR_TARGET = 30;
 
 export function AllocationChart({
-  bins,
+  counts,
+  equal,
 }: {
-  bins: TeacherData["allocation"]["bins"];
+  counts: TeacherData["allocation"]["counts"];
+  equal: number;
 }) {
   const [ref, width] = useWidth();
-  const counts = Array.from({ length: BIN_COUNT }, (_, index) => {
-    const lo = BIN_LOW + index * BIN_SIZE;
-    return {
-      lo,
-      count: bins.find((bin) => Math.abs(bin.lo - lo) < 1e-9)?.count ?? 0,
-    };
-  });
-  const { hover, setHover, handlers } = useHover(counts.length);
+  const low = Math.min(equal, ...counts.map((entry) => entry.points));
+  const high = Math.max(equal, ...counts.map((entry) => entry.points));
+  const size = Math.max(1, Math.ceil((high - low + 1) / BAR_TARGET));
+  const bins = Array.from(
+    { length: Math.floor((high - low) / size) + 1 },
+    (_, index) => {
+      const from = low + index * size;
+      const to = from + size - 1;
+      return {
+        from,
+        to,
+        count: counts
+          .filter((entry) => entry.points >= from && entry.points <= to)
+          .reduce((sum, entry) => sum + entry.count, 0),
+      };
+    },
+  );
+  const { hover, setHover, handlers } = useHover(bins.length);
   const plotWidth = Math.max(0, width - BAR_MARGIN.left - BAR_MARGIN.right);
   const plotHeight = BAR_HEIGHT - BAR_MARGIN.top - BAR_MARGIN.bottom;
-  const slot = plotWidth / BIN_COUNT;
+  const slot = plotWidth / bins.length;
   const x = (index: number) => BAR_MARGIN.left + (index + 0.5) * slot;
+  const xOf = (points: number) =>
+    BAR_MARGIN.left + ((points - low + 0.5) / size) * slot;
   const { hi, ticks } = niceTicks(
     0,
-    Math.max(1, ...counts.map((bin) => bin.count)),
+    Math.max(1, ...bins.map((bin) => bin.count)),
     3,
   );
   const y = (value: number) =>
     BAR_MARGIN.top + ((hi - value) / hi) * plotHeight;
-  const hovered = hover === null ? null : counts[hover];
-  const equalX = BAR_MARGIN.left + ((0 - BIN_LOW) / BIN_SIZE) * slot;
+  const hovered = hover === null ? null : bins[hover];
+  const xTicks = niceTicks(low, high, 5).ticks.filter(
+    (tick) => tick >= low && tick <= high,
+  );
+  const range = (bin: (typeof bins)[number]) =>
+    bin.from === bin.to ? `${bin.from}` : `${bin.from}–${bin.to}`;
 
   return (
     <div ref={ref} className="relative">
@@ -341,10 +351,8 @@ export function AllocationChart({
           height={BAR_HEIGHT}
           data-chart
           role="img"
-          aria-label="How many trajectories ended with each multiple of their equal-split budget; use the arrow keys to read each bar."
-          onMouseMove={(event) =>
-            setHover(nearestIndex(event, counts.length, x))
-          }
+          aria-label={`How many trajectories kept each number of points; the equal split is ${equal} points each. Use the arrow keys to read each bar.`}
+          onMouseMove={(event) => setHover(nearestIndex(event, bins.length, x))}
           {...handlers}
           className={FOCUS_RING}
         >
@@ -368,9 +376,9 @@ export function AllocationChart({
               </text>
             </g>
           ))}
-          {counts.map((bin, index) => (
+          {bins.map((bin, index) => (
             <rect
-              key={bin.lo}
+              key={bin.from}
               x={BAR_MARGIN.left + index * slot + 1}
               y={y(bin.count)}
               width={Math.max(0, slot - 2)}
@@ -381,26 +389,46 @@ export function AllocationChart({
             />
           ))}
           <line
-            x1={equalX}
-            x2={equalX}
+            x1={xOf(equal)}
+            x2={xOf(equal)}
             y1={BAR_MARGIN.top}
             y2={BAR_MARGIN.top + plotHeight}
             stroke="var(--foreground)"
             strokeDasharray="3 3"
           />
-          {[-4, -2, 0, 2, 4].map((power) => (
+          <text
+            x={xOf(equal) + 4}
+            y={BAR_MARGIN.top + 8}
+            className="fill-foreground text-[11px]"
+          >
+            equal split · {equal}
+          </text>
+          {xTicks.map((tick) => (
             <text
-              key={power}
-              x={BAR_MARGIN.left + ((power - BIN_LOW) / BIN_SIZE) * slot}
+              key={tick}
+              x={xOf(tick)}
               y={BAR_HEIGHT - BAR_MARGIN.bottom + 16}
-              textAnchor={
-                power === -4 ? "start" : power === 4 ? "end" : "middle"
-              }
+              textAnchor="middle"
               className={AXIS_TEXT}
             >
-              {factorLabel(power)}
+              {tick}
             </text>
           ))}
+          <text
+            transform={`translate(10 ${BAR_MARGIN.top + plotHeight / 2}) rotate(-90)`}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px]"
+          >
+            Trajectories
+          </text>
+          <text
+            x={BAR_MARGIN.left + plotWidth / 2}
+            y={BAR_HEIGHT - 2}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px]"
+          >
+            Points kept per trajectory
+          </text>
         </svg>
       )}
       {hovered && hover !== null && (
@@ -409,12 +437,7 @@ export function AllocationChart({
             {formatNumber(hovered.count)} trajectories
           </div>
           <div className="text-muted-foreground tabular-nums">
-            {hover === 0 ? "up to " : ""}
-            {formatNumber(2 ** (hovered.lo + (hover === 0 ? BIN_SIZE : 0)), 2)}
-            {hover === 0
-              ? ""
-              : `–${formatNumber(2 ** (hovered.lo + BIN_SIZE), 2)}`}
-            {hover === BIN_COUNT - 1 ? " and more" : ""}× the equal split
+            kept {range(hovered)} points each
           </div>
         </ChartTip>
       )}
@@ -423,66 +446,57 @@ export function AllocationChart({
 }
 
 export function RecipeBars({ recipes }: { recipes: TeacherData["recipes"] }) {
-  const rows = [
-    { key: "choice" as const, label: "Recipe choice" },
-    { key: "loop" as const, label: "After the loop" },
-  ];
+  const shown = RECIPES.flatMap((recipe) => {
+    const row = recipes.find((entry) => entry.recipe === recipe.key);
+    return row && (row.choice > 0 || row.loop > 0) ? [{ recipe, row }] : [];
+  });
   return (
-    <div className="flex flex-col gap-2">
-      {rows.map((row) => {
-        const total = recipes.reduce((sum, recipe) => sum + recipe[row.key], 0);
-        if (total === 0) return null;
-        return (
-          <div key={row.key} className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">{row.label}</span>
-            <div
-              role="img"
-              aria-label={`${row.label}: ${recipes
-                .filter((recipe) => recipe[row.key] > 0)
-                .map(
-                  (recipe) =>
-                    `${recipeOf(recipe.recipe)?.label ?? recipe.recipe} ${formatNumber(recipe[row.key])}`,
-                )
-                .join(", ")}`}
-              className="flex h-3 overflow-hidden rounded-full bg-muted"
-            >
-              {recipes.map((recipe) =>
-                recipe[row.key] === 0 ? null : (
-                  <span
-                    key={recipe.recipe}
-                    className="h-full border-r border-card last:border-r-0"
-                    style={{
-                      width: `${(recipe[row.key] / total) * 100}%`,
-                      background: recipeOf(recipe.recipe)?.color,
-                    }}
-                  />
-                ),
-              )}
-            </div>
-          </div>
-        );
-      })}
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-        {RECIPES.filter((recipe) =>
-          recipes.some((row) => row.recipe === recipe.key),
-        ).map((recipe) => {
-          const row = recipes.find((entry) => entry.recipe === recipe.key)!;
+    <table className="w-full text-xs tabular-nums">
+      <caption className="sr-only">
+        Trajectories using each recipe after Recipe choice and after the loop
+      </caption>
+      <thead className="text-muted-foreground">
+        <tr>
+          <th scope="col" className="py-1 text-left font-normal">
+            Recipe
+          </th>
+          <th scope="col" className="py-1 text-right font-normal">
+            Recipe choice
+          </th>
+          <th scope="col" className="py-1 text-right font-normal">
+            After the loop
+          </th>
+          <th scope="col" className="py-1 pl-2 text-right font-normal">
+            Change
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {shown.map(({ recipe, row }) => {
+          const change = row.loop - row.choice;
           return (
-            <li key={recipe.key} className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="size-2 rounded-full"
-                style={{ background: recipe.color }}
-              />
-              {recipe.label}
-              <span className="text-muted-foreground tabular-nums">
-                {formatNumber(row.choice)} → {formatNumber(row.loop)}
-              </span>
-            </li>
+            <tr key={recipe.key} className="border-t">
+              <th scope="row" className="py-1 text-left font-normal">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full"
+                    style={{ background: recipe.color }}
+                  />
+                  {recipe.label}
+                </span>
+              </th>
+              <td className="py-1 text-right">{formatNumber(row.choice)}</td>
+              <td className="py-1 text-right">{formatNumber(row.loop)}</td>
+              <td className="py-1 pl-2 text-right text-muted-foreground">
+                {change > 0 ? "+" : change < 0 ? "−" : ""}
+                {formatNumber(Math.abs(change))}
+              </td>
+            </tr>
           );
         })}
-      </ul>
-    </div>
+      </tbody>
+    </table>
   );
 }
 
@@ -547,10 +561,13 @@ export function ValueCurve({
           },
         ]),
   ]
-    .filter(
-      (marker) => marker.budget >= minBudget && marker.budget <= maxBudget,
-    )
+    .map((marker) => ({
+      ...marker,
+      actual: marker.budget,
+      budget: Math.min(Math.max(marker.budget, minBudget), maxBudget),
+    }))
     .sort((a, b) => a.budget - b.budget);
+  const clipped = markers.filter((marker) => marker.actual !== marker.budget);
   const hovered = hover === null ? null : points[hover];
   const before = hover === null || hover === 0 ? null : points[hover - 1];
   const dots = points.length <= 80;
@@ -751,13 +768,22 @@ export function ValueCurve({
           </svg>
           RDP alone
         </li>
+        {clipped.length > 0 && (
+          <li className="text-warning">
+            The curve stops at {formatNumber(maxBudget)} points;{" "}
+            {clipped
+              .map((marker) => `${marker.label} ${formatNumber(marker.actual)}`)
+              .join(", ")}{" "}
+            {clipped.length === 1 ? "is" : "are"} drawn at its edge.
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
 function staggered(
-  markers: { label: string; budget: number }[],
+  markers: { label: string; budget: number; actual: number }[],
   index: number,
   xOf: (budget: number) => number,
 ): boolean {
@@ -779,11 +805,18 @@ function staggered(
 }
 
 function markerLabel(
-  markers: { label: string; budget: number }[],
+  markers: { label: string; budget: number; actual: number }[],
   index: number,
 ) {
   const marker = markers[index];
   const same = markers.filter((other) => other.budget === marker.budget);
   if (same[0] !== marker) return "";
-  return `${same.map((other) => other.label).join(" = ")} ${formatNumber(marker.budget)}`;
+  if (same.every((other) => other.actual === other.budget))
+    return `${same.map((other) => other.label).join(" = ")} ${formatNumber(marker.budget)}`;
+  return same
+    .map(
+      (other) =>
+        `${other.label} ${formatNumber(other.actual)}${other.actual > other.budget ? " →" : other.actual < other.budget ? " ←" : ""}`,
+    )
+    .join(", ");
 }

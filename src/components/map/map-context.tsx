@@ -16,6 +16,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useSearchParams } from "next/navigation";
+import { useView } from "@/components/view/view-context";
 
 type MapContextValue = {
   mapRef: RefObject<Map | null>;
@@ -37,7 +39,21 @@ export function MapProvider({ children }: { children: ReactNode }) {
   const mapRef = useRef<Map | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState<string[]>([]);
-  const [activeRangeQuery, setActiveRangeQuery] = useState<number | null>(null);
+  const initialRangeQuery = useSearchParams().get("qrq");
+  const [activeRangeQuery, setRangeQueryState] = useState<number | null>(
+    initialRangeQuery !== null && /^\d+$/.test(initialRangeQuery)
+      ? Number(initialRangeQuery)
+      : null,
+  );
+  const { view } = useView();
+  if (!view.queryRange && activeRangeQuery !== null) setRangeQueryState(null);
+  const setActiveRangeQuery = useCallback((query: number | null) => {
+    setRangeQueryState(query);
+    const url = new URL(window.location.href);
+    if (query === null) url.searchParams.delete("qrq");
+    else url.searchParams.set("qrq", String(query));
+    window.history.replaceState(null, "", url);
+  }, []);
   const [hoveredKnn, setHoveredKnn] = useState<number | null>(null);
 
   const track = useCallback(
@@ -105,7 +121,15 @@ export function MapProvider({ children }: { children: ReactNode }) {
       hoveredKnn,
       setHoveredKnn,
     }),
-    [loaded, loading, track, loadSource, activeRangeQuery, hoveredKnn],
+    [
+      loaded,
+      loading,
+      track,
+      loadSource,
+      activeRangeQuery,
+      setActiveRangeQuery,
+      hoveredKnn,
+    ],
   );
   return <MapContext.Provider value={value}>{children}</MapContext.Provider>;
 }

@@ -19,13 +19,8 @@ export const MAP_ZOOM = 10;
 export const MAP_BUTTON =
   "flex items-center gap-1.5 rounded-lg border bg-background/85 px-2.5 py-1.5 text-xs text-foreground shadow-float backdrop-blur-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50";
 export const TRACK_COLOR = "var(--map-track)";
+export const ORIGINAL_ROUTE_COLOR = "var(--map-original-route)";
 export const RAW_COLOR = "var(--map-raw)";
-export const HEATMAP_COLORS = [
-  "var(--map-heatmap-1)",
-  "var(--map-heatmap-2)",
-  "var(--map-heatmap-3)",
-  "var(--map-heatmap-4)",
-];
 export const QUERY_RANGE_COLOR = "var(--map-query-range)";
 export const RANGE_HIT_COLOR = "var(--map-range-hit)";
 // The score scale, shared by every tab: how much of Original a simplification

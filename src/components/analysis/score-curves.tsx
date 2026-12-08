@@ -12,7 +12,12 @@ import {
   methodLabel,
   splitDataset,
 } from "@/lib/dataset";
-import { METRICS, type MetricKey, type ScorecardRow } from "@/lib/metrics";
+import {
+  NORMALISED_ABOUT,
+  NOT_EXPORTED,
+  SCORES,
+  type ScorecardRow,
+} from "@/lib/metrics";
 import { cn, formatScore } from "@/lib/utils";
 
 const FAMILY_COLORS: Record<string, string> = {
@@ -33,7 +38,8 @@ const swatch = (entry: Pick<Series, "color" | "dashed">) =>
     ? `linear-gradient(90deg, ${entry.color} 4px, transparent 4px) 0 0 / 6px 100% repeat-x`
     : entry.color;
 
-const HEIGHT = 220;
+const HEIGHT = 180;
+const TALL = 260;
 const MARGIN = { top: 18, right: 10, bottom: 34, left: 30 };
 
 type Series = {
@@ -43,12 +49,15 @@ type Series = {
   color: string;
   dashed: boolean;
   points: Partial<
-    Record<string, { dataset: string; values: ScorecardRow["values"] }>
+    Record<string, { dataset: string; scores: ScorecardRow["scores"] }>
   >;
 };
 
 const mean = (rows: ScorecardRow[]) => {
-  const values = rows.flatMap((row) => Object.values(row.values));
+  const byJ4 = rows.every((row) => row.scores.J4 !== undefined);
+  const values = rows.flatMap((row) =>
+    byJ4 ? [row.scores.J4!] : Object.values(row.scores),
+  );
   return values.length === 0
     ? -Infinity
     : values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -88,7 +97,7 @@ function buildSeries(rows: ScorecardRow[], current: string): Series[] {
         points: Object.fromEntries(
           chosen.map((row) => [
             row.rate,
-            { dataset: row.dataset, values: row.values },
+            { dataset: row.dataset, scores: row.scores },
           ]),
         ),
       },
@@ -119,27 +128,31 @@ function Panel({
   series,
   rates,
   current,
+  shown,
   focused,
   side,
+  height = HEIGHT,
 }: {
-  metric: (typeof METRICS)[number];
+  metric: (typeof SCORES)[number];
   series: Series[];
   rates: string[];
   current: string;
+  shown: string;
   focused: string | null;
   side: "left" | "right" | "auto";
+  height?: number;
 }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const plotWidth = Math.max(0, width - MARGIN.left - MARGIN.right);
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const x = (index: number) =>
     MARGIN.left +
     (rates.length < 2
       ? plotWidth / 2
       : (index / (rates.length - 1)) * plotWidth);
   const valueOf = (entry: Series, rate: string) =>
-    entry.points[rate]?.values[metric.key as MetricKey];
+    entry.points[rate]?.scores[metric.key];
   const { lo, hi, ticks } = yScale(
     series.flatMap((entry) =>
       rates.flatMap((rate) => valueOf(entry, rate) ?? []),
@@ -162,11 +175,13 @@ function Panel({
   return (
     <figure data-export className="flex min-w-0 flex-col gap-1">
       <figcaption className="flex items-center gap-1 text-xs">
-        <span className="font-medium">{metric.label}</span>
+        <span className={cn("font-medium", metric.key === "J4" && "text-sm")}>
+          {metric.label}
+        </span>
         <span className="text-muted-foreground">{metric.metric}</span>
         <SaveSvg
           name={`travis-${metric.key}-by-budget-share`}
-          title={`${metric.label} ${metric.metric} by budget share s, raw scores`}
+          title={`${metric.label} ${metric.metric} by budget share s, normalised`}
           legend={series.map((entry) => ({
             label: entry.label,
             color: entry.color,
@@ -179,7 +194,7 @@ function Panel({
           <svg
             data-chart
             width={width}
-            height={HEIGHT}
+            height={height}
             role="img"
             aria-label={`${metric.label} ${metric.metric} for each method by budget share; use the arrow keys to read the values. Y-axis from ${tickLabel(lo)} to ${tickLabel(hi)}. The table below has the same numbers.`}
             onMouseMove={(event) => {
@@ -238,20 +253,36 @@ function Panel({
                 </text>
               </g>
             ))}
+            {rates.includes(shown) && (
+              <rect
+                x={x(rates.indexOf(shown)) - 12}
+                y={MARGIN.top}
+                width={24}
+                height={plotHeight}
+                rx={3}
+                fill="var(--muted)"
+                opacity={0.6}
+              />
+            )}
             {rates.map((rate, index) => (
               <text
                 key={rate}
                 x={x(index)}
-                y={HEIGHT - MARGIN.bottom + 16}
+                y={height - MARGIN.bottom + 16}
                 textAnchor="middle"
-                className="fill-muted-foreground text-[11px] tabular-nums"
+                className={cn(
+                  "text-[11px] tabular-nums",
+                  rate === shown
+                    ? "fill-foreground font-semibold"
+                    : "fill-muted-foreground",
+                )}
               >
                 {rate}%
               </text>
             ))}
             <text
               x={MARGIN.left + plotWidth / 2}
-              y={HEIGHT - 2}
+              y={height - 2}
               textAnchor="middle"
               className="fill-muted-foreground text-[11px]"
             >
@@ -342,7 +373,8 @@ function Panel({
                   stroke="var(--card)"
                   strokeWidth={4}
                   strokeLinejoin="round"
-                  className="fill-foreground text-[11px] font-medium"
+                  fill={entry.color}
+                  className="text-[11px] font-semibold"
                 >
                   {entry.label}
                 </text>
@@ -381,77 +413,6 @@ function Panel({
   );
 }
 
-function BestTable({ rows, rates }: { rows: ScorecardRow[]; rates: string[] }) {
-  const best = (rate: string, key: MetricKey) =>
-    rows
-      .filter((row) => row.rate === rate && row.values[key] !== undefined)
-      .reduce<ScorecardRow | null>(
-        (top, row) =>
-          top === null || row.values[key]! > top.values[key]! ? row : top,
-        null,
-      );
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-xs font-medium">
-        Best per budget share{" "}
-        <span className="font-normal text-muted-foreground">
-          every method and variant, not only the lines above
-        </span>
-      </h3>
-      <table className="w-full text-xs tabular-nums">
-        <caption className="sr-only">
-          The best method per query type at each budget share
-        </caption>
-        <thead className="text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-1 pr-2 text-left font-normal">
-              s
-            </th>
-            {METRICS.map((metric) => (
-              <th
-                key={metric.key}
-                scope="col"
-                className="px-1 py-1 text-left font-normal"
-              >
-                {metric.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rates.map((rate) => (
-            <tr key={rate} className="border-t">
-              <th scope="row" className="py-1 pr-2 text-left font-normal">
-                {rate}%
-              </th>
-              {METRICS.map(({ key }) => {
-                const row = best(rate, key);
-                return (
-                  <td key={key} className="px-1 py-1 align-top">
-                    {row === null ? (
-                      "–"
-                    ) : (
-                      <>
-                        <span className="font-medium">
-                          {formatScore(row.values[key]!)}
-                        </span>{" "}
-                        <span className="text-muted-foreground">
-                          {methodLabel(row.method)}
-                          {row.alpha !== "1" && ` ${alphaLabel(row.alpha)}`}
-                        </span>
-                      </>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
   const { view, retention } = useView();
   const [focused, setFocused] = useState<string | null>(null);
@@ -460,6 +421,9 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
     (a, b) => Number(a) - Number(b),
   );
   if (series.length === 0 || rates.length === 0) return null;
+  const wanted =
+    splitDataset(view.trajectoryDataset)?.rate ?? view.preferredRate ?? "1";
+  const shown = rates.includes(wanted) ? wanted : rates[0];
   const kept = rates
     .map((rate) => {
       const share = keptAtRate(retention, rate);
@@ -470,25 +434,11 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
   return (
     <div className="@container flex flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
-        <span className="font-medium text-foreground">Raw scores</span>
+        <span className="font-medium text-foreground">Normalised scores</span>
         <InfoTip label="About these charts">
-          Not normalised yet: the paper scales each score so 0 is endpoints
-          only, which needs endpoint scores the backend doesn&apos;t export.
-          Each panel&apos;s y-axis is zoomed to its data. Each family shows its
-          best variant and α, or the one you picked.
+          {NORMALISED_ABOUT} Y-axes are zoomed; shaded: s = {shown}%. Points
+          kept: {kept.join(" · ")}. {NOT_EXPORTED}
         </InfoTip>
-        <span>y-axis zoomed per panel ·</span>
-        {kept.length > 0 && (
-          <span>
-            Points kept:{" "}
-            {kept.map((item, index) => (
-              <span key={item} className="whitespace-nowrap">
-                {index > 0 && " · "}
-                {item}
-              </span>
-            ))}
-          </span>
-        )}
       </p>
       <ul className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
         {series.map((entry) => (
@@ -515,26 +465,87 @@ export function ScoreCurves({ rows }: { rows: ScorecardRow[] }) {
           </li>
         ))}
       </ul>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-6 @lg:grid-cols-3">
-        {METRICS.map((metric, index) => (
+      <Panel
+        metric={SCORES[0]}
+        series={series}
+        rates={rates}
+        current={view.trajectoryDataset}
+        shown={shown}
+        focused={focused}
+        side="auto"
+        height={TALL}
+      />
+      <div className="grid grid-cols-1 gap-x-4 gap-y-6 @lg:grid-cols-2 @4xl:grid-cols-4">
+        {SCORES.slice(1).map((metric, index) => (
           <Panel
             key={metric.key}
             metric={metric}
             series={series}
             rates={rates}
             current={view.trajectoryDataset}
+            shown={shown}
             focused={focused}
-            side={
-              index === 0
-                ? "right"
-                : index === METRICS.length - 1
-                  ? "left"
-                  : "auto"
-            }
+            side={index % 2 === 0 ? "right" : "left"}
           />
         ))}
       </div>
-      <BestTable rows={rows} rates={rates} />
+    </div>
+  );
+}
+
+export function MetricCurve({
+  metric,
+  rows,
+  shown,
+}: {
+  metric: (typeof SCORES)[number];
+  rows: ScorecardRow[];
+  shown: string;
+}) {
+  const { view } = useView();
+  const [focused, setFocused] = useState<string | null>(null);
+  const series = buildSeries(rows, view.trajectoryDataset);
+  const rates = [...new Set(rows.map(({ rate }) => rate))].sort(
+    (a, b) => Number(a) - Number(b),
+  );
+  if (series.length === 0 || rates.length < 2) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Panel
+        metric={metric}
+        series={series}
+        rates={rates}
+        current={view.trajectoryDataset}
+        shown={shown}
+        focused={focused}
+        side="auto"
+        height={TALL}
+      />
+      <ul className="flex flex-wrap gap-x-1 gap-y-1 text-xs">
+        {series.map((entry) => (
+          <li key={entry.key}>
+            <button
+              type="button"
+              onMouseEnter={() => setFocused(entry.key)}
+              onMouseLeave={() => setFocused(null)}
+              onFocus={() => setFocused(entry.key)}
+              onBlur={() => setFocused(null)}
+              aria-label={`Highlight ${entry.label}`}
+              className={cn(
+                "flex items-center gap-1.5 rounded px-1.5 py-0.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                focused === entry.key && "bg-muted",
+              )}
+            >
+              <span
+                aria-hidden
+                className="h-0.5 w-3.5 rounded-full"
+                style={{ background: swatch(entry) }}
+              />
+              {entry.label}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

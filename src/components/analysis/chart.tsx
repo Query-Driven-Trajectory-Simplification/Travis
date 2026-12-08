@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { InfoTip } from "@/components/tip";
 
 export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -245,5 +246,30 @@ export function SaveSvg({
     >
       <Download className="size-3.5" aria-hidden />
     </button>
+  );
+}
+
+export function Heading({
+  title,
+  about,
+  note,
+  save,
+}: {
+  title: string;
+  about: string;
+  note?: string;
+  save?: { name: string; title: string; legend?: LegendEntry[] };
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <h3 className="flex flex-wrap items-center gap-x-1 text-xs font-medium">
+        {title}
+        {note && (
+          <span className="font-normal text-muted-foreground">{note}</span>
+        )}
+        <InfoTip label={`About ${title.toLowerCase()}`}>{about}</InfoTip>
+      </h3>
+      {save && <SaveSvg {...save} />}
+    </div>
   );
 }

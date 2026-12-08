@@ -49,7 +49,7 @@ export function JoinCard({
   return (
     <AnalysisSection
       title="Join"
-      exploreLabel="Trajectories"
+      exploreLabel="Queries"
       focus={view.joinTrajectory === "all" ? null : view.joinTrajectory}
       compare={
         overview &&
@@ -57,7 +57,6 @@ export function JoinCard({
           <ScoreTable
             metric="join"
             scores={overview.scores}
-            format={(value) => formatScore(value)}
             current={view.trajectoryDataset}
             pick={(dataset) => change({ trajectoryDataset: dataset })}
           />
@@ -73,25 +72,26 @@ export function JoinCard({
                 <Metric
                   label="Pairs · Original"
                   value={formatNumber(overview.pairsOriginal)}
-                  note="within the join distance"
+                  note="held-out query and partner within the join distance"
                 />
                 {overview.pairsDataset !== null && overview.current ? (
                   <>
                     <Metric
                       label={`Pairs · ${label}`}
                       value={formatNumber(overview.pairsDataset)}
+                      note="same held-out queries, on the simplified database"
                     />
                     <Metric
-                      label={`F1 · ${label}`}
+                      label={`Raw F1 · ${label}`}
                       value={formatScore(overview.current.f1)}
-                      note={`precision ${formatScore(overview.current.precision)} · recall ${formatScore(overview.current.recall)}`}
+                      note={`over ${formatNumber(overview.current.queries)} held-out queries · precision ${formatScore(overview.current.precision)} · recall ${formatScore(overview.current.recall)}`}
                     />
                   </>
                 ) : (
                   <Metric
-                    label="Trajectories"
+                    label="Queries"
                     value={formatNumber(join.rows.length)}
-                    note="with at least one partner"
+                    note="held-out trajectories with at least one partner"
                   />
                 )}
               </div>

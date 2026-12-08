@@ -73,25 +73,24 @@ The backend writes only Parquet files, and the frontend reads them with DuckDB
 at request time. Rerun the backend and refresh the frontend to see new
 results; no copying is needed.
 
-| File                                                | Contents                                                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `trajectories_<dataset>.parquet`                    | The simplified trajectories (`trajectory_id`, `t`, `lat`, `lon`)                          |
-| `knn_original.parquet`, `knn_<dataset>.parquet`     | Neighbours per query (`query_trajectory_id`, `rank`, `neighbor_trajectory_id`)            |
-| `range_queries.parquet`                             | The range query boxes (`query_index`, `t_min`, `t_max`, corner `lon` and `lat` lists)     |
-| `range_original.parquet`, `range_<dataset>.parquet` | Matches per range query (`query_index`, `trajectory_id`)                                  |
-| `join_original.parquet`, `join_<dataset>.parquet`   | Trajectory pairs within the join distance (`first_trajectory_id`, `second_trajectory_id`) |
-| `timing_<dataset>.parquet`                          | Seconds per stage it took to make the dataset (`stage`, `seconds`), shown as Time         |
+| File                                                | Contents                                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `trajectories_<dataset>.parquet`                    | The simplified trajectories (`trajectory_id`, `t`, `lat`, `lon`)                                             |
+| `knn_original.parquet`, `knn_<dataset>.parquet`     | Neighbours per query (`query_trajectory_id`, `rank`, `neighbor_trajectory_id`)                               |
+| `range_queries.parquet`                             | The range query boxes (`query_index`, `t_min`, `t_max`, corner `lon` and `lat` lists)                        |
+| `range_original.parquet`, `range_<dataset>.parquet` | Matches per range query (`query_index`, `trajectory_id`)                                                     |
+| `join_original.parquet`, `join_<dataset>.parquet`   | Trajectory pairs within the join distance (`first_trajectory_id`, `second_trajectory_id`)                    |
+| `timing_<dataset>.parquet`                          | Seconds per stage it took to make the dataset (`stage`, `seconds`), shown as Time                            |
+| `scores_<dataset>.parquet`                          | Test scores (`metric`, `value`, `floor`, `normalized`): the normalised scores and J4 methods are compared on |
 
 `<dataset>` is `<method>_<rate>pct`, with `_a<alpha>` for allocation exponents
 other than 1. Teacher arms (`BUDGET_*`) are grouped under Teacher and
 `STUDENT` under Student; turn them on in the backend's `teacher.json` and
-`student.json`. The backend's clustering files are ignored. The frontend compares each dataset's answers with `_original`
+`student.json`. The frontend compares each dataset's answers with `_original`
 and shows per-query and aggregate scores. Pick a method and rate under Data to
 show those simplified trajectories on the map. The methods and rates come from
 the `trajectories_<dataset>.parquet` files in `BACKEND_DATA_DIR`, so new
 backend results show up without changing the frontend.
-The current range and heatmap files are still computed on the original
-trajectories; the UI labels that distinction explicitly.
 
 ### Teacher and Student
 
@@ -123,8 +122,9 @@ is trained on half of the pipeline's database, so its scores are marked as not
 held out.
 
 Teacher's panes are Steps and Trajectories, Student's Stages and
-Trajectories; both take the budget share from the data bar. Overview lists the
-best method and variant per budget share and query type under its curves.
+Trajectories; both take the budget share from the data bar. Overview shows
+J4 and the four normalised scores by budget share, then every method at one
+share.
 Recipe, knot move, trade, where-at and selector are explained where they are
 used. Value curves are drawn as a multiple of RDP at the equal split.
 Times are wall-clock on the whole database: teacher arms leave out building
@@ -134,21 +134,29 @@ Each chart's download button saves it as an SVG with its title and legend.
 
 ### Scores
 
-Scores follow the paper's quality measures and are raw, not normalised:
+Methods are compared on normalised scores: (value − floor) / (1 − floor), where
+the floor keeps only each trajectory's endpoints, so 0 is endpoints only and 1
+is Original. J4, the headline, is the mean of normalised kNN, Range, Where-at
+and Join (Join averaged over its distance thresholds). They come from
+`scores_<dataset>.parquet`:
 
 - kNN: Recall@k, averaged over the queries.
 - Range: F1 between the trajectories each box finds on Original and on the
   dataset, averaged over the queries.
-- Join: F1 between each trajectory's join partners on Original and on the
-  dataset, averaged over the trajectories.
+- Where-at: how close the simplified trajectory is at sampled times.
+- Join: F1 between each held-out query trajectory's partners on Original and
+  on the dataset, averaged over the queries.
 
-Normalised scores and J4 need the endpoints-only scores and where-at results,
-which the backend doesn't export yet. The Teacher tab's terms are normalised:
-the backend computes them on the teacher's own training queries. The rate `s` is the budget share of
-interior points; the share of all points kept is shown next to it.
+Methods made outside the backend (MLSimp, RL4) have no scores file: their kNN,
+Range and Join are computed from their answer files and normalised with the
+same floor, and they have no Where-at or J4. Single queries and trajectories
+in the kNN, Range and Join tabs keep raw scores. A dataset whose kNN queries
+differ from Original's was answered on other queries and is left out.
 
-The heatmap generator writes `heatmap.geojson.gz` to the backend repository's
-`output/geojson` directory; the frontend decompresses it automatically.
+The Teacher tab's training terms are normalised the same way on the teacher's
+own training queries. The rate `s` is the budget share of interior points; the
+share of all points kept is shown next to it.
+
 `original.parquet` remains local to the frontend because the vector tiles are
 built from it. Server-side trajectory reads can instead use
 `BACKEND_ORIGINAL_PARQUET`, for example:

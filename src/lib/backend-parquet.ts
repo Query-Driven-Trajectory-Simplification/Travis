@@ -222,3 +222,38 @@ export async function backendResponse(
     ? rangeAnswersJson(match[2])
     : trajectoriesGeojson(match[2]);
 }
+
+export async function listStaleDatasets(
+  datasets: TrajectoryDataset[],
+): Promise<TrajectoryDataset[]> {
+  const original = resultFile("knn", "original");
+  const files = (
+    await Promise.all(
+      datasets.map(async (dataset) => {
+        const file = resultFile("knn", dataset);
+        return (await versionOf([file])) === null ? [] : [{ dataset, file }];
+      }),
+    )
+  ).flat();
+  if (files.length === 0) return [];
+  const paths = [original, ...files.map(({ file }) => file)];
+  const result = await cachedRead("stale", paths, async () => {
+    const rows = (await query(
+      `WITH truth AS (SELECT DISTINCT query_trajectory_id AS id FROM read_parquet($1)),
+         found AS (
+           SELECT DISTINCT filename, query_trajectory_id AS id
+           FROM read_parquet([${files.map((_, i) => `$${i + 2}`).join(", ")}], filename = true)
+         )
+       SELECT filename FROM found
+       GROUP BY filename
+       HAVING count(*) <> (SELECT count(*) FROM truth)
+         OR count(*) FILTER (WHERE id NOT IN (SELECT id FROM truth)) > 0`,
+      paths,
+    )) as [string][];
+    const stale = new Set(rows.map(([file]) => path.resolve(file)));
+    return files
+      .filter(({ file }) => stale.has(path.resolve(file)))
+      .map(({ dataset }) => dataset);
+  });
+  return result?.value ?? [];
+}

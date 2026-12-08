@@ -21,6 +21,7 @@ export default function MapView({
   view,
   selected,
   selectedTracks,
+  selectedOriginal,
   rawEnds,
   rawPieces,
   knn,
@@ -30,6 +31,7 @@ export default function MapView({
   view: View;
   selected: TrajectoryRow | null;
   selectedTracks: SelectedTracks | null;
+  selectedOriginal: SelectedTracks | null;
   rawEnds: number[][] | null;
   rawPieces: RawPiece[] | null;
   knn: Knn | null;
@@ -50,7 +52,15 @@ export default function MapView({
     selected?.id ?? null,
     trajectoryWeekIds,
   );
-  useSelectedTrack(mapRef, loaded, selected, selectedTracks, view, rawEnds);
+  useSelectedTrack(
+    mapRef,
+    loaded,
+    selected,
+    selectedTracks,
+    selectedOriginal,
+    view,
+    rawEnds,
+  );
   useRawPieces(mapRef, loaded, rawPieces, selected?.id ?? null);
   useBasemap(mapRef, loaded, view.basemap);
   useQueries(mapRef, loaded, view, knn);

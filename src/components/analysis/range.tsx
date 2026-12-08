@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExpressionSpecification, LngLatBoundsLike } from "maplibre-gl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import {
   NONE,
@@ -60,6 +60,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   const {
     mapRef,
     loaded,
+    track,
     activeRangeQuery: activeQuery,
     setActiveRangeQuery: setActiveQuery,
   } = useMapContext();
@@ -82,7 +83,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
 
   useEffect(() => {
     let current = true;
-    fetchRange(view.trajectoryDataset)
+    track("range queries", fetchRange(view.trajectoryDataset))
       .then((range) => {
         if (!current) return;
         setRangeData(range);
@@ -93,7 +94,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
     return () => {
       current = false;
     };
-  }, [view.trajectoryDataset]);
+  }, [view.trajectoryDataset, track]);
 
   // The picked query's matches: kept (found on both), lost (Original only)
   // and extra (the simplified dataset only). On Original everything is kept.
@@ -209,14 +210,13 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   useEffect(() => {
     const map = mapRef.current;
     return () => {
-      setActiveQuery(null);
       if (map?.getLayer("query-range-active"))
         map.setFilter("query-range-active", NONE);
       for (const layer of [RANGE_HITS, RANGE_HITS_FILTERED, RANGE_LOST])
         if (map?.getLayer(layer))
           map.setLayoutProperty(layer, "visibility", "none");
     };
-  }, [mapRef, setActiveQuery]);
+  }, [mapRef]);
 
   const allFeatures = useMemo(
     () => rangeData?.data.features ?? [],
@@ -243,6 +243,23 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         duration: 600,
       });
   };
+
+  const fittedRef = useRef(false);
+  useEffect(() => {
+    if (fittedRef.current || !loaded || activeQuery === null) return;
+    const target = allFeatures.filter(
+      ({ properties }) => properties?.query === activeQuery,
+    );
+    if (target.length === 0) return;
+    fittedRef.current = true;
+    const bounds = boundsOf(target);
+    if (bounds)
+      mapRef.current?.fitBounds(bounds as LngLatBoundsLike, {
+        padding: 60,
+        maxZoom: 15,
+        duration: 0,
+      });
+  }, [loaded, activeQuery, allFeatures, mapRef]);
 
   const showQuery = (query: number) => {
     if (query === activeQuery) {
@@ -336,9 +353,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         failed ? (
           staleDatasets.includes(view.trajectoryDataset) ? (
             <Notice tone="stale">
-              {label} is from an older backend run, so its range results
-              don&apos;t line up with Original&apos;s queries. Run the backend
-              again to compare it.
+              {label} was answered on other queries than Original, so its range
+              results don&apos;t line up. Run the backend again to compare it.
             </Notice>
           ) : (
             <Notice tone="error">
@@ -356,7 +372,6 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
           <ScoreTable
             metric="range"
             scores={overview.scores}
-            format={(value) => formatScore(value)}
             current={view.trajectoryDataset}
             pick={(dataset) => change({ trajectoryDataset: dataset })}
           />
@@ -408,7 +423,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
                   />
                 ) : (
                   <Metric
-                    label={`F1 · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
+                    label={`Raw F1 · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
                     value={formatScore(f1)}
                     note={`${formatNumber(totalKept)} matches kept${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
                   />

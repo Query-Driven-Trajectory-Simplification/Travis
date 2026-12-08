@@ -6,7 +6,7 @@ const TERMS = {
   whereAt:
     "how close the simplified trajectory is to the original at a given time",
   selector:
-    "the student adds points one at a time by shape · weight + where-at · weight + range · weight",
+    "the student adds points one at a time, by a weighted sum of shape, where-at and range gains: shape and range weights are learned per trajectory, where-at is fixed at 1",
 } as const;
 
 const LABELS: Record<keyof typeof TERMS, string> = {
@@ -17,15 +17,5 @@ const LABELS: Record<keyof typeof TERMS, string> = {
   selector: "Selector",
 };
 
-export function Glossary({ terms }: { terms: (keyof typeof TERMS)[] }) {
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-      {terms.map((term) => (
-        <div key={term} className="contents">
-          <dt className="font-medium text-foreground">{LABELS[term]}</dt>
-          <dd>{TERMS[term]}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+export const glossaryText = (terms: (keyof typeof TERMS)[]) =>
+  terms.map((term) => `${LABELS[term]}: ${TERMS[term]}.`).join(" ");

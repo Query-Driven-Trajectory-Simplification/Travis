@@ -165,13 +165,13 @@ function SortHead({
       aria-sort={
         active ? (state.dir === "asc" ? "ascending" : "descending") : "none"
       }
-      className={cn("h-9 px-3", align === "right" && "text-right")}
+      className={cn("h-8 px-3", align === "right" && "text-right")}
     >
       <Link
         href={hrefFor({ ...state, sort: column, dir: nextDir, page: 1 })}
         scroll={false}
         className={cn(
-          "group inline-flex items-center gap-1 text-xs font-medium tracking-wide uppercase transition-colors hover:text-foreground",
+          "group inline-flex items-center gap-1 text-xs font-normal transition-colors hover:text-foreground",
           active ? "text-foreground" : "text-muted-foreground",
           align === "right" && "flex-row-reverse",
         )}
@@ -288,7 +288,7 @@ function SummaryRow({
           "border-b-2 border-b-primary/40 shadow-[inset_3px_0_0_var(--primary)]",
       )}
     >
-      <TableCell className="px-3 font-medium">
+      <TableCell className="px-3 py-1 font-medium">
         <Link
           href={hrefFor({ ...state, sel: pinned ? null : row.id })}
           scroll={false}
@@ -305,15 +305,15 @@ function SummaryRow({
           </span>
         )}
       </TableCell>
-      <TableCell className="px-3 text-right tabular-nums">
+      <TableCell className="px-3 py-1 text-right tabular-nums">
         {formatNumber(row.points)}
       </TableCell>
       {context.showKept && (
-        <TableCell className="px-3 text-right tabular-nums">
+        <TableCell className="px-3 py-1 text-right tabular-nums">
           <KeptCell share={share} average={context.averageKept} />
         </TableCell>
       )}
-      <TableCell className="px-3 text-right tabular-nums">
+      <TableCell className="px-3 py-1 text-right tabular-nums">
         {formatDuration(row.seconds)}
       </TableCell>
     </TableRow>
@@ -368,7 +368,7 @@ export function TrajTable({
       </div>
 
       <div className="overflow-hidden rounded-lg border">
-        <Table>
+        <Table className="text-xs tabular-nums">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
               <SortHead label="ID" column="id" state={state} />

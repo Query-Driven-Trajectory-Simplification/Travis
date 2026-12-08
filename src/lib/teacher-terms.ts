@@ -37,3 +37,5 @@ export function stageLabel(stage: string) {
 }
 
 export const STUDENT_COLOR = "var(--series-8)";
+
+export const CLOSE = 0.25;

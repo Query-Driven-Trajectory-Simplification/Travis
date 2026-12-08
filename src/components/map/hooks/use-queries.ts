@@ -9,7 +9,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { datasetLabel, type View } from "@/lib/dataset";
 import { formatNumber, formatScore } from "@/lib/utils";
 import type { Knn } from "@/lib/knn";
-import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
+import { fetchRange } from "@/lib/queries";
 import {
   knnOpacity,
   NONE,
@@ -18,7 +18,7 @@ import {
   RANGE_KEPT_COLOR,
   RANGE_LOST_COLOR,
 } from "@/components/map/constants";
-import { heatmapColor, RANGE_POINTS } from "@/components/map/layers";
+import { RANGE_POINTS } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
 import { useSetView } from "@/components/view/use-selection";
 import { useSelect } from "@/components/view/view-context";
@@ -56,8 +56,6 @@ export function useQueries(
   knn: Knn | null,
 ) {
   const {
-    queryHeatmap,
-    queryHeatmapWeek,
     queryRange,
     queryRangeWeek,
     trajectoryDataset,
@@ -68,8 +66,7 @@ export function useQueries(
     trajectoryDisplay === "routes" || trajectoryDisplay === "both";
   const showPoints =
     trajectoryDisplay === "points" || trajectoryDisplay === "both";
-  const heatmapUrl = useRef<string | null>(null);
-  const { track, loadSource, setActiveRangeQuery, hoveredKnn, setHoveredKnn } =
+  const { track, setActiveRangeQuery, hoveredKnn, setHoveredKnn } =
     useMapContext();
   const select = useSelect();
   const fittedKnn = useRef<number | null>(null);
@@ -82,36 +79,6 @@ export function useQueries(
   useEffect(() => {
     knnRef.current = knn;
   }, [knn]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loaded) return;
-    map.setLayoutProperty(
-      "query-heatmap-fill",
-      "visibility",
-      visibility(queryHeatmap),
-    );
-    if (!queryHeatmap) return;
-    const url = heatmapCellsUrl(queryHeatmapWeek);
-    if (heatmapUrl.current !== url) {
-      heatmapUrl.current = url;
-      loadSource("heatmap", "query-heatmap", url);
-    }
-    let current = true;
-    fetchHeatmap()
-      .then(({ ranges }) => {
-        if (!current) return;
-        map.setPaintProperty(
-          "query-heatmap-fill",
-          "fill-color",
-          heatmapColor(ranges.get(queryHeatmapWeek) ?? { min: 1, max: 1 }),
-        );
-      })
-      .catch((error) => console.error("Couldn't load the heatmap", error));
-    return () => {
-      current = false;
-    };
-  }, [mapRef, loaded, queryHeatmap, queryHeatmapWeek, loadSource]);
 
   useEffect(() => {
     const map = mapRef.current;

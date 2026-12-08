@@ -82,18 +82,27 @@ export function Metric({
   label,
   value,
   note,
+  tone,
 }: {
   label: string;
   value: string;
-  note?: string;
+  note?: string | string[];
+  tone?: "warning";
 }) {
   return (
     <div className="min-w-0">
       <div className="text-xs text-pretty text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
-      {note && (
-        <div className="text-xs text-pretty text-muted-foreground tabular-nums">
-          {note}
+      {note && note.length > 0 && (
+        <div
+          className={cn(
+            "text-xs text-pretty tabular-nums",
+            tone === "warning" ? "text-warning" : "text-muted-foreground",
+          )}
+        >
+          {Array.isArray(note)
+            ? note.map((line) => <div key={line}>{line}</div>)
+            : note}
         </div>
       )}
     </div>

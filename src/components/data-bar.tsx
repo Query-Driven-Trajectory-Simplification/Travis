@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Notice } from "@/components/section";
-import { InfoTip } from "@/components/tip";
+import { InfoTip, Tip } from "@/components/tip";
 import { Segmented } from "@/components/ui/segmented";
 import { useView } from "@/components/view/view-context";
 import {
@@ -248,7 +248,18 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
               <span className="font-medium text-foreground">
                 {formatNumber(shown.trajectories)}
               </span>{" "}
-              trajectories ·{" "}
+              {shown.trajectories < shown.originalTrajectories ? (
+                <Tip
+                  content={`The backend simplifies only its database split; the other ${formatNumber(shown.originalTrajectories - shown.trajectories)} of Original's ${formatNumber(shown.originalTrajectories)} trajectories are the held-out query pool.`}
+                >
+                  <span className="underline decoration-dotted underline-offset-2">
+                    database trajectories
+                  </span>
+                </Tip>
+              ) : (
+                "trajectories"
+              )}{" "}
+              ·{" "}
               <span className="font-medium text-foreground">
                 {formatNumber(shown.points)}
               </span>{" "}
@@ -272,10 +283,9 @@ export function DataBar({ stats }: { stats: VersionStats[] }) {
 
       {stale && (
         <Notice tone="stale" className="basis-full">
-          {datasetLabel(view.trajectoryDataset)} is from an older backend run:
-          its trajectory IDs may not match Original, so points kept and the kNN,
-          range and join scores leave it out. Run the backend again to compare
-          it.
+          {datasetLabel(view.trajectoryDataset)} was answered on other kNN
+          queries than Original, so its trajectory IDs may not match: points
+          kept and the scores leave it out. Run the backend again to compare it.
         </Notice>
       )}
       {methods.length === 0 && (

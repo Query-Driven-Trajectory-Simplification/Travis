@@ -34,7 +34,7 @@ export type DatasetScore = DatasetParts & {
   dataset: TrajectoryDataset;
   value: number;
   title?: string;
-  // From an older backend run, so it can't be compared with Original
+  // Answered on other queries than Original, so it can't be compared
   stale?: boolean;
 };
 
@@ -120,7 +120,7 @@ export const NOT_HELD_OUT =
 export const methodDescription = (method: string) =>
   VARIANTS[method]?.description ??
   (method === "STUDENT"
-    ? `Learned from the teacher: budgets and point choice from trajectory features only, no queries. ${NOT_HELD_OUT}`
+    ? "Learned from the teacher: budgets and point choice from trajectory features only, no queries. Held out: two students, one trained on each half of the database; each trajectory is simplified by the one that never saw it, and the two halves are scored together here."
     : undefined);
 
 export const variantOf = (method: string): Variant | undefined =>
@@ -171,8 +171,6 @@ export function datasetLabel(dataset: TrajectoryDataset) {
 export type View = {
   raw: boolean;
   basemap: boolean;
-  queryHeatmap: boolean;
-  queryHeatmapWeek: number | null;
   queryRange: boolean;
   queryRangeWeek: number | null;
   queryKnn: boolean;
@@ -190,7 +188,7 @@ export type View = {
 };
 
 export type Analysis =
-  "overview" | "knn" | "range" | "join" | "heatmap" | "teacher" | "student";
+  "overview" | "knn" | "range" | "join" | "teacher" | "student";
 
 export const activeAnalysis = (view: View): Analysis =>
   view.queryKnn
@@ -199,28 +197,21 @@ export const activeAnalysis = (view: View): Analysis =>
       ? "range"
       : view.queryJoin
         ? "join"
-        : view.queryHeatmap
-          ? "heatmap"
-          : view.queryTeacher
-            ? "teacher"
-            : view.queryStudent
-              ? "student"
-              : "overview";
+        : view.queryTeacher
+          ? "teacher"
+          : view.queryStudent
+            ? "student"
+            : "overview";
 
 // Tabs without a query of their own share the selected trajectory, and their
 // "Show all" clears it
 export const showAllClearsSelection = (analysis: Analysis) =>
-  analysis === "overview" ||
-  analysis === "heatmap" ||
-  analysis === "teacher" ||
-  analysis === "student";
+  analysis === "overview" || analysis === "teacher" || analysis === "student";
 
 export const trajectoryWeek = (view: View): number | null => {
   if (!view.trajectoryWeekOnly) return null;
   const analysis = activeAnalysis(view);
-  if (analysis === "range") return view.queryRangeWeek;
-  if (analysis === "heatmap") return view.queryHeatmapWeek;
-  return null;
+  return analysis === "range" ? view.queryRangeWeek : null;
 };
 
 export function pickedTrajectory(view: View): number | null {
@@ -243,10 +234,30 @@ export const analysisPatch = (
   queryKnn: analysis === "knn",
   queryRange: analysis === "range",
   queryJoin: analysis === "join",
-  queryHeatmap: analysis === "heatmap",
   queryTeacher: analysis === "teacher",
   queryStudent: analysis === "student",
 });
+
+export const TEACHER_ARMS = [
+  "BUDGET_LOOP_REFINE",
+  "BUDGET_LOOP",
+  "BUDGET_CHOICE",
+  "BUDGET_RDP",
+];
+
+export const methodDataset = (
+  analysis: Analysis,
+  rate: string,
+  datasets: TrajectoryDataset[],
+) =>
+  (analysis === "teacher"
+    ? TEACHER_ARMS
+    : analysis === "student"
+      ? ["STUDENT"]
+      : []
+  )
+    .map((method) => joinDataset({ method, rate, alpha: DEFAULT_ALPHA }))
+    .find((dataset) => datasets.includes(dataset)) ?? null;
 
 export const datasetPatch = (dataset: TrajectoryDataset): Partial<View> => ({
   trajectoryDataset: dataset,
@@ -268,8 +279,6 @@ export function parseView(
   params: {
     raw?: string;
     bg?: string;
-    qh?: string;
-    qhw?: string;
     qr?: string;
     qrw?: string;
     qk?: string;
@@ -278,8 +287,6 @@ export function parseView(
     qjt?: string;
     qt?: string;
     qs?: string;
-    qc?: string;
-    qcc?: string;
     td?: string;
     dp?: string;
     tw?: string;
@@ -291,8 +298,6 @@ export function parseView(
   return {
     raw: params.raw === "1",
     basemap: params.bg !== "0",
-    queryHeatmap: params.qh === "1",
-    queryHeatmapWeek: parseIndex(params.qhw),
     queryRange: params.qr === "1",
     queryRangeWeek: parseIndex(params.qrw),
     queryKnn: params.qk === "1",
@@ -328,8 +333,6 @@ export function setViewParams(
   {
     raw,
     basemap,
-    queryHeatmap,
-    queryHeatmapWeek,
     queryRange,
     queryRangeWeek,
     queryKnn,
@@ -349,12 +352,11 @@ export function setViewParams(
   else params.delete("raw");
   if (!basemap) params.set("bg", "0");
   else params.delete("bg");
-  if (queryHeatmap) params.set("qh", "1");
-  else params.delete("qh");
-  if (queryHeatmapWeek !== null) params.set("qhw", String(queryHeatmapWeek));
-  else params.delete("qhw");
   if (queryRange) params.set("qr", "1");
-  else params.delete("qr");
+  else {
+    params.delete("qr");
+    params.delete("qrq");
+  }
   if (queryRangeWeek !== null) params.set("qrw", String(queryRangeWeek));
   else params.delete("qrw");
   if (queryKnn) params.set("qk", "1");
@@ -380,6 +382,6 @@ export function setViewParams(
   else params.delete("qt");
   if (queryStudent) params.set("qs", "1");
   else params.delete("qs");
-  for (const old of ["v", "knd", "rd", "ps", "pt", "qc", "qcc"])
+  for (const old of ["v", "knd", "rd", "ps", "pt", "qc", "qcc", "qh", "qhw"])
     params.delete(old);
 }

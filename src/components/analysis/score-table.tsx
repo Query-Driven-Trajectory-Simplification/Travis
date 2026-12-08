@@ -8,35 +8,56 @@ import {
   DEFAULT_ALPHA,
   methodLabel,
   methodDescription,
+  splitDataset,
   type DatasetScore,
 } from "@/lib/dataset";
 import { InfoTip, Tip } from "@/components/tip";
+import {
+  bestOf,
+  HeldOutTag,
+  ScoreLegend,
+  scoreMark,
+} from "@/components/analysis/scorecard";
+import { MetricCurve } from "@/components/analysis/score-curves";
 import { Notice } from "@/components/section";
 import { useView } from "@/components/view/view-context";
-import { METRICS, type MetricKey } from "@/lib/metrics";
-import { cn } from "@/lib/utils";
+import {
+  NORMALISED_ABOUT,
+  normalise,
+  SCORES,
+  type QueryKey,
+} from "@/lib/metrics";
+import { cn, formatScore } from "@/lib/utils";
 
-// Methods down (alphas grouped under each), budget shares across; the best
-// score for each rate is green.
-// Click a score to switch to that dataset. Datasets from an older backend
-// run are left out, since their numbers can't be compared.
 export function ScoreTable({
   metric: key,
   scores: allScores,
-  format,
   current,
   pick,
 }: {
-  metric: MetricKey;
+  metric: QueryKey;
   scores: DatasetScore[];
-  format: (value: number) => string;
   current: string;
   pick: (dataset: string) => void;
 }) {
-  const { retention } = useView();
-  const metric = METRICS.find((entry) => entry.key === key)!;
-  // Datasets from an older backend run can't be compared, so they're left out
-  const scores = allScores.filter(({ stale }) => !stale);
+  const { view, retention, floors, outside } = useView();
+  const metric = SCORES.find((entry) => entry.key === key)!;
+  const floor = floors[key];
+  if (floor === undefined)
+    return (
+      <Notice tone="empty">
+        No endpoints-only floor yet, so {metric.label} can&apos;t be normalised.
+        Run the backend with export_results to write
+        scores_&lt;dataset&gt;.parquet.
+      </Notice>
+    );
+  const scores = allScores
+    .filter(({ stale }) => !stale)
+    .map((score) => ({
+      ...score,
+      value: normalise(score.value, floor),
+      title: `Raw ${metric.metric} ${formatScore(score.value)}${score.title ? ` · ${score.title}` : ""}`,
+    }));
   const staleMethods = [
     ...new Set(
       allScores.filter(({ stale }) => stale).map(({ method }) => method),
@@ -65,120 +86,143 @@ export function ScoreTable({
   const best = new Map(
     rates.map((rate) => [
       rate,
-      Math.max(
-        ...scores.filter((s) => s.rate === rate).map(({ value }) => value),
-      ),
+      bestOf(scores.filter((s) => s.rate === rate).map(({ value }) => value)),
     ]),
   );
+  const outsideMethods = new Set(
+    scores
+      .filter(({ dataset }) => outside.includes(dataset))
+      .map(({ method }) => method),
+  );
+
+  const wanted = splitDataset(current)?.rate ?? view.preferredRate ?? "1";
+  const shown = rates.includes(wanted) ? wanted : (rates[0] ?? "");
+  const curveRows = scores.map((score) => ({
+    dataset: score.dataset,
+    method: score.method,
+    rate: score.rate,
+    alpha: score.alpha,
+    scores: { [key]: score.value },
+    exported: !outside.includes(score.dataset),
+  }));
 
   return (
-    <div className="flex max-w-2xl flex-col gap-2">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="flex items-center gap-1 font-medium">
-          {metric.metric}
-          <span className="font-normal text-muted-foreground">· raw</span>
-          <InfoTip label={`About ${metric.metric}`}>
-            {metric.about} From 0 to 1, higher is better. Raw, not normalised
-            against keeping only endpoints as in the paper.
-          </InfoTip>
-        </span>
-        <span className="text-muted-foreground">
-          <span className="font-semibold text-success">Green</span> · best per
-          rate · pick a score to view it
-        </span>
-      </div>
-      <table className="w-full text-xs tabular-nums">
-        <caption className="sr-only">
-          {metric.label} {metric.metric} by method and budget share s
-        </caption>
-        <thead>
-          <tr className="text-muted-foreground">
-            <th
-              scope="col"
-              className="py-1 pr-2 text-left align-bottom font-normal"
-            >
-              Method
-            </th>
-            {rates.map((rate) => (
-              <th
-                key={rate}
-                scope="col"
-                className="px-1 py-1 text-right font-normal"
-              >
-                <span className="block text-foreground">s = {rate}%</span>
-                {keptAtRate(retention, rate) !== null && (
-                  <span className="block text-[11px]">
-                    {keptLabel(keptAtRate(retention, rate)!)} kept
-                  </span>
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ method, alpha }) => (
-            <tr key={`${method}|${alpha}`} className="hover:bg-muted/40">
-              <th
-                scope="row"
-                className="py-0.5 pr-2 text-left font-normal whitespace-nowrap"
-              >
-                <Tip content={methodDescription(method)} side="left">
-                  <span>
-                    {methodLabel(method)}
-                    {allocated.has(method) && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        {alphaLabel(alpha)}
+    <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 @4xl:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <span className="flex items-center gap-1 font-medium">
+              {metric.metric}
+              <span className="font-normal text-muted-foreground">
+                · normalised
+              </span>
+              <InfoTip label={`About ${metric.metric}`}>
+                {metric.about} {NORMALISED_ABOUT} The endpoints-only raw score
+                is {formatScore(floor)}; hover a score for its raw value.
+              </InfoTip>
+            </span>
+            <ScoreLegend action="pick a score to view it" />
+          </div>
+          <table className="w-full text-xs tabular-nums">
+            <caption className="sr-only">
+              {metric.label} {metric.metric} by method and budget share s
+            </caption>
+            <thead>
+              <tr className="text-muted-foreground">
+                <th
+                  scope="col"
+                  className="py-1 pr-2 text-left align-bottom font-normal"
+                >
+                  Method
+                </th>
+                {rates.map((rate) => (
+                  <th
+                    key={rate}
+                    scope="col"
+                    className="px-1 py-1 text-right font-normal"
+                  >
+                    <span className="block text-foreground">s = {rate}%</span>
+                    {keptAtRate(retention, rate) !== null && (
+                      <span className="block text-[11px]">
+                        {keptLabel(keptAtRate(retention, rate)!)} kept
                       </span>
                     )}
-                    {method === "STUDENT" && (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · not held out
-                      </span>
-                    )}
-                  </span>
-                </Tip>
-              </th>
-              {rates.map((rate) => {
-                const score = scores.find(
-                  (s) =>
-                    s.method === method && s.rate === rate && s.alpha === alpha,
-                );
-                if (!score) return <td key={rate} />;
-                const active = score.dataset === current;
-                const isBest = score.value === best.get(rate);
-                return (
-                  <td key={rate} className="px-0.5 py-0.5 text-right">
-                    <Tip content={score.title}>
-                      <button
-                        type="button"
-                        onClick={() => pick(score.dataset)}
-                        aria-pressed={active}
-                        aria-label={`${methodLabel(method)}${allocated.has(method) ? ` ${alphaLabel(alpha)}` : ""} at s = ${rate}%: ${format(score.value)}${isBest ? ", best" : ""}`}
-                        className={cn(
-                          "w-full rounded px-1.5 py-1 text-right transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-                          isBest && "font-semibold text-success",
-                          active &&
-                            "bg-muted font-semibold ring-1 ring-foreground/60 ring-inset",
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ method, alpha }) => (
+                <tr key={`${method}|${alpha}`} className="hover:bg-muted/40">
+                  <th
+                    scope="row"
+                    className="py-0.5 pr-2 text-left font-normal whitespace-nowrap"
+                  >
+                    <Tip content={methodDescription(method)} side="left">
+                      <span>
+                        {methodLabel(method)}
+                        {method === "STUDENT" && <HeldOutTag />}
+                        {allocated.has(method) && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            {alphaLabel(alpha)}
+                          </span>
                         )}
-                      >
-                        {format(score.value)}
-                      </button>
+                        {outsideMethods.has(method) && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · outside
+                          </span>
+                        )}
+                      </span>
                     </Tip>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {staleMethods.length > 0 && (
-        <Notice tone="stale">
-          Left out: {staleMethods.map(methodLabel).join(", ")}. From an older
-          backend run, so they can&apos;t be compared with Original.
-        </Notice>
-      )}
+                  </th>
+                  {rates.map((rate) => {
+                    const score = scores.find(
+                      (s) =>
+                        s.method === method &&
+                        s.rate === rate &&
+                        s.alpha === alpha,
+                    );
+                    if (!score) return <td key={rate} />;
+                    const active = score.dataset === current;
+                    const mark = scoreMark(score.value, best.get(rate));
+                    const isBest = score.value === best.get(rate);
+                    return (
+                      <td key={rate} className="px-0.5 py-0.5 text-right">
+                        <Tip content={score.title}>
+                          <button
+                            type="button"
+                            onClick={() => pick(score.dataset)}
+                            style={mark.style}
+                            aria-pressed={active}
+                            aria-label={`${methodLabel(method)}${allocated.has(method) ? ` ${alphaLabel(alpha)}` : ""} at s = ${rate}%: ${formatScore(score.value)}${isBest ? ", best" : ""}`}
+                            className={cn(
+                              "w-full rounded px-1.5 py-1 text-right transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                              mark.className,
+                              active &&
+                                "bg-muted font-semibold ring-1 ring-foreground/60 ring-inset",
+                            )}
+                          >
+                            {formatScore(score.value)}
+                          </button>
+                        </Tip>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {staleMethods.length > 0 && (
+            <Notice tone="stale">
+              Left out: {staleMethods.map(methodLabel).join(", ")}. Answered on
+              other queries than Original, so they can&apos;t be compared.
+            </Notice>
+          )}
+        </div>
+        <MetricCurve metric={metric} rows={curveRows} shown={shown} />
+      </div>
     </div>
   );
 }
