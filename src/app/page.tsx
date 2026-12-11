@@ -7,7 +7,7 @@ import { MapControls } from "@/components/map/map-controls";
 import { SelectionBadge } from "@/components/map/selection-badge";
 import { PendingBadge, PendingDim } from "@/components/pending";
 import { TrajTable } from "@/components/datatable/trajtable";
-import { Sidebar } from "@/components/ui/sidebar";
+import { Sidebar } from "@/components/sidebar/sidebar";
 import {
   activeAnalysis,
   methodFamily,
