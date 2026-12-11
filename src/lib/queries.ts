@@ -1,12 +1,11 @@
 const QUERIES = "/api/backend-data";
 export const WEEK = 7 * 24 * 60 * 60;
-// Weeks start on Monday 00:00 UTC, like the backend's heatmap weeks
+// Weeks start on Monday 00:00 UTC
 // (1970-01-01 was a Thursday, so Mondays are 4 days off the epoch)
 const MONDAY = 4 * 24 * 60 * 60;
 
 export type QueryWeek = { start: number; end: number };
 
-export type CellRange = { min: number; max: number };
 export type RangeData = {
   data: GeoJSON.FeatureCollection;
   weeks: QueryWeek[];
@@ -52,25 +51,6 @@ async function fetchJson<T>(file: string): Promise<T> {
   return response.json();
 }
 
-// Cells without a week are the all-time totals; the rest have the start of
-// their week. `ranges` has the fewest and most trajectories in a cell per
-// week (null = all time).
-export const heatmapCellsUrl = (week: number | null) =>
-  `${QUERIES}/heatmap-cells-${week ?? "all"}.json`;
-
-export const fetchHeatmap = cached(async () => {
-  const { ranges: rows } = await fetchJson<{
-    ranges: [number | null, number, number][];
-  }>("heatmap-summary.json");
-  const ranges = new Map<number | null, CellRange>(
-    rows.map(([week, min, max]) => [week, { min, max }]),
-  );
-  const weeks = toWeeks(
-    [...ranges.keys()].filter((week): week is number => week !== null),
-  );
-  return { ranges, weeks };
-});
-
 // The query boxes and Original's matches, fetched once for every dataset
 const fetchRangeQueries = cached(() =>
   fetchJson<GeoJSON.FeatureCollection>("range.geojson"),
@@ -104,8 +84,8 @@ export const fetchRange = cachedByKey(async (dataset) => {
         originalIds: originalIds[index],
         original: original.size,
         selected: ids.length,
-        // Share of Original's matches still found, 1 when Original found none
-        kept: original.size === 0 ? 1 : hits / original.size,
+        hits,
+        f1: rangeF1(hits, original.size, ids.length),
         week: weekOf(feature.properties?.t_min as number),
       },
     };
@@ -117,6 +97,9 @@ export const fetchRange = cachedByKey(async (dataset) => {
   const weeks = toWeeks(features.map((f) => f.properties.week));
   return { data, weeks } satisfies RangeData;
 });
+
+const rangeF1 = (hits: number, expected: number, found: number) =>
+  expected + found === 0 ? 1 : (2 * hits) / (expected + found);
 
 export const formatDay = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);

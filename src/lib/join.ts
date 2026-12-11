@@ -25,7 +25,7 @@ const round = (value: number, digits: number) => {
 };
 
 const adjacencyCache = new WeakMap<[number, number][], Adjacency>();
-export function adjacency(pairs: [number, number][]): Adjacency {
+function adjacency(pairs: [number, number][]): Adjacency {
   let partners = adjacencyCache.get(pairs);
   if (!partners) {
     partners = new Map();
@@ -44,6 +44,7 @@ export function adjacency(pairs: [number, number][]): Adjacency {
 }
 
 type JoinScores = {
+  queries: number;
   f1: number;
   precision: number;
   recall: number;
@@ -52,7 +53,11 @@ type JoinScores = {
 
 const mean = (sum: number, count: number) => (count === 0 ? NaN : sum / count);
 
-function compare(truth: Adjacency, found: Adjacency): JoinScores {
+function compare(
+  truth: Adjacency,
+  found: Adjacency,
+  queries: Set<number>,
+): JoinScores {
   const ids = new Set([...truth.keys(), ...found.keys()]);
   const perTrajectory = new Map<number, number>();
   let f1 = 0;
@@ -67,6 +72,7 @@ function compare(truth: Adjacency, found: Adjacency): JoinScores {
     for (const partner of got) if (expected.has(partner)) hits++;
     const score = (2 * hits) / (expected.size + got.size);
     perTrajectory.set(id, score);
+    if (!queries.has(id)) continue;
     f1 += score;
     if (got.size > 0) {
       precision += hits / got.size;
@@ -78,7 +84,8 @@ function compare(truth: Adjacency, found: Adjacency): JoinScores {
     }
   }
   return {
-    f1: mean(f1, ids.size),
+    queries: queries.size,
+    f1: mean(f1, queries.size),
     precision: mean(precision, precisionCount),
     recall: mean(recall, recallCount),
     perTrajectory,
@@ -100,7 +107,8 @@ async function scoresFor(
   if (!truth || !found) return null;
   const cached = scoreCache.get(dataset);
   if (cached?.truth === truth && cached.found === found) return cached.scores;
-  const scores = compare(adjacency(truth), adjacency(found));
+  const queries = new Set([...truth, ...found].map(([first]) => first));
+  const scores = compare(adjacency(truth), adjacency(found), queries);
   scoreCache.set(dataset, { truth, found, scores });
   return scores;
 }
@@ -108,7 +116,7 @@ async function scoresFor(
 export type JoinOverview = {
   pairsOriginal: number;
   pairsDataset: number | null;
-  current: Pick<JoinScores, "f1" | "precision" | "recall"> | null;
+  current: Pick<JoinScores, "queries" | "f1" | "precision" | "recall"> | null;
   scores: DatasetScore[];
 };
 
@@ -147,6 +155,7 @@ export async function getJoinOverview(
     pairsOriginal: truth.length,
     pairsDataset: found?.length ?? null,
     current: current && {
+      queries: current.queries,
       f1: current.f1,
       precision: current.precision,
       recall: current.recall,
@@ -155,7 +164,7 @@ export async function getJoinOverview(
   };
 }
 
-export type JoinRow = { id: number; partners: number; score: number | null };
+type JoinRow = { id: number; partners: number; score: number | null };
 
 export type Join = {
   dataset: TrajectoryDataset;
@@ -185,9 +194,9 @@ export async function getJoin(
   const scores = foundPairs ? await scoresFor(dataset) : null;
   const shown = found ?? truth;
 
-  const ids = [...new Set([...truth.keys(), ...shown.keys()])].sort(
-    (a, b) => a - b,
-  );
+  const ids = [
+    ...new Set([...truthPairs, ...(foundPairs ?? [])].map(([first]) => first)),
+  ].sort((a, b) => a - b);
   const rows = ids.map((id) => ({
     id,
     partners: shown.get(id)?.size ?? 0,
@@ -256,7 +265,6 @@ export async function getJoin(
       focus: focus ? { id: choice, start: focus.start, end: focus.end } : null,
       members: partners,
       dots: [],
-      tubes: [],
       bbox: boundsOf(summaries, [choice, ...partners.map(({ id }) => id)]),
     },
   };

@@ -21,13 +21,13 @@ export function useApplyLayerSettings(
   selectedId: number | null,
   trajectoryWeekIds: number[] | null,
 ) {
-  const { raw, queryKnn, trajectoryDataset, trajectoryDisplay } = view;
+  const { raw, queryKnn, trajectoryDataset, trajectoryDisplay, hideEndpoints } =
+    view;
   const { track, loadSource, activeRangeQuery } = useMapContext();
   // A picked range query shows only its own matches, like a picked kNN query
   const onlyPicked =
     queryKnn ||
     view.queryJoin ||
-    view.queryClustering ||
     (view.queryRange && activeRangeQuery !== null);
   const trajectoryFilter = useCallback(
     (idProperty: string): FilterSpecification | null => {
@@ -118,9 +118,12 @@ export function useApplyLayerSettings(
             type: "FeatureCollection",
             features: data.features.flatMap((feature) =>
               feature.geometry.type === "LineString"
-                ? feature.geometry.coordinates.map((coordinates) => ({
+                ? feature.geometry.coordinates.map((coordinates, i, all) => ({
                     type: "Feature" as const,
-                    properties: feature.properties,
+                    properties:
+                      i === 0 || i === all.length - 1
+                        ? { ...feature.properties, endpoint: true }
+                        : feature.properties,
                     geometry: { type: "Point" as const, coordinates },
                   }))
                 : [],
@@ -136,9 +139,18 @@ export function useApplyLayerSettings(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    map.setFilter("filtered-line", trajectoryFilter("trajectory_id"));
-    map.setFilter("filtered-points", trajectoryFilter("trajectory_id"));
-  }, [mapRef, loaded, trajectoryFilter]);
+    const trajectories = trajectoryFilter("trajectory_id");
+    map.setFilter("filtered-line", trajectories);
+    const interior: FilterSpecification = ["!", ["has", "endpoint"]];
+    map.setFilter(
+      "filtered-points",
+      !hideEndpoints
+        ? trajectories
+        : trajectories === null
+          ? interior
+          : (["all", trajectories, interior] as FilterSpecification),
+    );
+  }, [mapRef, loaded, trajectoryFilter, hideEndpoints]);
 
   useEffect(() => {
     const map = mapRef.current;

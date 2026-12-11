@@ -165,13 +165,13 @@ function SortHead({
       aria-sort={
         active ? (state.dir === "asc" ? "ascending" : "descending") : "none"
       }
-      className={cn("h-9 px-3", align === "right" && "text-right")}
+      className={cn("h-8 px-3", align === "right" && "text-right")}
     >
       <Link
         href={hrefFor({ ...state, sort: column, dir: nextDir, page: 1 })}
         scroll={false}
         className={cn(
-          "group inline-flex items-center gap-1 text-xs font-medium tracking-wide uppercase transition-colors hover:text-foreground",
+          "group inline-flex items-center gap-1 text-xs font-normal transition-colors hover:text-foreground",
           active ? "text-foreground" : "text-muted-foreground",
           align === "right" && "flex-row-reverse",
         )}
@@ -288,7 +288,7 @@ function SummaryRow({
           "border-b-2 border-b-primary/40 shadow-[inset_3px_0_0_var(--primary)]",
       )}
     >
-      <TableCell className="px-3 font-medium">
+      <TableCell className="px-3 py-1 font-medium">
         <Link
           href={hrefFor({ ...state, sel: pinned ? null : row.id })}
           scroll={false}
@@ -305,15 +305,15 @@ function SummaryRow({
           </span>
         )}
       </TableCell>
-      <TableCell className="px-3 text-right tabular-nums">
+      <TableCell className="px-3 py-1 text-right tabular-nums">
         {formatNumber(row.points)}
       </TableCell>
       {context.showKept && (
-        <TableCell className="px-3 text-right tabular-nums">
+        <TableCell className="px-3 py-1 text-right tabular-nums">
           <KeptCell share={share} average={context.averageKept} />
         </TableCell>
       )}
-      <TableCell className="px-3 text-right tabular-nums">
+      <TableCell className="px-3 py-1 text-right tabular-nums">
         {formatDuration(row.seconds)}
       </TableCell>
     </TableRow>
@@ -342,17 +342,8 @@ export function TrajTable({
   const to = Math.min(page * pageSize, total);
 
   return (
-    <section className="w-full rounded-xl border bg-card p-4 text-card-foreground">
-      <header>
-        <h2 className="text-sm font-semibold">Trajectories</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {showKept && (
-            <>On average {formatShare(averageKept)} of points are kept.</>
-          )}
-        </p>
-      </header>
-
-      <div className="mt-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchForm state={state} />
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {total === 0 ? (
@@ -370,11 +361,14 @@ export function TrajTable({
             </>
           )}
           {q && <> matching &quot;{q}&quot;</>}
+          {showKept && (
+            <> · {formatShare(averageKept)} of points kept on average</>
+          )}
         </p>
       </div>
 
       <div className="overflow-hidden rounded-lg border">
-        <Table>
+        <Table className="text-xs tabular-nums">
           <TableHeader className="bg-muted/50">
             <TableRow className="hover:bg-transparent">
               <SortHead label="ID" column="id" state={state} />
@@ -411,6 +405,7 @@ export function TrajTable({
                 row={row}
                 state={state}
                 context={context}
+                pinned={row.id === sel}
               />
             ))}
             {rows.length === 0 && (
@@ -435,10 +430,10 @@ export function TrajTable({
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-1 flex justify-center">
           <Pagination state={state} totalPages={totalPages} />
         </div>
       )}
-    </section>
+    </div>
   );
 }

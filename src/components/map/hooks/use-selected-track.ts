@@ -2,7 +2,9 @@ import type { GeoJSONSource, Map } from "maplibre-gl";
 import { useEffect, useRef, type RefObject } from "react";
 import type { TrajectoryRow, View } from "@/lib/dataset";
 import type { SelectedTracks } from "@/lib/tracks";
-import { TRACK_COLOR } from "@/components/map/constants";
+import { resolveTokens, TRACK_COLOR } from "@/components/map/constants";
+
+const EMPTY = { type: "FeatureCollection" as const, features: [] };
 
 const point = (coordinates: number[], properties: Record<string, string>) => ({
   type: "Feature" as const,
@@ -15,6 +17,7 @@ export function useSelectedTrack(
   loaded: boolean,
   selected: TrajectoryRow | null,
   tracks: SelectedTracks | null,
+  original: SelectedTracks | null,
   view: View,
   rawEnds: number[][] | null,
 ) {
@@ -23,6 +26,19 @@ export function useSelectedTrack(
     const map = mapRef.current;
     if (!map || !loaded) return;
     const ends = tracks ?? [];
+    const kept = original !== null;
+    map.getSource<GeoJSONSource>("selected-original")?.setData(
+      original && original.length > 1
+        ? {
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: original.map(([lon, lat]) => [lon, lat]),
+            },
+          }
+        : EMPTY,
+    );
     map.getSource<GeoJSONSource>("selected")?.setData({
       type: "FeatureCollection",
       features: [
@@ -32,7 +48,12 @@ export function useSelectedTrack(
               point(rawEnds[1], { endpoint: "end", raw: "1" }),
             ]
           : []),
-        ...ends.map((p) => point(p, { color: TRACK_COLOR })),
+        ...ends.map((p) =>
+          point(p, {
+            color: resolveTokens(TRACK_COLOR),
+            ...(kept ? { kept: "1" } : {}),
+          }),
+        ),
         ...(ends.length > 0
           ? [
               point(ends[0], { endpoint: "start" }),
@@ -41,7 +62,7 @@ export function useSelectedTrack(
           : []),
       ],
     });
-  }, [mapRef, loaded, tracks, raw, rawEnds]);
+  }, [mapRef, loaded, tracks, original, raw, rawEnds]);
 
   const fittedIdRef = useRef<number | null>(null);
 

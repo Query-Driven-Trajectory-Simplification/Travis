@@ -9,7 +9,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { datasetLabel, type View } from "@/lib/dataset";
 import { formatNumber, formatScore } from "@/lib/utils";
 import type { Knn } from "@/lib/knn";
-import { fetchHeatmap, fetchRange, heatmapCellsUrl } from "@/lib/queries";
+import { fetchRange } from "@/lib/queries";
 import {
   knnOpacity,
   NONE,
@@ -18,7 +18,7 @@ import {
   RANGE_KEPT_COLOR,
   RANGE_LOST_COLOR,
 } from "@/components/map/constants";
-import { heatmapColor, RANGE_POINTS } from "@/components/map/layers";
+import { RANGE_POINTS } from "@/components/map/layers";
 import { useMapContext } from "@/components/map/map-context";
 import { useSetView } from "@/components/view/use-selection";
 import { useSelect } from "@/components/view/view-context";
@@ -56,8 +56,6 @@ export function useQueries(
   knn: Knn | null,
 ) {
   const {
-    queryHeatmap,
-    queryHeatmapWeek,
     queryRange,
     queryRangeWeek,
     trajectoryDataset,
@@ -68,8 +66,7 @@ export function useQueries(
     trajectoryDisplay === "routes" || trajectoryDisplay === "both";
   const showPoints =
     trajectoryDisplay === "points" || trajectoryDisplay === "both";
-  const heatmapUrl = useRef<string | null>(null);
-  const { track, loadSource, setActiveRangeQuery, hoveredKnn, setHoveredKnn } =
+  const { track, setActiveRangeQuery, hoveredKnn, setHoveredKnn } =
     useMapContext();
   const select = useSelect();
   const fittedKnn = useRef<number | null>(null);
@@ -86,47 +83,17 @@ export function useQueries(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
-    map.setLayoutProperty(
-      "query-heatmap-fill",
-      "visibility",
-      visibility(queryHeatmap),
-    );
-    if (!queryHeatmap) return;
-    const url = heatmapCellsUrl(queryHeatmapWeek);
-    if (heatmapUrl.current !== url) {
-      heatmapUrl.current = url;
-      loadSource("heatmap", "query-heatmap", url);
-    }
-    let current = true;
-    fetchHeatmap()
-      .then(({ ranges }) => {
-        if (!current) return;
-        map.setPaintProperty(
-          "query-heatmap-fill",
-          "fill-color",
-          heatmapColor(ranges.get(queryHeatmapWeek) ?? { min: 1, max: 1 }),
-        );
-      })
-      .catch((error) => console.error("Couldn't load the heatmap", error));
-    return () => {
-      current = false;
-    };
-  }, [mapRef, loaded, queryHeatmap, queryHeatmapWeek, loadSource]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loaded) return;
     map.setLayoutProperty(RANGE_ACTIVE, "visibility", visibility(queryRange));
     if (!queryRange) return;
     track("query regions", fetchRange(trajectoryDataset))
       .then(({ data }) => {
         // The id lists stay out: copying them to the map's worker is slow
         const slim = data.features.map((feature) => {
-          const { query, week, original, selected, kept } =
+          const { query, week, original, selected, f1 } =
             feature.properties ?? {};
           return {
             ...feature,
-            properties: { query, week, original, selected, kept },
+            properties: { query, week, original, selected, f1 },
           };
         });
         map.getSource<GeoJSONSource>("query-range")?.setData({
@@ -135,7 +102,7 @@ export function useQueries(
         });
         map.getSource<GeoJSONSource>(RANGE_POINTS)?.setData({
           type: "FeatureCollection",
-          // Least kept last, so those dots are drawn on top
+          // Lowest F1 last, so those dots are drawn on top
           features: slim
             .map((feature) => ({
               type: "Feature" as const,
@@ -145,9 +112,7 @@ export function useQueries(
                 coordinates: centreOf(feature),
               },
             }))
-            .sort(
-              (a, b) => (b.properties.kept ?? 1) - (a.properties.kept ?? 1),
-            ),
+            .sort((a, b) => (b.properties.f1 ?? 1) - (a.properties.f1 ?? 1)),
         });
       })
       .catch((error) =>
@@ -176,11 +141,11 @@ export function useQueries(
       "visibility",
       visibility(queryRange && !oneWeek),
     );
-    // Original keeps everything (1), so its dots are all yellow
+    // Original matches itself (1), so its dots are all yellow
     map.setPaintProperty(RANGE_POINTS, "circle-color", [
       "interpolate",
       ["linear"],
-      ["get", "kept"],
+      ["get", "f1"],
       0,
       RANGE_LOST_COLOR,
       0.5,
@@ -217,7 +182,7 @@ export function useQueries(
       const properties = feature.properties ?? {};
       const original = Number(properties.original ?? 0);
       const selected = Number(properties.selected ?? 0);
-      const kept = Number(properties.kept ?? 1);
+      const f1 = Number(properties.f1 ?? 1);
       const title = `<strong>Range query #${Number(properties.query)}</strong>`;
       popup
         .setLngLat(event.lngLat)
@@ -227,7 +192,7 @@ export function useQueries(
             : `${title}` +
                 `<br>Original: ${formatNumber(original)}` +
                 `<br>${datasetLabel(viewRef.current.trajectoryDataset)}: ${formatNumber(selected)}` +
-                `<br>Recall: ${formatScore(kept)}`,
+                `<br>F1: ${formatScore(f1)}`,
         )
         .addTo(map);
       map.getCanvas().style.cursor = "pointer";

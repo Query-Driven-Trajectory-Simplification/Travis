@@ -5,7 +5,7 @@ import type { TrajectoryRow } from "@/lib/dataset";
 
 // Esc undoes the latest pick:
 // the selected trajectory first, then the range query, then the kNN query,
-// join trajectory or cluster (back to all of them).
+// or join trajectory (back to all of them).
 export function useDeselect(selected: TrajectoryRow | null) {
   const { view, change } = useView();
   const select = useSelect();
@@ -28,10 +28,6 @@ export function useDeselect(selected: TrajectoryRow | null) {
       }
       if (view.queryJoin && view.joinTrajectory !== "all") {
         change({ joinTrajectory: "all" });
-        return true;
-      }
-      if (view.queryClustering && view.cluster !== "all") {
-        change({ cluster: "all" });
         return true;
       }
       return false;

@@ -7,8 +7,13 @@ import {
   knnOpacity,
 } from "@/components/map/constants";
 import { useMapContext } from "@/components/map/map-context";
+import { Check } from "lucide-react";
+import {
+  AnalysisSection,
+  EmptyResults,
+} from "@/components/analysis/analysis-section";
 import { Button } from "@/components/ui/button";
-import { Metric, Section } from "@/components/section";
+import { Metric } from "@/components/section";
 import { useSelect, useView } from "@/components/view/view-context";
 import type { Knn, KnnOverview, KnnTrajectory } from "@/lib/knn";
 import { cn } from "@/lib/utils";
@@ -29,13 +34,12 @@ export function KnnCard({
   const { view, change } = useView();
   const queryMatches = overview?.matches ?? null;
   const select = useSelect();
-  const { hoveredKnn, setHoveredKnn } = useMapContext();
+  const { hoveredKnn, setHoveredKnn: hoverKnn } = useMapContext();
   const { knnQuery } = view;
   const activeKnn =
     knnQuery !== "all" && knn?.queries.some(({ id }) => id === knnQuery)
       ? knnQuery
-      : "all";
-  const hoverKnn = setHoveredKnn;
+      : null;
   const k = overview?.k ?? 0;
   // Neighbours that are the same as on Original, over every query
   const totalSame = useMemo(
@@ -63,118 +67,132 @@ export function KnnCard({
   );
 
   return (
-    <Section title="Nearest neighbours">
-      {overview && overview.scores.length > 0 && (
-        <ScoreTable
-          metric="Recall@k"
-          description={`The share of Original's ${overview.k} nearest neighbours that the simplified data also finds, averaged over the queries.`}
-          scores={overview.scores.map((score) => ({
-            ...score,
-            value: overview.k === 0 ? 0 : score.mean / overview.k,
-            title: `${formatPercent(score.perfect, 0)} of queries keep all ${overview.k} neighbours · ${formatNumber(score.mean, 1)} of ${overview.k} on average`,
-          }))}
-          format={(value) => formatScore(value)}
-          current={view.trajectoryDataset}
-          pick={(dataset) => change({ trajectoryDataset: dataset })}
-        />
-      )}
-      {!knn || knn.queries.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          No kNN results for this dataset.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Queries" value={formatNumber(knn.queries.length)} />
-            <Metric
-              label="Neighbours · Original"
-              value={formatNumber(knn.queries.length * k)}
-              note={`${k} per query`}
-            />
-            {totalSame !== null ? (
-              <Metric
-                label={`Recall@k · ${datasetLabel(view.trajectoryDataset)}`}
-                value={formatScore(totalSame / (knn.queries.length * k))}
-                note={`${formatNumber(totalSame)} neighbours · avg ${formatNumber(totalSame / knn.queries.length, 1)} per query`}
-              />
-            ) : (
-              <Metric
-                label="Per query"
-                value={formatNumber(k)}
-                note="neighbours"
-              />
-            )}
-          </div>
-          <QueryList
-            rows={rows}
-            active={typeof activeKnn === "number" ? activeKnn : null}
-            onPick={(id) => change({ knnQuery: id })}
-            barLabel={queryMatches === null ? "" : "Neighbours kept"}
-            valueLabel={queryMatches === null ? "" : "Recall"}
-            actions={
-              <Button
-                type="button"
-                onClick={() => change({ knnQuery: "all" })}
-                variant={activeKnn === "all" ? "default" : "outline"}
-                size="sm"
-                className="text-xs"
-              >
-                Show all queries
-              </Button>
-            }
+    <AnalysisSection
+      title="Nearest neighbours"
+      exploreLabel="Queries"
+      focus={activeKnn}
+      compare={
+        overview &&
+        overview.scores.length > 0 && (
+          <ScoreTable
+            metric="knn"
+            scores={overview.scores.map((score) => ({
+              ...score,
+              value: overview.k === 0 ? 0 : score.mean / overview.k,
+              title: `${formatPercent(score.perfect, 0)} of queries keep all ${overview.k} neighbours · ${formatNumber(score.mean, 1)} of ${overview.k} on average`,
+            }))}
+            current={view.trajectoryDataset}
+            pick={(dataset) => change({ trajectoryDataset: dataset })}
           />
-        </div>
-      )}
-      {knn?.active && (
-        <div className="flex flex-col gap-1 border-t pt-4">
-          {knn.active.matches !== null && (
-            <p className="text-xs">
-              <span className="font-medium">
-                {knn.active.matches} of {knn.active.trajectories.length - 1}
-              </span>{" "}
-              <span className="text-muted-foreground">
-                neighbours are the same as on Original
-              </span>
-            </p>
-          )}
-          <span className="text-xs text-muted-foreground">
-            Query #{knn.active.trajectories[0]?.id} and its neighbours
-          </span>
-          <ol className="flex flex-col text-xs">
-            {knn.active.trajectories.map((trajectory) => (
-              <KnnRow
-                key={trajectory.id}
-                trajectory={trajectory}
-                simplified={knn.active?.matches !== null}
-                hovered={hoveredKnn === trajectory.id}
-                hover={hoverKnn}
-                select={select}
+        )
+      }
+      explore={
+        <>
+          {!knn || knn.queries.length === 0 ? (
+            <EmptyResults query="kNN" file="knn_original.parquet" />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <Metric
+                  label="Queries"
+                  value={formatNumber(knn.queries.length)}
+                />
+                <Metric
+                  label="Neighbours · Original"
+                  value={formatNumber(knn.queries.length * k)}
+                  note={`${k} per query`}
+                />
+                {totalSame !== null ? (
+                  <Metric
+                    label={`Raw Recall@k · ${datasetLabel(view.trajectoryDataset)}`}
+                    value={formatScore(totalSame / (knn.queries.length * k))}
+                    note={`${formatNumber(totalSame)} neighbours · avg ${formatNumber(totalSame / knn.queries.length, 1)} per query`}
+                  />
+                ) : (
+                  <Metric
+                    label="Per query"
+                    value={formatNumber(k)}
+                    note="neighbours"
+                  />
+                )}
+              </div>
+              <QueryList
+                rows={rows}
+                active={activeKnn}
+                onPick={(id) => change({ knnQuery: id })}
+                barLabel={
+                  queryMatches === null
+                    ? "Pick a method to see what each query keeps"
+                    : "Neighbours kept"
+                }
+                valueLabel={queryMatches === null ? "" : "Recall@k"}
+                actions={
+                  <Button
+                    type="button"
+                    onClick={() => change({ knnQuery: "all" })}
+                    variant="outline"
+                    disabled={activeKnn === null}
+                    size="sm"
+                    className="text-xs"
+                  >
+                    Show all queries
+                  </Button>
+                }
               />
-            ))}
-          </ol>
-          {knn.active.lost.length > 0 && (
-            <>
-              <span className="mt-3 text-xs text-muted-foreground">
-                Lost · on Original only
+            </div>
+          )}
+          {knn?.active && (
+            <div className="flex flex-col gap-1 border-t pt-4">
+              {knn.active.matches !== null && (
+                <p className="text-xs">
+                  <span className="font-medium">
+                    {knn.active.matches} of {knn.active.trajectories.length - 1}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    neighbours are the same as on Original
+                  </span>
+                </p>
+              )}
+              <span className="text-xs text-muted-foreground">
+                Query #{knn.active.trajectories[0]?.id} and its neighbours
               </span>
               <ol className="flex flex-col text-xs">
-                {knn.active.lost.map((trajectory) => (
+                {knn.active.trajectories.map((trajectory) => (
                   <KnnRow
                     key={trajectory.id}
                     trajectory={trajectory}
-                    simplified
-                    lost
+                    simplified={knn.active?.matches !== null}
                     hovered={hoveredKnn === trajectory.id}
                     hover={hoverKnn}
                     select={select}
                   />
                 ))}
               </ol>
-            </>
+              {knn.active.lost.length > 0 && (
+                <>
+                  <span className="mt-3 text-xs text-muted-foreground">
+                    Lost · on Original only
+                  </span>
+                  <ol className="flex flex-col text-xs">
+                    {knn.active.lost.map((trajectory) => (
+                      <KnnRow
+                        key={trajectory.id}
+                        trajectory={trajectory}
+                        simplified
+                        lost
+                        hovered={hoveredKnn === trajectory.id}
+                        hover={hoverKnn}
+                        select={select}
+                      />
+                    ))}
+                  </ol>
+                </>
+              )}
+            </div>
           )}
-        </div>
-      )}
-    </Section>
+        </>
+      }
+    />
   );
 }
 
@@ -215,7 +233,7 @@ function KnnRow({
           style={
             lost
               ? {
-                  background: `repeating-linear-gradient(to right, ${KNN_LOST_COLOR} 0 3px, transparent 3px 5px)`,
+                  background: `linear-gradient(to right, ${KNN_LOST_COLOR} 3px, transparent 3px) 0 0 / 5px 100% repeat-x`,
                 }
               : {
                   backgroundColor:
@@ -232,9 +250,10 @@ function KnnRow({
           </span>
         )}
         {match === true && (
-          <span className="text-success" title="Also a neighbour on Original">
-            ✓
-          </span>
+          <Check
+            className="size-3.5 text-success"
+            aria-label="Also a neighbour on Original"
+          />
         )}
         {originalRank !== null && (
           <span className="text-muted-foreground">was #{originalRank}</span>

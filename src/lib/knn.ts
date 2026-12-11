@@ -30,7 +30,7 @@ export type KnnTrajectory = Pick<
 export type Knn = {
   dataset: TrajectoryDataset;
   // kept: share of the query's neighbours that are the same as on Original,
-  // 1 on Original, null when the dataset is from an older backend run
+  // 1 on Original, null when the dataset was answered on other queries
   queries: { id: number; start: LngLat; kept: number | null }[];
   active: {
     id: number;
@@ -189,7 +189,7 @@ async function loadTracks(
 }
 
 // How a simplified dataset's kNN answers compare to Original over every query
-export type KnnScore = {
+type KnnScore = {
   dataset: TrajectoryDataset;
   method: string;
   rate: string;

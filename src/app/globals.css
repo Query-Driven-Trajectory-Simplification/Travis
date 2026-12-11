@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --shadow-float: 0 2px 8px rgb(0 0 0 / 0.35);
+  --shadow-popover: 0 4px 12px rgb(0 0 0 / 0.4);
+  --shadow-pressed: 0 1px 2px rgb(0 0 0 / 0.4);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -82,6 +85,32 @@ body {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #a1a1aa;
+  --series-7: #9887ef;
+  --series-8: #f4f4f5;
+  --map-hover: #ffffff;
+  --map-start: #ffffff;
+  --map-end: #71717a;
+  --map-track: #e4e4e7;
+  --map-original-route: #c4b5fd;
+  --map-raw: #f59e0b;
+  --map-query-range: #fb923c;
+  --map-range-hit: #38bdf8;
+  --map-range-lost: #dc2626;
+  --map-range-half: #f97316;
+  --map-range-kept: #fde047;
+  --map-range-extra: #c084fc;
+  --map-knn-query: #facc15;
+  --map-knn-neighbour: #2dd4bf;
+  --map-focus-casing: #09090b;
+  --map-lost: #e4e4e7;
+  --map-endpoint-ring: #ffffff;
+  --map-raw-other: #a78bfa;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -102,6 +131,11 @@ body {
   }
   html {
     @apply font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
   p {
     max-width: 62ch;

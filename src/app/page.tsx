@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { Suspense } from "react";
 import MapView from "@/components/map/map";
 import { MapProvider } from "@/components/map/map-context";
 import { MapLegend } from "@/components/map/legend";
@@ -11,8 +10,10 @@ import { TrajTable } from "@/components/datatable/trajtable";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import {
   activeAnalysis,
+  methodFamily,
   parseView,
   RAW_DATASET,
+  splitDataset,
   trajectoryWeek,
 } from "@/lib/dataset";
 import {
@@ -28,18 +29,20 @@ import { getRawEnds, getRawId, getRawPieces } from "@/lib/raw";
 import { getKnn, getKnnOverview } from "@/lib/knn";
 import { getRangeOverview } from "@/lib/range";
 import { getJoin, getJoinOverview } from "@/lib/join";
-import { getClustering, getClusteringOverview } from "@/lib/clustering";
-import { listDatasets, listStaleDatasets } from "@/lib/backend-data";
-import { Stats } from "@/components/stats";
+import { listDatasets } from "@/lib/backend-data";
+import { listStaleDatasets } from "@/lib/backend-parquet";
+import { getRetention } from "@/lib/retention";
+import { DataBar } from "@/components/data-bar";
 import { KnnCard } from "@/components/analysis/knn";
 import { RangeCard } from "@/components/analysis/range";
 import { JoinCard } from "@/components/analysis/join";
-import { ClusteringCard } from "@/components/analysis/clustering";
-import { HeatmapCard } from "@/components/analysis/heatmap";
-import {
-  DatasetScores,
-  DatasetScoresPending,
-} from "@/components/analysis/dataset-scores";
+import { OverviewCard } from "@/components/analysis/overview";
+import { StudentCard } from "@/components/analysis/student";
+import { TeacherCard } from "@/components/analysis/teacher";
+import { getStudent, studentHeldOut } from "@/lib/student";
+import { getTeacher } from "@/lib/teacher";
+import { getScorecard } from "@/lib/scorecard";
+import { getTestScores } from "@/lib/test-scores";
 import { ViewProvider } from "@/components/view/view-context";
 
 const PAGE_SIZE = 20;
@@ -66,25 +69,33 @@ export default async function Home({
     sel?: string;
     raw?: string;
     bg?: string;
-    qh?: string;
-    qhw?: string;
     qr?: string;
     qrw?: string;
     qk?: string;
     qkq?: string;
     qj?: string;
     qjt?: string;
-    qc?: string;
-    qcc?: string;
+    qt?: string;
+    qs?: string;
     td?: string;
     dp?: string;
     tw?: string;
+    he?: string;
+    r?: string;
   }>;
 }) {
   const params = await searchParams;
 
-  const datasets = listDatasets();
-  const staleDatasets = listStaleDatasets(datasets);
+  const all = listDatasets();
+  const heldOut = await studentHeldOut();
+  const datasets =
+    params.qs === "1" || heldOut
+      ? all
+      : all.filter(
+          (dataset) =>
+            methodFamily(splitDataset(dataset)?.method ?? "") !== "STUDENT",
+        );
+  const staleDatasets = await listStaleDatasets(datasets);
   const view = { ...parseView(params, datasets) };
   const hasRaw = rawAvailable();
   if (!hasRaw) view.raw = false;
@@ -95,6 +106,13 @@ export default async function Home({
   const selectedTracks = selected
     ? await getSelectedTracks(view, selected.id)
     : null;
+  const selectedOriginal =
+    selected && view.trajectoryDataset !== "original"
+      ? await getSelectedTracks(
+          { ...view, trajectoryDataset: "original" },
+          selected.id,
+        )
+      : null;
   const rawId = selected ? await getRawId(selected.id) : null;
   const rawEnds = rawId === null ? null : await getRawEnds(rawId);
   const rawPieces =
@@ -114,16 +132,25 @@ export default async function Home({
     analysis === "join"
       ? await getJoinOverview(view, datasets, staleDatasets)
       : null;
-  const clustering =
-    analysis === "clustering" ? await getClustering(view, staleDatasets) : null;
-  const clusteringOverview =
-    analysis === "clustering"
-      ? await getClusteringOverview(view, datasets, staleDatasets)
-      : null;
   if (knn && !knn.active) view.knnQuery = "all";
   if (join && !join.active) view.joinTrajectory = "all";
-  if (clustering && !clustering.active) view.cluster = "all";
-  const stats = await getStats(view);
+  const [stats, retention, testScores] = await Promise.all([
+    getStats(view),
+    getRetention(datasets, staleDatasets),
+    getTestScores(),
+  ]);
+  const scorecard =
+    analysis === "overview" || analysis === "teacher" || analysis === "student"
+      ? await getScorecard(view, datasets, staleDatasets, testScores)
+      : null;
+  const teacher =
+    analysis === "teacher"
+      ? await getTeacher(view, selected?.id ?? null, staleDatasets)
+      : null;
+  const student =
+    analysis === "student"
+      ? await getStudent(view, selected?.id ?? null)
+      : null;
   const summary =
     analysis === "overview"
       ? await getSummaryPage({
@@ -140,40 +167,41 @@ export default async function Home({
       rawAvailable={hasRaw}
       datasets={datasets}
       staleDatasets={staleDatasets}
+      retention={retention}
+      floors={testScores.floors}
+      outside={datasets.filter(
+        (dataset) => !testScores.normalised.has(dataset),
+      )}
+      studentHeldOut={heldOut}
     >
       <Sidebar />
       <MapProvider>
-        <main className="flex flex-col pb-16 lg:grid lg:pb-0 lg:pl-18 lg:h-screen lg:grid-cols-2">
+        <main className="flex flex-col gap-4 p-4 pb-20 lg:h-screen lg:pb-4 lg:pl-22">
           <h1 className="sr-only">
             Travis · query-driven trajectory simplification
           </h1>
-          <div
-            id="map"
-            className="flex flex-col gap-4 p-4 pb-0 lg:h-screen lg:pb-4 lg:pr-0"
-          >
-            <div className="relative h-[60vh] rounded-2xl bg-card shadow-sm lg:h-auto lg:min-h-0 lg:flex-1">
+          <DataBar stats={stats} />
+          <div className="flex flex-col gap-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+            <div
+              id="map"
+              className="relative h-[60vh] rounded-2xl bg-card shadow-sm lg:h-auto lg:min-h-0"
+            >
               <MapView
                 view={view}
                 selected={selected}
                 selectedTracks={selectedTracks}
+                selectedOriginal={selectedOriginal}
                 rawEnds={rawEnds}
                 rawPieces={rawPieces}
                 knn={knn}
-                comparison={join?.comparison ?? clustering?.comparison ?? null}
+                comparison={join?.comparison ?? null}
                 trajectoryWeekIds={
                   week !== null
                     ? await getTrajectoryIdsForWeek(view, week)
                     : null
                 }
               />
-              <MapLegend
-                hasSelection={selected !== null}
-                hasTaken={
-                  clustering?.comparison.members.some(
-                    ({ kind }) => kind === "taken",
-                  ) ?? false
-                }
-              />
+              <MapLegend hasSelection={selected !== null} />
               <MapControls hasSelection={selected !== null} />
               {selected && <SelectionBadge selected={selected} />}
               <PendingBadge />
@@ -181,43 +209,44 @@ export default async function Home({
                 <div className="size-full rounded-2xl shadow-[0_0_0_2rem_var(--background)] ring-1 ring-border ring-inset" />
               </div>
             </div>
-          </div>
-          <PendingDim className="flex flex-col gap-4 p-4 lg:overflow-y-auto">
-            <Stats stats={stats} />
-            {analysis === "overview" &&
-              view.trajectoryDataset !== "original" &&
-              !staleDatasets.includes(view.trajectoryDataset) && (
-                <Suspense
-                  fallback={
-                    <DatasetScoresPending dataset={view.trajectoryDataset} />
-                  }
-                >
-                  <DatasetScores
-                    view={view}
-                    datasets={datasets}
-                    staleDatasets={staleDatasets}
-                  />
-                </Suspense>
+            <PendingDim className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
+              {analysis === "knn" && (
+                <KnnCard knn={knn} overview={knnOverview} />
               )}
-            {analysis === "knn" && <KnnCard knn={knn} overview={knnOverview} />}
-            {analysis === "range" && <RangeCard overview={rangeOverview} />}
-            {analysis === "join" && (
-              <JoinCard join={join} overview={joinOverview} />
-            )}
-            {analysis === "clustering" && (
-              <ClusteringCard
-                clustering={clustering}
-                overview={clusteringOverview}
-              />
-            )}
-            {analysis === "heatmap" && <HeatmapCard />}
-            {summary && (
-              <TrajTable
-                {...summary}
-                stale={staleDatasets.includes(view.trajectoryDataset)}
-              />
-            )}
-          </PendingDim>
+              {analysis === "range" && <RangeCard overview={rangeOverview} />}
+              {analysis === "join" && (
+                <JoinCard join={join} overview={joinOverview} />
+              )}
+              {analysis === "teacher" && (
+                <TeacherCard
+                  teacher={teacher}
+                  scores={scorecard}
+                  selected={selected?.id ?? null}
+                />
+              )}
+              {analysis === "student" && (
+                <StudentCard
+                  student={student}
+                  scores={scorecard}
+                  selected={selected?.id ?? null}
+                />
+              )}
+              {analysis === "overview" && (
+                <OverviewCard
+                  scorecard={scorecard}
+                  selected={selected?.id ?? null}
+                  trajectories={
+                    summary && (
+                      <TrajTable
+                        {...summary}
+                        stale={staleDatasets.includes(view.trajectoryDataset)}
+                      />
+                    )
+                  }
+                />
+              )}
+            </PendingDim>
+          </div>
         </main>
       </MapProvider>
     </ViewProvider>

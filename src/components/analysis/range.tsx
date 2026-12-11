@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExpressionSpecification, LngLatBoundsLike } from "maplibre-gl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QueryList, type QueryRow } from "@/components/analysis/query-list";
 import {
   NONE,
@@ -19,7 +19,8 @@ import { WeekSlider } from "@/components/analysis/week-slider";
 import { useMapContext } from "@/components/map/map-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Metric, Section } from "@/components/section";
+import { AnalysisSection } from "@/components/analysis/analysis-section";
+import { Metric, Notice } from "@/components/section";
 import { useView } from "@/components/view/view-context";
 import { datasetLabel } from "@/lib/dataset";
 import { fetchRange, type QueryWeek, type RangeData } from "@/lib/queries";
@@ -59,6 +60,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   const {
     mapRef,
     loaded,
+    track,
     activeRangeQuery: activeQuery,
     setActiveRangeQuery: setActiveQuery,
   } = useMapContext();
@@ -81,7 +83,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
 
   useEffect(() => {
     let current = true;
-    fetchRange(view.trajectoryDataset)
+    track("range queries", fetchRange(view.trajectoryDataset))
       .then((range) => {
         if (!current) return;
         setRangeData(range);
@@ -92,7 +94,7 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
     return () => {
       current = false;
     };
-  }, [view.trajectoryDataset]);
+  }, [view.trajectoryDataset, track]);
 
   // The picked query's matches: kept (found on both), lost (Original only)
   // and extra (the simplified dataset only). On Original everything is kept.
@@ -208,14 +210,13 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
   useEffect(() => {
     const map = mapRef.current;
     return () => {
-      setActiveQuery(null);
       if (map?.getLayer("query-range-active"))
         map.setFilter("query-range-active", NONE);
       for (const layer of [RANGE_HITS, RANGE_HITS_FILTERED, RANGE_LOST])
         if (map?.getLayer(layer))
           map.setLayoutProperty(layer, "visibility", "none");
     };
-  }, [mapRef, setActiveQuery]);
+  }, [mapRef]);
 
   const allFeatures = useMemo(
     () => rangeData?.data.features ?? [],
@@ -242,6 +243,23 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         duration: 600,
       });
   };
+
+  const fittedRef = useRef(false);
+  useEffect(() => {
+    if (fittedRef.current || !loaded || activeQuery === null) return;
+    const target = allFeatures.filter(
+      ({ properties }) => properties?.query === activeQuery,
+    );
+    if (target.length === 0) return;
+    fittedRef.current = true;
+    const bounds = boundsOf(target);
+    if (bounds)
+      mapRef.current?.fitBounds(bounds as LngLatBoundsLike, {
+        padding: 60,
+        maxZoom: 15,
+        duration: 0,
+      });
+  }, [loaded, activeQuery, allFeatures, mapRef]);
 
   const showQuery = (query: number) => {
     if (query === activeQuery) {
@@ -274,7 +292,8 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
         query: properties?.query as number,
         original: properties?.original as number,
         selected: properties?.selected as number,
-        retained: properties?.kept as number,
+        hits: properties?.hits as number,
+        f1: properties?.f1 as number,
       })),
     [features],
   );
@@ -304,204 +323,227 @@ export function RangeCard({ overview }: { overview: RangeOverview | null }) {
             }
           : {
               id: row.query,
-              score: row.retained,
-              bar: row.retained,
-              value: formatScore(row.retained, 2),
-              title: `Keeps ${formatNumber(Math.round(row.retained * row.original))} of Original's ${formatNumber(row.original)} matches`,
+              score: row.f1,
+              bar: row.f1,
+              value: formatScore(row.f1, 2),
+              title: `Finds ${formatNumber(row.hits)} of Original's ${formatNumber(row.original)} matches${row.selected > row.hits ? ` and ${formatNumber(row.selected - row.hits)} new` : ""}`,
             },
       ),
     [queryStats, isOriginal, maxOriginal],
   );
-  // Original's matches that the dataset still finds, over every query
-  const totalKept = useMemo(
-    () =>
-      queryStats.reduce(
-        (sum, row) => sum + Math.round(row.retained * row.original),
-        0,
-      ),
-    [queryStats],
-  );
+  const { totalKept, f1 } = useMemo(() => {
+    let totalKept = 0;
+    let sum = 0;
+    let scored = 0;
+    for (const row of queryStats) {
+      totalKept += row.hits;
+      if (row.original + row.selected === 0) continue;
+      sum += row.f1;
+      scored++;
+    }
+    return { totalKept, f1: scored === 0 ? 1 : sum / scored };
+  }, [queryStats]);
 
   return (
-    <Section title="Range queries">
-      {overview && overview.scores.length > 0 && (
-        <ScoreTable
-          metric="Recall"
-          description="The share of Original's matching trajectories that a range query still finds on the simplified data, averaged over the queries. The query boxes are built from Original's trajectories."
-          scores={overview.scores}
-          format={(value) => formatScore(value)}
-          current={view.trajectoryDataset}
-          pick={(dataset) => change({ trajectoryDataset: dataset })}
-        />
-      )}
-      {failed ? (
-        <p className="text-xs text-destructive">
-          {staleDatasets.includes(view.trajectoryDataset)
-            ? `${label} is from an older backend run, so its range results don't line up with Original's queries. Run the backend again to compare it.`
-            : `Could not load range_${view.trajectoryDataset}.parquet from the backend output. Check BACKEND_DATA_DIR in .env.local, then reload.`}
-        </p>
-      ) : (
-        !rangeData && (
-          <p className="text-xs text-muted-foreground">Loading queries…</p>
+    <AnalysisSection
+      title="Range queries"
+      exploreLabel="Queries"
+      focus={activeQuery}
+      notice={
+        failed ? (
+          staleDatasets.includes(view.trajectoryDataset) ? (
+            <Notice tone="stale">
+              {label} was answered on other queries than Original, so its range
+              results don&apos;t line up. Run the backend again to compare it.
+            </Notice>
+          ) : (
+            <Notice tone="error">
+              Could not load range_{view.trajectoryDataset}.parquet. Check
+              BACKEND_DATA_DIR in .env.local, then reload.
+            </Notice>
+          )
+        ) : (
+          !rangeData && <Notice tone="loading">Loading queries…</Notice>
         )
-      )}
-      {weeks && weeks.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <WeekSlider
-            weeks={weeks}
-            week={view.queryRangeWeek}
-            onChange={setWeek}
+      }
+      compare={
+        overview &&
+        overview.scores.length > 0 && (
+          <ScoreTable
+            metric="range"
+            scores={overview.scores}
+            current={view.trajectoryDataset}
+            pick={(dataset) => change({ trajectoryDataset: dataset })}
           />
-          {view.queryRangeWeek !== null && (
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <Checkbox
-                checked={view.trajectoryWeekOnly}
-                onCheckedChange={(checked) =>
-                  change({ trajectoryWeekOnly: checked === true })
-                }
+        )
+      }
+      explore={
+        <>
+          {weeks && weeks.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <WeekSlider
+                weeks={weeks}
+                week={view.queryRangeWeek}
+                onChange={setWeek}
               />
-              Only draw trajectories these queries found
-            </label>
-          )}
-        </div>
-      )}
-      {rangeData && !failed && (
-        <div className="flex flex-col gap-3 border-t pt-4">
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Queries" value={formatNumber(queryStats.length)} />
-            {isOriginal ? (
-              <>
-                <Metric
-                  label="Matches · Original"
-                  value={formatNumber(totalOriginal)}
-                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
-                />
-                <Metric
-                  label="Per query"
-                  value={formatNumber(averageOriginal, 1)}
-                  note="matches on average"
-                />
-              </>
-            ) : (
-              <>
-                <Metric
-                  label="Matches · Original"
-                  value={formatNumber(totalOriginal)}
-                  note={`avg ${formatNumber(averageOriginal, 1)} per query`}
-                />
-                <Metric
-                  label={`Recall · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
-                  value={formatScore(
-                    queryStats.length === 0
-                      ? 1
-                      : queryStats.reduce((sum, row) => sum + row.retained, 0) /
-                          queryStats.length,
-                  )}
-                  note={`${formatNumber(totalKept)} matches${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
-                />
-              </>
-            )}
-          </div>
-          {queryStats.length > 0 && (
-            <QueryList
-              // A new week starts the list from the top
-              key={view.queryRangeWeek ?? "all"}
-              rows={rows}
-              active={activeQuery}
-              onPick={showQuery}
-              barLabel={isOriginal ? "Matches" : "Matches kept"}
-              valueLabel={isOriginal ? "Count" : "Recall"}
-              actions={
-                <Button
-                  type="button"
-                  onClick={() => setActiveQuery(null)}
-                  variant={activeQuery === null ? "default" : "outline"}
-                  size="sm"
-                  className="text-xs"
-                >
-                  Show all queries
-                </Button>
-              }
-            />
-          )}
-          {activeQuery !== null && hits !== null && (
-            <div className="flex flex-col gap-1.5 border-t pt-3">
-              <span className="text-xs">
-                <span className="font-medium">Query #{activeQuery}</span>{" "}
-                <span className="text-muted-foreground">
-                  {isOriginal
-                    ? `· ${formatNumber(hits.found.length)} trajectories pass through it`
-                    : `· ${label} keeps ${formatNumber(hits.kept.length)} of Original's ${formatNumber(hits.kept.length + hits.lost.length)}`}
-                  {hits.lost.length > 0 &&
-                    ` · ${formatNumber(hits.lost.length)} lost`}
-                  {hits.extra.length > 0 &&
-                    ` · ${formatNumber(hits.extra.length)} new`}
-                </span>
-              </span>
-              {hits.kept.length + hits.lost.length + hits.extra.length > 0 ? (
-                <div className="flex max-h-40 flex-wrap content-start gap-1 overflow-y-auto">
-                  {[
-                    ...hits.kept.map((id) => ({ id, kind: "kept" as const })),
-                    ...hits.lost.map((id) => ({ id, kind: "lost" as const })),
-                    ...hits.extra.map((id) => ({ id, kind: "extra" as const })),
-                  ].map(({ id, kind }) => (
-                    <button
-                      type="button"
-                      key={id}
-                      aria-pressed={pinnedHit === id}
-                      onClick={() =>
-                        setPinnedHit((pinned) => (pinned === id ? null : id))
-                      }
-                      onMouseEnter={() => setHoveredHit(id)}
-                      onMouseLeave={() => setHoveredHit(null)}
-                      onFocus={() => setHoveredHit(id)}
-                      onBlur={() => setHoveredHit(null)}
-                      title={
-                        kind === "lost"
-                          ? `Found on Original, not with ${label}`
-                          : kind === "extra"
-                            ? `Found with ${label}, not on Original`
-                            : undefined
-                      }
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
-                        kind === "lost" &&
-                          "border-dashed text-muted-foreground",
-                        hoveredHit === id && "bg-muted",
-                        pinnedHit === id && "border-foreground",
-                      )}
-                    >
-                      <span
-                        aria-hidden
-                        className="h-0.5 w-3"
-                        style={{
-                          background:
-                            kind === "lost"
-                              ? `repeating-linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 0 2px, transparent 2px 4px)`
-                              : kind === "extra"
-                                ? RANGE_EXTRA_COLOR
-                                : RANGE_HIT_COLOR,
-                        }}
-                      />
-                      {kind === "lost" && (
-                        <span className="sr-only">lost:</span>
-                      )}
-                      {kind === "extra" && (
-                        <span className="sr-only">new:</span>
-                      )}
-                      #{id}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  No trajectories found.
-                </span>
+              {view.queryRangeWeek !== null && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs">
+                  <Checkbox
+                    checked={view.trajectoryWeekOnly}
+                    onCheckedChange={(checked) =>
+                      change({ trajectoryWeekOnly: checked === true })
+                    }
+                  />
+                  Only draw trajectories these queries found
+                </label>
               )}
             </div>
           )}
-        </div>
-      )}
-    </Section>
+          {rangeData && !failed && (
+            <div className="flex flex-col gap-3 border-t pt-4">
+              <div className="grid grid-cols-3 gap-3">
+                <Metric
+                  label="Queries"
+                  value={formatNumber(queryStats.length)}
+                />
+                <Metric
+                  label="Matches · Original"
+                  value={formatNumber(totalOriginal)}
+                  note={
+                    isOriginal
+                      ? undefined
+                      : `avg ${formatNumber(averageOriginal, 1)} per query`
+                  }
+                />
+                {isOriginal ? (
+                  <Metric
+                    label="Per query"
+                    value={formatNumber(averageOriginal, 1)}
+                    note="matches on average"
+                  />
+                ) : (
+                  <Metric
+                    label={`Raw F1 · ${label}${view.queryRangeWeek !== null ? " · this week" : ""}`}
+                    value={formatScore(f1)}
+                    note={`${formatNumber(totalKept)} matches kept${totalSelected > totalKept ? ` · ${formatNumber(totalSelected - totalKept)} new` : ""}`}
+                  />
+                )}
+              </div>
+              {queryStats.length > 0 && (
+                <QueryList
+                  // A new week starts the list from the top
+                  key={view.queryRangeWeek ?? "all"}
+                  rows={rows}
+                  active={activeQuery}
+                  onPick={showQuery}
+                  barLabel={isOriginal ? "Matches" : "Matches found"}
+                  valueLabel={isOriginal ? "Count" : "F1"}
+                  actions={
+                    <Button
+                      type="button"
+                      onClick={() => setActiveQuery(null)}
+                      variant="outline"
+                      disabled={activeQuery === null}
+                      size="sm"
+                      className="text-xs"
+                    >
+                      Show all queries
+                    </Button>
+                  }
+                />
+              )}
+              {activeQuery !== null && hits !== null && (
+                <div className="flex flex-col gap-1.5 border-t pt-3">
+                  <span className="text-xs">
+                    <span className="font-medium">Query #{activeQuery}</span>{" "}
+                    <span className="text-muted-foreground">
+                      {isOriginal
+                        ? `· ${formatNumber(hits.found.length)} trajectories pass through it`
+                        : `· ${label} keeps ${formatNumber(hits.kept.length)} of Original's ${formatNumber(hits.kept.length + hits.lost.length)}`}
+                      {hits.lost.length > 0 &&
+                        ` · ${formatNumber(hits.lost.length)} lost`}
+                      {hits.extra.length > 0 &&
+                        ` · ${formatNumber(hits.extra.length)} new`}
+                    </span>
+                  </span>
+                  {hits.kept.length + hits.lost.length + hits.extra.length >
+                  0 ? (
+                    <div className="flex max-h-40 flex-wrap content-start gap-1 overflow-y-auto">
+                      {[
+                        ...hits.kept.map((id) => ({
+                          id,
+                          kind: "kept" as const,
+                        })),
+                        ...hits.lost.map((id) => ({
+                          id,
+                          kind: "lost" as const,
+                        })),
+                        ...hits.extra.map((id) => ({
+                          id,
+                          kind: "extra" as const,
+                        })),
+                      ].map(({ id, kind }) => (
+                        <button
+                          type="button"
+                          key={id}
+                          aria-pressed={pinnedHit === id}
+                          onClick={() =>
+                            setPinnedHit((pinned) =>
+                              pinned === id ? null : id,
+                            )
+                          }
+                          onMouseEnter={() => setHoveredHit(id)}
+                          onMouseLeave={() => setHoveredHit(null)}
+                          onFocus={() => setHoveredHit(id)}
+                          onBlur={() => setHoveredHit(null)}
+                          title={
+                            kind === "lost"
+                              ? `Found on Original, not with ${label}`
+                              : kind === "extra"
+                                ? `Found with ${label}, not on Original`
+                                : undefined
+                          }
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-xs tabular-nums outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring",
+                            kind === "lost" &&
+                              "border-dashed text-muted-foreground",
+                            hoveredHit === id && "bg-muted",
+                            pinnedHit === id && "border-foreground",
+                          )}
+                        >
+                          <span
+                            aria-hidden
+                            className="h-0.5 w-3"
+                            style={{
+                              background:
+                                kind === "lost"
+                                  ? `linear-gradient(to right, ${RANGE_LOST_LINE_COLOR} 2px, transparent 2px) 0 0 / 4px 100% repeat-x`
+                                  : kind === "extra"
+                                    ? RANGE_EXTRA_COLOR
+                                    : RANGE_HIT_COLOR,
+                            }}
+                          />
+                          {kind === "lost" && (
+                            <span className="sr-only">lost:</span>
+                          )}
+                          {kind === "extra" && (
+                            <span className="sr-only">new:</span>
+                          )}
+                          #{id}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      No trajectories found.
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }

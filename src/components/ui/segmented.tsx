@@ -1,7 +1,16 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import type { ReactNode } from "react";
+import { Tip } from "@/components/tip";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+
+export type SegmentedOption<T extends string> = {
+  value: T;
+  label: string;
+  hint?: ReactNode;
+  disabled?: boolean;
+};
 
 export function Segmented<T extends string>({
   label,
@@ -13,72 +22,44 @@ export function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: SegmentedOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
   className?: string;
 }) {
-  const selected = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    const target =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? options.length - 1
-          : step === 0
-            ? null
-            : (selected + step + options.length) % options.length;
-    if (target === null || disabled) return;
-    event.preventDefault();
-    onChange(options[target].value);
-    const buttons =
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]");
-    buttons[target]?.focus();
-  };
-
   return (
-    <div
-      role="radiogroup"
+    <ToggleGroup
       aria-label={label}
-      aria-disabled={disabled || undefined}
-      onKeyDown={onKeyDown}
+      value={disabled ? [] : [value]}
+      onValueChange={(next) => {
+        if (next[0] !== undefined) onChange(next[0] as T);
+      }}
+      disabled={disabled}
+      onFocus={(event) => {
+        const group = event.currentTarget;
+        if (group.contains(event.relatedTarget as Node | null)) return;
+        const pressed = group.querySelector<HTMLElement>(
+          '[aria-pressed="true"]',
+        );
+        if (pressed && pressed !== event.target) pressed.focus();
+      }}
       className={cn(
-        "inline-flex rounded-lg bg-muted p-0.5 text-xs font-medium",
-        disabled && "opacity-50",
+        "gap-0 rounded-lg bg-muted p-0.5 text-xs font-medium",
+
         className,
       )}
     >
-      {options.map((option, index) => {
-        const active = !disabled && option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={option.value === value}
-            tabIndex={index === selected ? 0 : -1}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex-1 rounded-md px-3 py-1.5 whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.4)]"
-                : "text-muted-foreground enabled:hover:text-foreground disabled:cursor-not-allowed",
-            )}
+      {options.map((option) => (
+        <Tip key={option.value} content={option.hint} side="bottom">
+          <ToggleGroupItem
+            value={option.value}
+            disabled={option.disabled}
+            className="h-auto flex-auto rounded-md px-3 py-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-pressed disabled:opacity-40"
           >
             {option.label}
-          </button>
-        );
-      })}
-    </div>
+          </ToggleGroupItem>
+        </Tip>
+      ))}
+    </ToggleGroup>
   );
 }

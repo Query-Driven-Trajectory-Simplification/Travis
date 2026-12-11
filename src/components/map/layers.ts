@@ -5,7 +5,6 @@ import type {
   Map,
 } from "maplibre-gl";
 import { RAW_TILES, tilesUrl } from "@/lib/dataset";
-import type { CellRange } from "@/lib/queries";
 import {
   TRACK_COLOR,
   END_COLOR,
@@ -13,7 +12,6 @@ import {
   NONE,
   RAW_COLOR,
   START_COLOR,
-  HEATMAP_COLORS,
   KNN_LOST_COLOR,
   RANGE_LOST_LINE_COLOR,
   KNN_NEIGHBOUR_COLOR,
@@ -24,7 +22,8 @@ import {
   RANGE_HALF_COLOR,
   RANGE_LOST_COLOR,
   FOCUS_CASING_COLOR,
-  POINT_STROKE_COLOR,
+  ENDPOINT_RING_COLOR,
+  ORIGINAL_ROUTE_COLOR,
 } from "@/components/map/constants";
 
 export const TRACK_LINE = "original-line";
@@ -43,13 +42,9 @@ export const COMPARE_FOCUS_SIMPLIFIED_CASING =
   "compare-focus-simplified-casing";
 export const COMPARE_HOVER = "compare-hover";
 export const COMPARE_POINTS = "compare-points";
-export const COMPARE_TUBES = "compare-tubes";
 
 // Query dots are coloured like the range query dots: red when a
 // simplification keeps none of the answer, yellow when it keeps all
-const TUBE_METRES = 300;
-const METRES_PER_PIXEL_AT_16 =
-  (156543.03 * Math.cos((40 * Math.PI) / 180)) / 2 ** 16;
 
 const weighted = (from: number, to: number): ExpressionSpecification => [
   "+",
@@ -65,7 +60,7 @@ const queryDotPaint: CircleLayerSpecification["paint"] = {
     START_COLOR,
     "end",
     END_COLOR,
-    // No score (Original, or a dataset from an older backend run): neutral grey
+    // No score (Original, or a dataset answered on other queries): neutral grey
     [
       "case",
       ["==", ["typeof", ["get", "kept"]], "number"],
@@ -96,25 +91,8 @@ const queryDotPaint: CircleLayerSpecification["paint"] = {
     7,
   ],
   "circle-opacity": ["case", ["==", ["get", "kind"], "query"], 0.85, 1],
-  "circle-stroke-color": POINT_STROKE_COLOR,
+  "circle-stroke-color": FOCUS_CASING_COLOR,
   "circle-stroke-width": ["case", ["==", ["get", "kind"], "query"], 0, 2],
-};
-
-// Log scale from the fewest (first colour) to the most (last colour)
-// trajectories in a cell
-export const heatmapColor = ({ min, max }: CellRange) => {
-  const from = Math.log(1 + min);
-  // interpolate needs rising stops, so a week where every cell is equal gets a range of 1
-  const to = Math.max(Math.log(1 + max), from + 1);
-  return [
-    "interpolate",
-    ["linear"],
-    ["ln", ["+", 1, ["get", "trajectories"]]],
-    ...HEATMAP_COLORS.flatMap((color, i) => [
-      from + ((to - from) * i) / (HEATMAP_COLORS.length - 1),
-      color,
-    ]),
-  ] as unknown as ExpressionSpecification;
 };
 
 const POINT_RADIUS: DataDrivenPropertyValueSpecification<number> = [
@@ -210,10 +188,6 @@ function addRawLayer(map: Map) {
 }
 
 function addRestOfTrackLayers(map: Map) {
-  map.addSource("query-heatmap", {
-    type: "geojson",
-    data: { type: "FeatureCollection", features: [] },
-  });
   map.addSource("filtered", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -230,7 +204,7 @@ function addRestOfTrackLayers(map: Map) {
     paint: {
       "circle-color": TRACK_COLOR,
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -253,16 +227,6 @@ function addRestOfTrackLayers(map: Map) {
         2.5,
       ],
       "line-opacity": 0.8,
-    },
-  });
-  map.addLayer({
-    id: "query-heatmap-fill",
-    type: "fill",
-    source: "query-heatmap",
-    layout: { visibility: "none" },
-    paint: {
-      "fill-color": heatmapColor({ min: 1, max: 1 }),
-      "fill-opacity": 0.55,
     },
   });
 
@@ -452,7 +416,7 @@ function addRestOfTrackLayers(map: Map) {
       ],
       "circle-opacity": ["get", "opacity"],
       "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": 1,
     },
   });
@@ -490,31 +454,6 @@ function addRestOfTrackLayers(map: Map) {
       "line-opacity": 0.8,
       "line-dasharray": [2, 2],
       "line-width": lineWidth(1.2, 3),
-    },
-  });
-  map.addLayer({
-    id: COMPARE_TUBES,
-    type: "line",
-    source: "original",
-    "source-layer": "tracks",
-    filter: NONE,
-    layout: { "line-join": "round", "line-cap": "round", visibility: "none" },
-    paint: {
-      "line-color": KNN_LOST_COLOR,
-      "line-opacity": 0.45,
-      "line-width": [
-        "interpolate",
-        ["exponential", 2],
-        ["zoom"],
-        8,
-        3,
-        10,
-        3,
-        16,
-        TUBE_METRES / METRES_PER_PIXEL_AT_16,
-        22,
-        (TUBE_METRES / METRES_PER_PIXEL_AT_16) * 64,
-      ],
     },
   });
   for (const [id, source, color, width] of [
@@ -564,6 +503,34 @@ function addRestOfTrackLayers(map: Map) {
     },
   });
 
+  map.addSource("selected-original", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer(
+    {
+      id: "selected-original",
+      type: "line",
+      source: "selected-original",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": ORIGINAL_ROUTE_COLOR,
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          8,
+          1.5,
+          12,
+          2,
+          16,
+          3,
+        ],
+        "line-dasharray": [2, 1.5],
+      },
+    },
+    "filtered-points",
+  );
   map.addSource("selected", {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
@@ -575,8 +542,18 @@ function addRestOfTrackLayers(map: Map) {
     filter: ["!", ["has", "endpoint"]],
     paint: {
       "circle-color": ["get", "color"],
-      "circle-radius": POINT_RADIUS,
-      "circle-stroke-color": POINT_STROKE_COLOR,
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        ["case", ["has", "kept"], 2.5, 0.8],
+        12,
+        ["case", ["has", "kept"], 3.5, 2],
+        16,
+        ["case", ["has", "kept"], 5, 4],
+      ],
+      "circle-stroke-color": FOCUS_CASING_COLOR,
       "circle-stroke-width": [
         "interpolate",
         ["linear"],
@@ -601,7 +578,12 @@ function addRestOfTrackLayers(map: Map) {
         END_COLOR,
       ],
       "circle-radius": 7,
-      "circle-stroke-color": ["case", ["has", "raw"], RAW_COLOR, "#ffffff"],
+      "circle-stroke-color": [
+        "case",
+        ["has", "raw"],
+        RAW_COLOR,
+        ENDPOINT_RING_COLOR,
+      ],
       "circle-stroke-width": ["case", ["has", "raw"], 3, 2],
     },
   });

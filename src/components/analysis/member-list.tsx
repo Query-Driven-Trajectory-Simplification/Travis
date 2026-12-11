@@ -5,7 +5,6 @@ import {
   KNN_QUERY_COLOR,
   LOST_DASH,
   RANGE_EXTRA_COLOR,
-  TAKEN_COLOR,
 } from "@/components/map/constants";
 import { useMapContext } from "@/components/map/map-context";
 import { Button } from "@/components/ui/button";
@@ -14,13 +13,12 @@ import type { ComparedTrajectory, MemberKind } from "@/lib/comparison";
 import { formatDay } from "@/lib/queries";
 import { cn, formatNumber } from "@/lib/utils";
 
-export const FOCUS_COLOR = KNN_QUERY_COLOR;
+const FOCUS_COLOR = KNN_QUERY_COLOR;
 
-export const KIND_STYLE: Record<MemberKind, { background: string }> = {
+const KIND_STYLE: Record<MemberKind, { background: string }> = {
   kept: { background: KNN_NEIGHBOUR_COLOR },
   new: { background: RANGE_EXTRA_COLOR },
   lost: { background: LOST_DASH() },
-  taken: { background: TAKEN_COLOR },
 };
 
 const LISTED = ["kept", "new", "lost"] as const;

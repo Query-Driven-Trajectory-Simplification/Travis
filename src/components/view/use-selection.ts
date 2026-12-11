@@ -35,8 +35,15 @@ export function useSelection() {
 export function useSetView() {
   const updateParams = useUpdateParams();
   return useCallback(
-    (view: View) =>
-      updateParams((params) => setViewParams(params, view), { replace: true }),
+    (view: View, sel?: number | null) =>
+      updateParams(
+        (params) => {
+          setViewParams(params, view);
+          if (sel === null) params.delete("sel");
+          else if (sel !== undefined) params.set("sel", String(sel));
+        },
+        { replace: true },
+      ),
     [updateParams],
   );
 }

@@ -5,9 +5,8 @@ import type {
 } from "maplibre-gl";
 import { useEffect, type RefObject } from "react";
 import type { RawPiece } from "@/lib/raw";
-import { RAW_COLOR } from "@/components/map/constants";
+import { RAW_COLOR, RAW_OTHER_COLOR } from "@/components/map/constants";
 
-const OTHER_PIECE_COLOR = "#a78bfa";
 const WIDTH: DataDrivenPropertyValueSpecification<number> = [
   "interpolate",
   ["linear"],
@@ -44,7 +43,7 @@ export function useRawPieces(
               "case",
               ["get", "selected"],
               RAW_COLOR,
-              OTHER_PIECE_COLOR,
+              RAW_OTHER_COLOR,
             ],
             "line-width": WIDTH,
           },

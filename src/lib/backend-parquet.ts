@@ -4,7 +4,7 @@ import { BACKEND_DATA_DIR } from "./backend-data";
 import { SIMPLIFIED, type LngLat, type TrajectoryDataset } from "./dataset";
 import { parquetFile, query } from "./parquet";
 
-export const backendParquet = (name: string) =>
+const backendParquet = (name: string) =>
   path.join(/*turbopackIgnore: true*/ BACKEND_DATA_DIR, `${name}.parquet`);
 
 const resultFile = (kind: string, dataset: TrajectoryDataset | "original") =>
@@ -21,7 +21,7 @@ const versionOf = async (files: string[]) => {
 
 const cache = new Map<string, { version: string; value: Promise<unknown> }>();
 
-export async function cachedRead<T>(
+async function cachedRead<T>(
   key: string,
   files: string[],
   load: () => Promise<T>,
@@ -135,23 +135,6 @@ export async function readJoinPairs(
   return result?.value ?? null;
 }
 
-export async function readClusters(
-  dataset: TrajectoryDataset | "original",
-): Promise<number[][] | null> {
-  const file = resultFile("clustering", dataset);
-  const result = await cachedRead(`clustering:${dataset}`, [file], async () =>
-    (
-      (await query(
-        `SELECT list(trajectory_id ORDER BY file_row_number)
-         FROM read_parquet($1, file_row_number = true)
-         GROUP BY cluster ORDER BY cluster`,
-        [file],
-      )) as [number[]][]
-    ).map(([members]) => members),
-  );
-  return result?.value ?? null;
-}
-
 type Body = { version: string; contentType: string; body: string };
 
 async function rangeGeojson(): Promise<Body | null> {
@@ -238,4 +221,39 @@ export async function backendResponse(
   return match[1] === "range"
     ? rangeAnswersJson(match[2])
     : trajectoriesGeojson(match[2]);
+}
+
+export async function listStaleDatasets(
+  datasets: TrajectoryDataset[],
+): Promise<TrajectoryDataset[]> {
+  const original = resultFile("knn", "original");
+  const files = (
+    await Promise.all(
+      datasets.map(async (dataset) => {
+        const file = resultFile("knn", dataset);
+        return (await versionOf([file])) === null ? [] : [{ dataset, file }];
+      }),
+    )
+  ).flat();
+  if (files.length === 0) return [];
+  const paths = [original, ...files.map(({ file }) => file)];
+  const result = await cachedRead("stale", paths, async () => {
+    const rows = (await query(
+      `WITH truth AS (SELECT DISTINCT query_trajectory_id AS id FROM read_parquet($1)),
+         found AS (
+           SELECT DISTINCT filename, query_trajectory_id AS id
+           FROM read_parquet([${files.map((_, i) => `$${i + 2}`).join(", ")}], filename = true)
+         )
+       SELECT filename FROM found
+       GROUP BY filename
+       HAVING count(*) <> (SELECT count(*) FROM truth)
+         OR count(*) FILTER (WHERE id NOT IN (SELECT id FROM truth)) > 0`,
+      paths,
+    )) as [string][];
+    const stale = new Set(rows.map(([file]) => path.resolve(file)));
+    return files
+      .filter(({ file }) => stale.has(path.resolve(file)))
+      .map(({ dataset }) => dataset);
+  });
+  return result?.value ?? [];
 }
